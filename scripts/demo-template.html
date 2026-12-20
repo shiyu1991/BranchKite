@@ -43,6 +43,17 @@ function simulate({op,data:d}){
  const ref=state.refs.find(x=>x.ref===d.ref)
  if(op==='open'&&d.path&&d.path!==state.root)throw Error('演示只使用内置仓库，不会访问你的文件。')
  if(['open','state'].includes(op))return state
+ if(op==='commit.file'){
+   if(d.path==='draft.ts')return {text:'@@ -0,0 +1 @@\n+// draft'}
+   return {...sample.patches['work|'+d.path+'|false'],partial:true,hash:'sample'}
+ }
+ if(op==='commit.last')return {message:sample.log[0].subject}
+ if(op==='commit.prepare'){
+   if(d.action!=='commit')throw Error('离线演示仅支持提交预览，其他操作请在插件里使用。')
+   const paths=d.items.map(x=>x.path)
+   return {summary:'离线提交预览（样例不会写入 Git）',root:state.root,branch:state.label,paths,action:'commit',message:d.message,text:paths.map(path=>simulate({op:'commit.file',data:{path}}).text).join('\n'),ticket:'preview'}
+ }
+ if(op==='commit.apply')return {notice:'已完成离线预览，未修改样例或仓库'}
  if(op==='fetch')return {at:Date.now()}
  if(op==='history'){
    const ids=new Set(ref?[ref.oid]:[])

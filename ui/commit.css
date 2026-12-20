@@ -1,0 +1,206 @@
+.commitpane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.cside {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 0 0 35%;
+  border-right: 1px solid var(--border);
+}
+.commitpane i {
+  flex: 1;
+}
+.ctools,
+.groupbar,
+.crow,
+.diffhead,
+.composer label,
+.ctools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ctools {
+  gap: 1px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.commitpane input {
+  margin: 0;
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.groupbar {
+  height: 33px;
+  font-size: 12px;
+  background: var(--soft);
+  padding: 0 7px;
+}
+.crow {
+  padding: 0 9px 0 41px;
+  min-height: 31px;
+}
+.crow button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 6px;
+  height: 31px;
+}
+.crow:hover,
+.crow button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.crow.active,
+.crow.active button:hover:not(:disabled) {
+  background: var(--selected);
+}
+.crow small {
+  color: var(--muted);
+  max-width: 35%;
+  font-size: 11px;
+}
+.crow .statusXY {
+  font: 600 12px var(--mono);
+  color: var(--blue);
+}
+.commitpane .minus {
+  color: var(--red);
+}
+.commitpane .good {
+  color: var(--green);
+}
+.composer {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.composer textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 60px;
+  height: clamp(76px, 16vh, 190px);
+  max-height: 26vh;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 9px;
+  font: 13px/1.5 var(--sans);
+  border-radius: 5px;
+  margin-top: 9px;
+}
+.composer .buttons {
+  margin-top: 6px;
+}
+.composer .link {
+  padding: 3px;
+}
+.diffhead {
+  height: 41px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.codebody {
+  font: 12px/1.75 var(--mono);
+  tab-size: 4;
+}
+.cline {
+  padding: 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.cline code {
+  font: inherit;
+  min-width: 0;
+}
+.cline.add {
+  color: var(--green);
+  background: var(--mint);
+}
+.cline.del {
+  color: var(--red);
+  background: var(--rose);
+}
+.cline.hunk {
+  color: var(--blue);
+  background: var(--selected);
+  padding: 4px 8px;
+}
+.lineno {
+  color: var(--muted);
+  flex: none;
+  min-width: 4ch;
+  text-align: right;
+  font-size: 11px;
+}
+.twocol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.twocol > :first-child {
+  border-right: 1px solid var(--border);
+}
+.commitcheck.modal {
+  width: min(520px, calc(100vw - 28px));
+}
+.commitmsg,
+.pathlist,
+.outgoing {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22vh;
+  overflow: auto;
+}
+.pathlist,
+.outgoing {
+  padding: 8px;
+  background: var(--soft);
+  border-radius: 5px;
+  font: 12px/1.5 var(--mono);
+}
+.commitcheck summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.commitcheck .warn {
+  margin-top: 12px;
+}
+@media (max-width: 820px) {
+  .commitpane {
+    display: grid;
+    grid-template-rows: auto minmax(70px, 1fr) minmax(70px, 1.25fr) auto;
+    overflow: auto;
+  }
+  .cside {
+    display: contents;
+  }
+  .cdiff {
+    grid-row: 3;
+    border-top: 1px solid var(--border);
+  }
+  .composer {
+    grid-row: 4;
+  }
+  .composer textarea {
+    height: clamp(55px, 11vh, 100px);
+  }
+  .cfiles {
+    grid-row: 2;
+  }
+  .ctools {
+    grid-row: 1;
+  }
+}

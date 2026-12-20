@@ -1,3 +1,4 @@
+import { CommitPane } from './commit.jsx'
 import { BranchMenu, Quick, names } from './branches.jsx'
 import { render } from 'preact'
 import { useState, useEffect, useRef } from 'preact/hooks'
@@ -133,6 +134,7 @@ function Modal({ state: x, close, submit, busy }) {
         {hero && x.summary && (
           <>
             <p>{x.summary}</p>
+            {x.outgoing && <pre class="outgoing">{x.outgoing}</pre>}
             <p class="mono">{x.targetOid.slice(0, 10)}</p>
             <div class="path">{x.path || x.root}</div>
           </>
@@ -426,6 +428,7 @@ function Panel() {
   }
   const chooseTab = (t) => {
     if (t === 'branches' && prefs.interval && Date.now() - last.current >= 60000) fetchAll(true)
+    if (t === 'changes' && !gate.current) task('读取工作区…', () => reload())
     setTab(t)
     setScreen(null)
     popup(null)
@@ -616,7 +619,7 @@ function Panel() {
               {[
                 ['branches', '分支', repo.refs.length],
                 ['log', '提交历史'],
-                ['changes', '工作区', repo.changes.length],
+                ['changes', '提交', repo.changes.length],
               ].map(([id, text, n]) => (
                 <button class={tab === id && !screen ? 'chosen' : ''} onClick={() => chooseTab(id)}>
                   {text}
@@ -641,11 +644,29 @@ function Panel() {
                 back={() => setScreen(screen.parent)}
                 blame={() => showFile(screen.file, screen.staged, !screen.blame, screen.parent)}
               />
-            ) : screen || tab === 'changes' ? (
+            ) : screen ? (
               <Files
                 model={screen || { type: 'changes', files: repo.changes, title: '工作区改动' }}
                 back={() => setScreen(null)}
                 show={showFile}
+              />
+            ) : tab === 'changes' ? (
+              <CommitPane
+                key={repo.root + '|' + repo.current}
+                repo={repo}
+                call={call}
+                task={task}
+                busy={!!busy || syncing}
+                reload={reload}
+                notify={notify}
+                push={async (oid) => {
+                  const s = await call('state'),
+                    r = s.refs.find((x) => x.ref === s.current)
+                  if (!r || r.oid !== oid || s.current !== repo.current)
+                    throw Error('提交已保存，但分支已变化，请重新检查后推送。')
+                  const p = await call('prepare', { ref: r.ref, oid, stamp: s.stamp, action: 'push' })
+                  modal({ ...p, kind: 'confirm', cancel: true })
+                }}
               />
             ) : tab === 'log' ? (
               logPane

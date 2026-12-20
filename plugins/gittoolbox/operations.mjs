@@ -132,6 +132,9 @@ export async function branchPlan(repo, state, src, { action, name }) {
         src.oid + ':' + dest,
       ]
       plan.upstreamOid = up.oid
+      plan.outgoing = (await repo.run(['log', '--format=%h %s', up.oid + '..' + src.oid, '--']))
+        .trim()
+        .slice(0, 12000)
       break
     }
     default:

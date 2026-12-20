@@ -34,7 +34,7 @@ const display = (s) =>
 export async function git(
   cwd,
   args,
-  { allow = [], write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
+  { allow = [], index, write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
 ) {
   try {
     const { stdout } = await exec(
@@ -48,10 +48,19 @@ export async function git(
         'core.quotePath=false',
         ...args,
       ],
-      { cwd, env, windowsHide: true, shell: false, maxBuffer: limit, timeout, encoding: 'utf8' },
+      {
+        cwd,
+        env: index ? { ...env, GIT_INDEX_FILE: index } : env,
+        windowsHide: true,
+        shell: false,
+        maxBuffer: limit,
+        timeout,
+        encoding: 'utf8',
+      },
     )
     return stdout
   } catch (e) {
+    if (e.code === 1 && args.includes('--no-index') && e.stdout) return e.stdout
     if (allow.includes(e.code)) return ''
     if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error('结果过大，请缩小范围后重试。')
     if (e.killed) throw Error('操作超时，请检查网络或仓库状态后刷新。')
@@ -172,7 +181,7 @@ export class Repository {
       this.run(['symbolic-ref', '-q', 'HEAD'], { allow: [1] }),
       this.run(['rev-parse', '-q', '--verify', 'HEAD'], { allow: [1] }),
       this.run(['rev-parse', '--absolute-git-dir']),
-      this.run(['status', '--porcelain=v1', '-z', '--untracked-files=normal']),
+      this.run(['status', '--porcelain=v1', '-z', '--untracked-files=all']),
       this.run(['reflog', '-n', '125', '--format=%gs', 'HEAD'], { allow: [128] }),
       this.run(['remote']),
     ])

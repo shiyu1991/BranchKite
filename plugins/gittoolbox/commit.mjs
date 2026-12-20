@@ -1,0 +1,264 @@
+import { randomUUID, createHash } from 'node:crypto'
+import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+const pending = new WeakMap()
+const digest = (s) => createHash('sha256').update(s).digest('hex')
+const diff = [
+  'diff',
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-renames',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--no-relative',
+]
+const ensure = (ok, msg) => {
+  if (!ok) throw Error(msg)
+}
+const maxText = 180000
+const sensitive = /(^|\/)(\.env($|\.)|id_(rsa|ed25519)|credentials(\.|$))|\.(pem|pfx|key|p12)$/i
+function entry(state, path) {
+  const f = state.changes.find((c) => c.path === path)
+  ensure(f && !path.endsWith('/'), '文件状态已变化或包含嵌套仓库，请刷新。')
+  return f
+}
+async function temp(repo, fn) {
+  const dir = await mkdtemp(join(tmpdir(), 'gittoolbox-'))
+  const index = join(dir, 'index'),
+    patch = join(dir, 'selection.patch')
+  const run = (args, opts = {}) => repo.run(args, { ...opts, index, write: true })
+  try {
+    return await fn(run, patch)
+  } finally {
+    for (const file of [patch, index, index + '.lock']) await unlink(file).catch(() => {})
+    await rmdir(dir).catch(() => {})
+  }
+}
+const init = (run, s) => run(['read-tree', ...(s.oid ? [s.oid] : ['--empty'])])
+async function preview(repo, state, f, staged) {
+  const paths = f.from ? [f.from, f.path] : [f.path]
+  const raw =
+    f.xy === '??'
+      ? await repo.run([...diff, '--no-index', '--', '/dev/null', f.path])
+      : staged || !state.oid
+        ? await repo.run([...diff, '--cached', '--', ...paths])
+        : await repo.run([...diff, state.oid, '--', ...paths])
+  const text = raw.slice(0, maxText)
+  const partial =
+    f.xy === ' M' &&
+    !staged &&
+    raw.length <= maxText &&
+    !raw.includes('\uFFFD') &&
+    !/^old mode|^new mode/m.test(raw) &&
+    /^@@ /m.test(raw)
+  return { text, partial, hash: digest(raw), shortened: raw.length > maxText }
+}
+// Only use indices from the UI. Reconstruct the patch from Git's own output.
+export function selectLines(raw, ids) {
+  const wanted = new Set(ids)
+  const lines = raw.split('\n')
+  ensure(
+    wanted.size > 0 &&
+      ids.every(
+        (i) =>
+          Number.isInteger(i) &&
+          i >= 0 &&
+          /^[+-]/.test(lines[i]) &&
+          i > lines.findIndex((l) => l.startsWith('@@ ')),
+      ),
+    '选区失效。',
+  )
+  const start = lines.findIndex((l) => l.startsWith('@@ '))
+  const result = lines.slice(0, start).filter((l) => !l.startsWith('index '))
+  let block = [],
+    used = false,
+    skip = false
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i]
+    if (line.startsWith('@@ ')) {
+      if (used) result.push(...block)
+      block = [line]
+      used = false
+      skip = false
+      continue
+    }
+    if (line.startsWith('\\') && skip) continue
+    skip = false
+    if (/^[+-]/.test(line)) {
+      if (wanted.has(i)) used = true
+      else if (line.startsWith('+')) {
+        skip = true
+        continue
+      } else {
+        block.push(' ' + line.slice(1))
+        continue
+      }
+    }
+    if (i !== lines.length - 1 || line) block.push(line)
+  }
+  if (used) result.push(...block)
+  return result.join('\n') + '\n'
+}
+async function build(repo, s, d, run, patch) {
+  const { items, action } = d
+  ensure(['commit', 'stage', 'unstage', 'stash', 'restore', 'applyStash'].includes(action), '未知操作。')
+  ensure(
+    s.current && !s.operation && !s.changes.some((x) => /U|AA|DD/.test(x.xy)),
+    '请先检出本地分支并完成正在进行的 Git 操作。',
+  )
+  ensure(s.stamp === d.stamp, '分支或文件列表已变化，请刷新。')
+  ensure(!d.amend || action === 'commit', '修正参数无效。')
+  const indexTree = (await repo.run(['write-tree'])).trim()
+  const message = String(d.message || '').trim()
+  const base = { action, root: s.root, branch: s.label, stamp: s.stamp, indexTree }
+  if (action === 'applyStash') {
+    ensure(!s.changes.length, '应用储藏前请先清理工作区。')
+    const stash = (await repo.run(['rev-parse', '--verify', 'refs/stash'])).trim()
+    return { ...base, stash, summary: '恢复最近的储藏并保留备份 · ' + stash.slice(0, 8) }
+  }
+  ensure(Array.isArray(items) && (items.length || (d.amend && action === 'commit')), '请勾选要处理的文件。')
+  const selected = items.map((item) => entry(s, item.path))
+  const paths = [...new Set(selected.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))]
+  ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, '文件列表过长，请分批操作。')
+  ensure(new Set(items.map((i) => i.path)).size === items.length, '请勿重复选择文件。')
+  if (action === 'commit') {
+    ensure(message && message.length < 12000 && !message.includes('\0'), '请填写有效的提交说明。')
+    ensure(!d.amend || s.oid, '没有可修正的提交。')
+  }
+  ensure(!selected.some((f) => f.xy === 'AD'), '请先取消暂存新增后又删除的文件。')
+  const staged = !!d.staged && action === 'commit'
+  const partial = items.filter((i) => i.lines)
+  ensure(!partial.length || (!staged && ['commit', 'stage'].includes(action)), '此操作仅支持完整文件。')
+  await init(run, s)
+  const full = selected
+    .filter((_, i) => !items[i].lines)
+    .flatMap((f) => (f.from ? [f.from, f.path] : [f.path]))
+  if (full.length) {
+    if (staged || action === 'unstage') {
+      ensure(
+        selected.every((f) => ![' ', '?'].includes(f.xy[0])),
+        '请只勾选已暂存的文件。',
+      )
+      await run(['restore', '--staged', '--source=' + indexTree, '--', ...full])
+    } else {
+      ensure(!selected.some((f) => f.xy === ' D' && f.from), '请先处理重命名文件。')
+      await run(['add', '-A', '--', ...full])
+    }
+  }
+  for (const item of partial) {
+    const p = await preview(repo, s, entry(s, item.path), false)
+    ensure(p.partial && p.hash === item.hash, '代码已变化，请重新选择代码块。')
+    await writeFile(patch, selectLines(p.text, item.lines))
+    await run(['apply', '--cached', '--recount', '--whitespace=nowarn', patch])
+  }
+  const tree = (await run(['write-tree'])).trim()
+  const raw = await run([...diff, '--cached', '--stat'])
+  const patchText = await run([...diff, '--cached', '--patch'])
+  const risks = paths.filter((p) => sensitive.test(p))
+  if (/^\+(?!\+\+).*(BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16})/m.test(patchText))
+    risks.push('新增内容疑似包含访问密钥')
+  if (action === 'commit') {
+    ensure(d.amend || raw.trim(), '所选内容没有有效改动。')
+    if (!staged)
+      ensure(
+        !selected.some((f) => f.xy[0] !== ' ' && f.xy[0] !== '?' && f.xy[1] !== ' '),
+        '包含部分暂存文件，请选“仅暂存内容”或先整理暂存区。',
+      )
+  }
+  if (['stash', 'restore'].includes(action)) {
+    ensure(s.oid, '首次提交后才能储藏。')
+    ensure(
+      !s.changes.some((f) => ![' ', '?'].includes(f.xy[0]) && !paths.includes(f.path)),
+      '存在未选中的暂存文件，请先提交或取消暂存后再储藏。',
+    )
+    ensure(!selected.some((f) => f.from || f.xy === 'AD'), '请先处理重命名或新增后删除的文件。')
+  }
+  const summary = {
+    commit: d.amend ? '修正上次提交，原提交编号会改变' : '创建本地提交',
+    stage: '暂存所选改动',
+    unstage: '取消暂存，保留工作区文件',
+    stash: '储藏所选文件并从工作区移出',
+    restore: '撤销所选文件的改动，先保存到 Git 储藏',
+  }[action]
+  return {
+    ...base,
+    summary,
+    tree,
+    paths,
+    stat: raw.slice(0, 4500),
+    text: patchText.slice(0, maxText),
+    shortened: patchText.length > maxText,
+    risks,
+    message,
+    staged,
+    amend: !!d.amend,
+    old: s.oid,
+  }
+}
+async function execute(repo, plan, run) {
+  const { action, paths, tree } = plan
+  const git = (args) => repo.run(args, { write: true, timeout: 55000 })
+  if (action === 'applyStash') await git(['stash', 'apply', '--index', plan.stash])
+  else if (action === 'stash' || action === 'restore') {
+    const existing = (await repo.run(['rev-parse', '--verify', '-q', 'refs/stash'], { allow: [1] })).trim()
+    await git([
+      'stash',
+      'push',
+      '--include-untracked',
+      '-m',
+      'GitToolBox ' + plan.branch + ' ' + action,
+      '--',
+      ...paths,
+    ])
+    const now = (await repo.run(['rev-parse', '--verify', 'refs/stash'])).trim()
+    ensure(now !== existing, '储藏未生成，请检查工作区。')
+    return { notice: '已保存到储藏 ' + now.slice(0, 8) }
+  } else if (action === 'unstage') {
+    if (plan.old) await git(['restore', '--staged', '--source=' + plan.old, '--', ...paths])
+    else await git(['rm', '--cached', '-q', '--', ...paths])
+  } else if (action === 'stage') {
+    await git(['reset', '--quiet', tree, '--', ...paths])
+  } else {
+    await run(['commit', ...(plan.amend ? ['--amend'] : []), '-m', plan.message], { timeout: 55000 })
+    const oid = (await repo.run(['rev-parse', 'HEAD'])).trim()
+    try {
+      ensure((await repo.run(['rev-parse', 'HEAD^{tree}'])).trim() === tree, '钩子修改了提交内容')
+      ensure((await repo.run(['write-tree'])).trim() === plan.indexTree, '暂存区被其他操作修改')
+      if (!plan.staged && paths.length) await git(['reset', '--quiet', oid, '--', ...paths])
+    } catch (e) {
+      throw Error('已提交 ' + oid.slice(0, 8) + '，请检查暂存区，勿重复提交。' + e.message)
+    }
+    return { oid, notice: '已提交 ' + oid.slice(0, 8) }
+  }
+  return {
+    notice: action === 'applyStash' ? '已恢复储藏，备份仍保留' : action === 'stage' ? '已暂存' : '已取消暂存',
+  }
+}
+export async function commitTool(repo, op, data) {
+  if (op === 'last') return { message: (await repo.run(['log', '-1', '--format=%B'])).trim() }
+  if (op === 'file') {
+    const s = await repo.state()
+    return preview(repo, s, entry(s, data.path), !!data.staged)
+  }
+  if (op === 'prepare') {
+    const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), data, run, patch))
+    const key = randomUUID()
+    pending.set(repo, { key, data, p, until: Date.now() + 90000 })
+    return { ...p, ticket: key }
+  }
+  ensure(op === 'apply', '未知操作。')
+  return repo.exclusive(async () => {
+    const saved = pending.get(repo)
+    ensure(saved && saved.key === data.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+    pending.delete(repo)
+    return temp(repo, async (run, patch) => {
+      const check = await build(repo, await repo.state(), saved.data, run, patch)
+      ensure(JSON.stringify(check) === JSON.stringify(saved.p), '内容或暂存区已更新，请重新预览。')
+      ensure(!check.risks?.length || data.ack === true, '请先核实敏感内容。')
+      return execute(repo, check, run)
+    })
+  })
+}

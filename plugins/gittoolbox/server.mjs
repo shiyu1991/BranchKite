@@ -1,3 +1,4 @@
+import { commitTool } from './commit.mjs'
 import { readFileSync, existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { randomUUID } from 'node:crypto'
@@ -5,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '0.2.0'
+const version = '0.3.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -102,6 +103,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   }
   const r = slot.repo
   if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (a.op.startsWith('commit.')) return response(await commitTool(r, a.op.slice(7), data))
   switch (a.op) {
     case 'state':
       return response(await r.state())
