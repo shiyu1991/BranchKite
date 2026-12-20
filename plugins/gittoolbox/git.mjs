@@ -1,3 +1,4 @@
+import { backup } from './navigator.mjs'
 import { historyPlan } from './log.mjs'
 import { branchPlan } from './operations.mjs'
 import { fetchRemote } from './fetch.mjs'
@@ -299,6 +300,7 @@ export class Repository {
       this.#ticket = null
       const plan = await this.plan(saved.input, await this.state())
       ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), '目标已变化，请重新确认。')
+      if (plan.action === 'delete') await backup(this, plan.name, plan.targetOid)
       await this.run(plan.args, { write: true, timeout: 55000 })
       return { name: plan.name }
     })

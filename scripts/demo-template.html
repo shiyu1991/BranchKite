@@ -22,6 +22,7 @@ iframe{height:100%;width:100%;border:0;display:block} @media(max-width:650px){bo
 const sample=/*SAMPLE*/
 const frame=document.querySelector('iframe')
 const send=o=>frame.contentWindow.postMessage({jsonrpc:'2.0',...o},'*')
+let lists={thread:'demo',groups:[],rev:0}
 const state=sample.state
 const system=matchMedia('(prefers-color-scheme: dark)')
 let mode,pending
@@ -47,6 +48,13 @@ const examples=[
  {branch:'',path:'D:/Demo/atlas-review',activeCount:0,chats:[],dirty:0}
 ].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||'查看历史版本'}})
 function simulate({op,data:d}){
+ if(op==='lists'){if(d.groups)lists={...lists,rev:lists.rev+1,groups:d.groups};return lists}
+ if(op==='flow.local')return {}
+ if(op==='flow.summary')return {plus:1,minus:1,untracked:1,binary:0,files:[{path:'theme.css',a:1,b:1}]}
+ if(op==='flow.discover')return {list:[...state.refs.filter(r=>r.remote).map(r=>({...r,name:r.name.slice(d.remote.length+1)})),{name:'feature/preview',oid:'dd349e09'}]}
+ if(op==='flow.recovery')return {list:sample.log.map(x=>({oid:x.oid,title:x.subject,ref:'示例'}))}
+ if(op==='commit.draftPreview')return {action:'ai',summary:'离线样例',paths:d.items.map(x=>x.path),text:'示例差异，不会发送到模型',examples:[]}
+ if(op==='commit.draftGenerate')return {message:'离线示例 · 调整主题颜色'}
  if(op==='flow.poll')return {key:'demo'}
  if(op==='flow.stashes')return {list:['调整侧栏搜索交互','暂存主题实验'].map((title,i)=>({title,oid:'example'+i,ref:'stash@{'+i+'}',at:Date.now()/1000-(i+1)*7200}))}
  if(op==='flow.stashDiff')return {text:d.oid==='example0'?'@@ -1 +1 @@\n-export const limit = 30\n+export const limit = 50': '@@ -1 +1 @@\n-color: #124;\n+color: #367;'}

@@ -17,10 +17,10 @@ import {
   RefreshCw,
 } from 'lucide-preact'
 import { Icon } from './views.jsx'
-import { requestMessage } from './bridge.js'
+import { useLists, ListDialog } from './lists.jsx'
 
 const titles = {
-  ai: '发送路径',
+  ai: '生成草稿',
   commit: '提交',
   stage: '暂存',
   unstage: '取消暂存',
@@ -169,6 +169,8 @@ function Diff({ preview, item, choose }) {
   )
 }
 export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
+  const [style, setStyle] = useState('auto'),
+    [history, setHistory] = useState([])
   const [chosen, set] = useState(new Map()),
     [focus, pick] = useState(''),
     [preview, display] = useState(null),
@@ -188,6 +190,9 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
   const prev = useRef(''),
     dialog = useRef()
   const files = repo.changes.filter((f) => !stage || stagedFile(f))
+  const lists = useLists(repo, call, notify)
+  const assigned = new Set(lists.groups.flatMap((g) => g.paths))
+  const normal = files.filter((f) => !assigned.has(f.path))
   const file = files.find((f) => f.path === focus) || files[0]
   const items = files.map((f) => chosen.get(f.path)).filter(Boolean)
   const blocked = !!busy || !!repo.operation || !repo.current
@@ -225,13 +230,21 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
     else m.delete(path)
     set(m)
   }
-  function group(label, list) {
-    if (!list.length) return null
+  function group(label, list, g) {
+    if (!list.length && !g && (!lists.groups.length || label === '未跟踪')) return null
     const all = list.every((f) => chosen.has(f.path) && !chosen.get(f.path).lines),
       hidden = fold.includes(label)
     return (
       <div class="cgroup">
-        <div class="groupbar">
+        <div
+          class="groupbar"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            const p = e.dataTransfer.getData('application/x-gtb')
+            if (files.some((f) => f.path === p)) lists.move([p], g?.name)
+          }}
+        >
           <Icon
             icon={hidden ? ChevronRight : ChevronDown}
             title={label + '展开或收起'}
@@ -239,7 +252,8 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
           />
           <Box
             aria-label={'全选' + label}
-            checked={all}
+            checked={!!list.length && all}
+            disabled={!list.length}
             mixed={!all && list.some((f) => chosen.has(f.path))}
             onChange={() => {
               const m = new Map(chosen)
@@ -247,12 +261,43 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
               set(m)
             }}
           />
-          <b>{label}</b>
+          <b class="clip" title={label}>
+            {label}
+          </b>
+          {g?.thread && (
+            <small class="muted" title={g.thread}>
+              {g.thread === lists.thread ? '当前会话' : '已关联'}
+            </small>
+          )}
+          {g && (
+            <>
+              <i />
+              <button
+                class="link"
+                disabled={!list.length}
+                onClick={() => set(new Map(list.map((f) => [f.path, { path: f.path }])))}
+              >
+                仅选此组
+              </button>
+              <button class="link" onClick={() => lists.edit({ group: g })}>
+                编辑
+              </button>
+            </>
+          )}
           <span class="count">{list.length}</span>
         </div>
         {!hidden &&
           list.map((f) => (
-            <div key={f.path} class={'crow ' + (file === f ? 'active' : '')}>
+            <div
+              key={f.path}
+              draggable
+              onDragStart={(e) => e.dataTransfer.setData('application/x-gtb', f.path)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                if (lists.ready) lists.edit({ paths: [f.path] })
+              }}
+              class={'crow ' + (file === f ? 'active' : '')}
+            >
               <Box
                 aria-label={'选择 ' + f.path}
                 mixed={!!chosen.get(f.path)?.lines}
@@ -303,8 +348,10 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
     if (plan.action === 'ai') {
       confirm(null)
       return task('正在请求 Codex…', async () => {
-        await requestMessage(repo.root, plan.paths)
-        notify('请求已发送，请查看会话回复')
+        const res = await call('commit.draftGenerate', { ticket: plan.ticket, style })
+        if (msg) setHistory([msg, ...history].slice(0, 10))
+        draft(res.message)
+        notify('已填入草稿，请核对后提交')
       })
     }
     task('正在执行…', async () => {
@@ -373,11 +420,31 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
           </label>
         </div>
         <div class="scroll cfiles">
+          <div class="listTools">
+            <button class="link" disabled={!lists.ready} onClick={() => lists.edit({})}>
+              ＋ 新建变更列表
+            </button>
+            <i />
+            <button
+              class="link"
+              disabled={!lists.ready || !items.length}
+              onClick={() => lists.edit({ paths: items.map((i) => i.path) })}
+            >
+              移动所选…
+            </button>
+          </div>
+          {lists.groups.map((g) =>
+            group(
+              g.name,
+              files.filter((f) => g.paths.includes(f.path)),
+              g,
+            ),
+          )}
           {group(
             '更改',
-            files.filter((f) => !isNew(f)),
+            normal.filter((f) => !isNew(f)),
           )}
-          {group('未跟踪', files.filter(isNew))}
+          {group('未跟踪', normal.filter(isNew))}
           {!files.length && (
             <div class="empty">
               <Check size={18} />
@@ -415,6 +482,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
             placeholder="提交说明"
             title="储藏所选文件时也可用作储藏说明"
             value={msg}
+            disabled={!!busy}
             onInput={(e) => draft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !disabled) prepare('commit')
@@ -437,22 +505,29 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
             >
               生成草稿
             </button>
+            {history.length > 0 && (
+              <button
+                class="link"
+                onClick={() => {
+                  draft(history[0])
+                  setHistory(history.slice(1))
+                }}
+              >
+                恢复上稿
+              </button>
+            )}
             <button
               class="link"
-              disabled={!items.length || partial || stage || busy}
-              title="仅发送选中的文件路径，交由 Codex 读取差异"
-              onClick={() => {
-                confirm({
-                  action: 'ai',
-                  summary: '请求 Codex 起草说明',
-                  branch: repo.label,
-                  root: repo.root,
-                  paths: items.map((i) => i.path),
-                })
-              }}
+              disabled={!items.length || blocked || amend}
+              title={amend ? '修正提交请手动填写' : '根据选中差异生成并填入提交说明'}
+              onClick={() =>
+                task('提取选中差异…', async () =>
+                  confirm(await call('commit.draftPreview', { items, staged: stage, stamp: repo.stamp })),
+                )
+              }
             >
               <Sparkles size={13} />
-              AI 起草
+              {msg ? 'AI 重新起草' : 'AI 起草'}
             </button>
           </div>
           <div class="buttons">
@@ -470,6 +545,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
         </div>
       </section>
       <section class="cdiff flexcol">{diff}</section>
+      {lists.form && <ListDialog key={lists.form.group?.name} model={lists} />}
       {plan && (
         <div
           class="mask"
@@ -491,11 +567,28 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
             <div class="path">{plan.root}</div>
             {['commit', 'stash'].includes(plan.action) && <p class="commitmsg">{plan.message}</p>}
             {plan.action === 'ai' && (
-              <p>将下列路径发送至当前会话，请 Codex 只读审阅文件差异并在对话中回复，不会自动提交。</p>
+              <>
+                <p>
+                  通过本机 Codex CLI
+                  将下方所选差异（含上下文）发送给模型，使用账号额度。只回填草稿，不会提交。
+                </p>
+                <select aria-label="草稿格式" value={style} onChange={(e) => setStyle(e.target.value)}>
+                  <option value="auto">中文 · 参考最近提交</option>
+                  <option value="zh">中文</option>
+                  <option value="en">English</option>
+                  <option value="conventional">Conventional Commits</option>
+                </select>
+                {style === 'auto' && plan.examples?.length > 0 && (
+                  <details>
+                    <summary>随差异发送的参考标题</summary>
+                    <pre class="outgoing">{plan.examples.join('\n')}</pre>
+                  </details>
+                )}
+              </>
             )}
             {plan.paths && <pre class="pathlist">{plan.paths.join('\n')}</pre>}
             {plan.stat && <p class="muted">{plan.stat.trim().split('\n').at(-1)}</p>}
-            {['commit', 'stage', 'unstage', 'restore', 'stash'].includes(plan.action) && plan.text && (
+            {['ai', 'commit', 'stage', 'unstage', 'restore', 'stash'].includes(plan.action) && plan.text && (
               <details>
                 <summary>检查本次差异</summary>
                 <pre class="outgoing">

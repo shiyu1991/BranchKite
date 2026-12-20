@@ -244,3 +244,106 @@
   cursor: pointer;
   color: var(--blue);
 }
+
+.navrow,
+.listTools,
+.delta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.navrow {
+  border-top: 1px solid var(--border);
+}
+.navrow:hover {
+  background: var(--hover);
+}
+.navrow button,
+.flowline .link,
+.listTools button,
+.groupbar button {
+  flex: none;
+  white-space: nowrap;
+}
+.navdesc {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.navdesc small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.listTools {
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.listEdit {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.listEdit input:not([type='checkbox']),
+.commitcheck select {
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: var(--soft);
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: inherit;
+  cursor: text;
+}
+.destinations {
+  max-height: 35vh;
+}
+.destinations button {
+  display: block;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+  width: 100%;
+  text-align: left;
+}
+.delta,
+.fetchTime {
+  font-size: inherit;
+  white-space: nowrap;
+  padding: 2px;
+  flex: none;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.delta .minus,
+.navrow .minus {
+  color: var(--red);
+}
+@media (max-width: 460px) {
+  nav {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  nav button:not(.icon) {
+    padding-inline: 6px;
+  }
+  nav .icon {
+    width: 24px;
+  }
+  footer {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  nav small {
+    display: none;
+  }
+  footer .clip {
+    max-width: 22vw;
+  }
+}

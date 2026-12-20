@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -39,6 +40,10 @@ try {
   await ui.locator('nav button', { hasText: '提交' }).last().click()
   await ui.locator('input[aria-label="选择 theme.css"]').check()
   await ui.getByPlaceholder('提交说明').fill('调整侧栏配色')
+  await ui.getByText('AI 重新起草').click()
+  await ui.getByText('确认生成草稿').click()
+  await ui.getByText('恢复上稿').click()
+  assert.equal(await ui.getByPlaceholder('提交说明').inputValue(),'调整侧栏配色')
   await ui.locator('.cline.add').first().waitFor()
   await ui.getByRole('button', { name: '提交', exact: true }).click()
   await ui.getByText('确认提交').click()

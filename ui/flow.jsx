@@ -1,3 +1,4 @@
+import { BranchBrowser, Recovery, Stats } from './navigation.jsx'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import { X, RefreshCw, Sparkles } from 'lucide-preact'
 import { Icon, when } from './views.jsx'
@@ -78,6 +79,13 @@ function useData(load, deps) {
   return data
 }
 const labels = {
+  discover: '全部分支',
+  recovery: '撤销与恢复',
+  stats: '行数统计',
+  undo: '撤销提交',
+  recover: '恢复分支',
+  download: '抓取',
+  downloadSwitch: '抓取并检出',
   pull: '拉取',
   push: '推送',
   stash: '储藏',
@@ -429,7 +437,7 @@ function ConflictPane(props) {
     </div>
   )
 }
-export function Flow({ mode, setMode, repo, call, task, reload, notify, busy, events }) {
+export function Flow({ act, mode, setMode, repo, call, task, reload, notify, busy, events }) {
   const [plan, preview] = useState(null),
     [error, fail] = useState(''),
     [confirm, ack] = useState(false)
@@ -481,7 +489,7 @@ export function Flow({ mode, setMode, repo, call, task, reload, notify, busy, ev
           success = true
         } finally {
           preview(null)
-          await reload()
+          await reload(p.action === 'downloadSwitch')
         }
         if (success) {
           notify(labels[p.action] + '已完成')
@@ -560,6 +568,9 @@ export function Flow({ mode, setMode, repo, call, task, reload, notify, busy, ev
         )}
         <div class="flowMain" hidden={!!plan}>
           {['pull', 'push'].includes(mode) && <SyncForm {...{ repo, mode, prepare, busy }} />}
+          {mode === 'discover' && <BranchBrowser {...{ repo, call, busy, prepare, act }} />}
+          {mode === 'recovery' && <Recovery {...{ repo, call, busy, prepare }} />}
+          {mode === 'stats' && <Stats {...{ repo, call }} />}
           {mode === 'stash' && <StashPane {...{ repo, call, prepare, busy }} />}
           {mode === 'conflict' && <ConflictPane {...{ repo, call, prepare, busy, task, notify }} />}
           {mode === 'activity' && (

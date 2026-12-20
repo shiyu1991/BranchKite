@@ -1,3 +1,5 @@
+import { Delta } from './navigation.jsx'
+import { Cloud, History as RecoveryIcon } from 'lucide-preact'
 import { Flow, useLocalRefresh } from './flow.jsx'
 import { CloudUpload, Archive, Terminal, ArrowDown, ArrowUp } from 'lucide-preact'
 import { Trees } from './trees.jsx'
@@ -473,6 +475,7 @@ function Panel() {
   function act(action, r) {
     if (!r || busy) return
     popup(null)
+    if (action === 'push' && r.ref === repo.current) return panel('push')
     if (action === 'working')
       return task('比较工作区…', async () =>
         setScreen({
@@ -712,6 +715,18 @@ function Panel() {
                 </button>
               ))}
               <span class="spacer" />
+              <Icon
+                icon={Cloud}
+                title="全部分支与服务器查询"
+                disabled={!!busy || syncing}
+                onClick={() => panel('discover')}
+              />
+              <Icon
+                icon={RecoveryIcon}
+                title="撤销与恢复"
+                disabled={!!busy}
+                onClick={() => panel('recovery')}
+              />
               {head && (
                 <Icon
                   icon={Plus}
@@ -794,6 +809,7 @@ function Panel() {
             )}
           </div>
           <footer title={repo.root}>
+            <Delta repo={repo} call={call} open={() => panel('stats')} />
             {busy || syncing ? (
               <>
                 <LoaderCircle class="spin" size={13} />
@@ -816,12 +832,17 @@ function Panel() {
                     {prefs.interval} 分钟
                   </>
                 ) : null}
-                <span>
+                <button
+                  class="fetchTime"
+                  title="立即抓取"
+                  disabled={!!busy || syncing || !repo.remotes.length}
+                  onClick={() => fetchAll()}
+                >
                   {fetched
                     ? '抓取于 ' +
                       new Date(fetched).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
                     : '本地记录'}
-                </span>
+                </button>
               </>
             )}
           </footer>
@@ -836,6 +857,10 @@ function Panel() {
       {flow && repo && (
         <Flow
           mode={flow}
+          act={(a, r) => {
+            panel('')
+            act(a, r)
+          }}
           setMode={panel}
           {...{ repo, call, task, reload, notify, events }}
           busy={!!busy || syncing}
@@ -850,6 +875,7 @@ function Panel() {
           openMenu={context}
           history={(r) => act('history', r)}
           loading={syncing}
+          discover={() => panel('discover')}
           fetchNow={() => fetchAll()}
         />
       )}

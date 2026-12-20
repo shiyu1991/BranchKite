@@ -1,3 +1,4 @@
+import { navigationPlan, navigate, recovery, discover, summary } from './navigator.mjs'
 import { randomUUID, createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -28,6 +29,8 @@ async function plan(repo, d, verify) {
   const s = await repo.state()
   check(s.stamp === d.stamp, '工作区状态已变化，请刷新后再试。')
   const base = { stamp: s.stamp, root: s.root, branch: s.label, action: d.action }
+  if (['undo', 'recover', 'download', 'downloadSwitch'].includes(d.action))
+    return { ...base, ...(await navigationPlan(repo, s, d)) }
   if (['pull', 'push'].includes(d.action)) return { ...base, ...(await syncPlan(repo, s, d, verify)) }
   if (['continue', 'abort', 'resolve', 'mark', 'ours', 'theirs'].includes(d.action))
     return { ...base, ...(await conflictPlan(repo, s, d)) }
@@ -87,6 +90,10 @@ async function poll(repo, previous) {
   return { key, state: key !== previous ? await repo.state() : null }
 }
 export async function flow(repo, op, d) {
+  if (op === 'local') return {}
+  if (op === 'summary') return summary(repo)
+  if (op === 'discover') return discover(repo, d.remote)
+  if (op === 'recovery') return recovery(repo)
   if (op === 'poll') return poll(repo, d.key)
   if (op === 'stashes') return { list: await stashList(repo) }
   if (op === 'stashDiff') {
@@ -120,7 +127,8 @@ export async function flow(repo, op, d) {
     check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
     if (['push', 'pull'].includes(p.action))
       check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
-    if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
+    if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
+    else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
     else await resolveFile(repo, p)
     return { action: p.action }
   })

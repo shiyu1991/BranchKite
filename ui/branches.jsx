@@ -73,7 +73,9 @@ export function actions(repo, r, stars) {
       ArrowUp,
       '推送…',
       'push',
-      pending || occupied || tracked || (r.behind ? '远程有更新' : !r.ahead ? '没有待推送的提交' : ''),
+      active
+        ? pending
+        : pending || occupied || tracked || (r.behind ? '远程有更新' : !r.ahead ? '没有待推送的提交' : ''),
     )
     add(
       Link,
@@ -140,7 +142,7 @@ export function BranchMenu({ repo, menu, stars, act, close }) {
     </div>
   )
 }
-export function Quick({ repo, stars, act, openMenu, close, fetchNow, history, loading }) {
+export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, history, loading }) {
   const [q, set] = useState('')
   const [fold, setFold] = useState([])
   const input = useRef()
@@ -202,6 +204,19 @@ export function Quick({ repo, stars, act, openMenu, close, fetchNow, history, lo
           </button>
         </div>
         <div class="scroll">
+          {!!repo.remotes.length && (
+            <button
+              class="cmd"
+              disabled={loading}
+              onClick={() => {
+                close()
+                discover()
+              }}
+            >
+              <CloudDownload size={15} />
+              查看服务器全部分支…
+            </button>
+          )}
           {commands.map(({ icon: I, title, id }) => (
             <button
               class="cmd"

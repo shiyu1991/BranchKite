@@ -1,3 +1,5 @@
+import { generateDraft } from './draft.mjs'
+const drafts = new WeakMap()
 import { randomUUID, createHash } from 'node:crypto'
 import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -240,6 +242,36 @@ async function execute(repo, plan, run) {
   }
 }
 export async function commitTool(repo, op, data) {
+  if (op === 'draftPreview' || op === 'draftGenerate') {
+    const saved = drafts.get(repo)
+    const send = op === 'draftGenerate'
+    if (send) {
+      ensure(saved && saved.ticket === data.ticket && Date.now() < saved.until, '草稿预览已失效。')
+      drafts.delete(repo)
+    }
+    const input = send
+      ? saved.input
+      : { items: data.items, stamp: data.stamp, staged: data.staged, action: 'commit', message: 'draft' }
+    const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), input, run, patch))
+    ensure(!p.shortened && p.text.length <= 48000, '选中内容过大，请减少文件或代码块。')
+    ensure(
+      !p.risks.length && !/BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16}/.test(p.text),
+      '差异包含疑似敏感内容，已停止 AI 起草。',
+    )
+    p.examples = p.old
+      ? (await repo.run(['log', '-5', '--format=%s', p.old]))
+          .trim()
+          .split('\n')
+          .map((v) => v.slice(0, 120))
+      : []
+    if (send) {
+      ensure(JSON.stringify(saved.p) === JSON.stringify(p), '内容已变化，请重新预览。')
+      return generateDraft(p, data.style)
+    }
+    const ticket = randomUUID()
+    drafts.set(repo, { ticket, p, input, until: Date.now() + 90000 })
+    return { ...p, action: 'ai', summary: '审阅 AI 起草内容', ticket }
+  }
   if (op === 'last') return { message: (await repo.run(['log', '-1', '--format=%B'])).trim() }
   if (op === 'file') {
     const s = await repo.state()

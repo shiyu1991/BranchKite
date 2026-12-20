@@ -144,3 +144,97 @@ test('远程在确认后更新时停止推送', async (t) => {
   run('push', 'origin', 'HEAD:feature/search')
   await assert.rejects(execute(plan))
 })
+
+test('限制抓取时发现远端全部分支并检出、后续可跟踪', async (t) => {
+  const { run, api, prepare, execute } = setup(t)
+  run('config', '--replace-all', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main')
+  run('update-ref', '-d', 'refs/remotes/origin/feature/remote-only')
+  const x = (await api('discover', { remote: 'origin' })).list.find((x) => x.name === 'feature/remote-only')
+  assert.ok(x)
+  const p = await prepare('downloadSwitch', { remote: 'origin', ...x })
+  assert.ok(p.extend)
+  await execute(p)
+  assert.equal(run('branch', '--show-current'), x.name)
+  assert.equal(run('rev-parse', '--abbrev-ref', '@{u}'), 'origin/' + x.name)
+  await assert.rejects(execute(p))
+})
+test('过期远程预览不切换，单独抓取不影响本地分支', async (t) => {
+  const { run, api, prepare, execute, perform } = setup(t)
+  const remote = 'origin',
+    item = (await api('discover', { remote })).list.find((x) => x.name === 'feature/remote-only')
+  const p = await prepare('downloadSwitch', { remote, ...item })
+  run('push', remote, 'HEAD:refs/heads/' + item.name)
+  await assert.rejects(execute(p), /变化/)
+  await perform('download', { remote, name: item.name, oid: run('rev-parse', 'HEAD') })
+  assert.equal(run('branch', '--show-current'), 'feature/search')
+  await assert.rejects(api('discover', { remote: '--help' }))
+})
+test('撤销保留索引、恢复点可重建分支，禁止撤销已发布提交', async (t) => {
+  const { run, api, prepare, perform } = setup(t)
+  const oid = run('rev-parse', 'HEAD')
+  await perform('undo')
+  assert.equal(run('-c', 'core.quotePath=false', 'diff', '--cached', '--name-only'), '界面.ts')
+  assert.equal(run('diff'), '')
+  const point = (await api('recovery')).list[0]
+  assert.equal(point.oid, oid)
+  await perform('recover', { oid, name: 'restored' })
+  assert.equal(run('rev-parse', 'restored'), oid)
+  await assert.rejects(prepare('recover', { oid, name: 'restored' }))
+  run('restore', '--source=HEAD', '--staged', '--worktree', '--', '界面.ts')
+  await assert.rejects(prepare('undo'), /远程跟踪/)
+})
+test('从插件删除本地分支后可恢复，且不覆盖已有分支', async (t) => {
+  const { r, run, api, perform } = setup(t)
+  const s = await r.state(),
+    item = s.refs.find((x) => x.name === 'fix/dialog')
+  await r.apply((await r.prepare({ action: 'delete', stamp: s.stamp, ref: item.ref, oid: item.oid })).ticket)
+  const point = (await api('recovery')).list.find((x) => x.name === item.name)
+  await perform('recover', { oid: point.oid, name: point.name })
+  assert.equal(run('rev-parse', point.name), item.oid)
+})
+test('草稿包含所选暂存差异，过期预览拦截，状态统计排除未跟踪文件', async (t) => {
+  const { r, api, run, change } = setup(t)
+  change('theme.css', 'selected\n')
+  run('add', 'theme.css')
+  change('theme.css', 'not included\n')
+  change('omit', 'other content')
+  const p = await commitTool(r, 'draftPreview', {
+    items: [{ path: 'theme.css' }],
+    stamp: (await r.state()).stamp,
+    staged: true,
+  })
+  assert.match(p.text, /selected/)
+  assert.doesNotMatch(p.text, /not included|other content/)
+  const { generateDraft } = await import('../plugins/gittoolbox/draft.mjs')
+  const draft = await generateDraft(p, 'en', async (prompt) => {
+    assert.match(prompt, /selected/)
+    assert.doesNotMatch(prompt, /not included/)
+    return '  Update stylesheet  '
+  })
+  assert.equal(draft.message, 'Update stylesheet')
+  const stats = await api('summary')
+  assert.deepEqual([stats.plus, stats.minus, stats.untracked], [1, 1, 1])
+  run('add', 'theme.css')
+  await assert.rejects(commitTool(r, 'draftGenerate', { ticket: p.ticket, style: 'zh' }), /变化/)
+  change('.env', 'password=x')
+  await assert.rejects(
+    commitTool(r, 'draftPreview', { items: [{ path: '.env' }], stamp: (await r.state()).stamp }),
+    /敏感/,
+  )
+})
+
+test('变更列表跨面板持久化、分支隔离和并发覆盖保护', async (t) => {
+  const { lists } = await import('../plugins/gittoolbox/lists.mjs')
+  const { dir, r, run } = setup(t)
+  const data = {
+    branch: 'refs/heads/feature/search',
+    rev: 0,
+    groups: [{ name: '主题', paths: ['theme.css'], thread: 'test' }],
+  }
+  await lists(dir, r, 'test', data)
+  assert.deepEqual((await lists(dir, r, 'another', { branch: data.branch })).groups, data.groups)
+  await assert.rejects(lists(dir, r, 'test', data), /其他面板/)
+  run('switch', 'main')
+  await assert.rejects(lists(dir, r, 'test', data), /分支已变化/)
+  assert.deepEqual((await lists(dir, r, 'test', { branch: 'refs/heads/main' })).groups, [])
+})

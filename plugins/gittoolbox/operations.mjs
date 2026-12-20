@@ -68,7 +68,11 @@ export async function branchPlan(repo, state, src, { action, name }) {
       )
       await ancestor(src.oid, state.oid)
       plan.summary =
-        '删除已合入 ' + state.label + ' 的本地分支 ' + src.name + '，同时移除该分支的本地日志。远程不变。'
+        '删除已合入 ' +
+        state.label +
+        ' 的本地分支 ' +
+        src.name +
+        '，先保存恢复点，原分支日志将移除。远程不变。'
       plan.args = ['branch', '-d', '--', src.name]
       break
     case 'merge':

@@ -15,6 +15,8 @@ const root = resolve(process.env.GTB_MARKET || '.')
 const env = {
   ...process.env,
   CODEX_HOME: home,
+  GIT_ALLOW_PROTOCOL: 'file',
+  GIT_TERMINAL_PROMPT: '0',
   CODEX_DISABLE_TELEMETRY: '1',
   OPENAI_API_KEY: '',
   CODEX_API_KEY: '',
@@ -134,6 +136,24 @@ try {
   assert.equal(syncState.state.refs.length, 133)
   assert.deepEqual((await query('flow.stashes', {})).list, [])
   console.log('PASS · local refresh and stash listing via Codex')
+  const branch = syncState.state.current
+  const lists = await query('lists', { branch })
+  assert.equal(lists.thread, threadId)
+  assert.equal(
+    (
+      await query('lists', {
+        branch,
+        rev: lists.rev,
+        groups: [{ name: '样例', paths: ['README.md'], thread: threadId }],
+      })
+    ).groups.length,
+    1,
+  )
+  assert.ok(
+    (await query('flow.discover', { remote: 'origin' })).list.some((r) => r.name === 'feature/remote-only'),
+  )
+  assert.ok((await query('flow.recovery', {})).list.length)
+  console.log('PASS · changelists, server branches and recovery via Codex')
   const history = await query('log', { ref: 'HEAD', query: '收藏' })
   assert.equal(history.list.length, 1)
   const detail = await query('details', { oid: history.list[0].oid })
