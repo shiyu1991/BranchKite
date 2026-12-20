@@ -94,6 +94,7 @@ for (const gh of [true, false])
       else if (path.endsWith('/comments')) result = [{ id: 4, path: 'a.ts', body: 'note' }]
       else if (path.endsWith('/approvals')) result = { approved_by: [] }
       else if (/\/(reviews|commits)$/.test(path)) result = []
+      else if (path.endsWith('/issues')) result = [{ number: 2, iid: 2, title: 'work' }]
       else if (path.includes('/branches/'))
         result = {
           commit: { sha: path.endsWith('main') ? base : tip, id: path.endsWith('main') ? base : tip },
@@ -117,6 +118,10 @@ for (const gh of [true, false])
     key = (await api('info')).remotes.find((r) => r.name === 'web').key
     await api('connect', { kind, remote: 'web' })
     const board = await api('board')
+    assert.equal((await api('issues')).items[0].id, 2)
+    assert.equal((await api('watch', { branch: 'dev' })).focus.prs[0].source, 'dev')
+    assert.equal((await api('search', { query: 'dev' })).prs.length, 1)
+    assert.equal((await api('pipeline', { id: 12 })).jobs[0].id, 88)
     assert.equal(board.prs[0].source, 'dev')
     assert.equal(board.runs[0].id, 12)
     const preview = (action, d = {}) => api('preview', { id: 7, sha, action, ...d })

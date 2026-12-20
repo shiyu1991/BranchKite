@@ -1,0 +1,126 @@
+.tasks .tContent {
+  max-width: 980px;
+}
+.taskNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.taskNav i {
+  flex: 1;
+}
+.taskNav button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.taskStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.taskStats > div,
+.taskStats > label {
+  padding: 10px;
+  flex: 1;
+  min-width: 60px;
+  background: var(--soft);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.taskStats strong {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 550;
+}
+.taskStats strong.minus {
+  color: var(--red);
+}
+.taskStats strong.warn {
+  color: var(--amber);
+}
+.taskRow {
+  border-top: 1px solid var(--border);
+  padding: 7px 3px 10px;
+  overflow-wrap: anywhere;
+}
+.taskRow .tbar {
+  padding-block: 6px;
+}
+.taskRow .buttons,
+.tasks .tPair,
+.tasks fieldset {
+  margin-top: 8px;
+}
+.taskPath {
+  margin-block: 5px;
+  font: 11px/1.6 var(--mono);
+  color: var(--muted);
+  user-select: text;
+}
+.taskText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  line-height: 1.6;
+}
+.tasks .fileTask {
+  border-bottom: 1px solid var(--border);
+}
+.tasks .fileTask button {
+  justify-content: start;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.tasks .tBody {
+  padding-top: 6px;
+}
+.tasks .tbar > small {
+  font-size: 11px;
+}
+.tasks .tbar .link {
+  padding: 3px;
+}
+.tasks .tBody input[type='number'] {
+  margin-top: 6px;
+}
+@container (max-width:460px) {
+  .taskNav {
+    gap: 1px;
+    padding: 4px;
+  }
+  .taskNav button {
+    padding: 5px;
+  }
+  .taskStats > div {
+    padding: 7px;
+  }
+}
+@media (max-width: 660px) {
+  nav {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+  nav button:not(.icon) {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  nav small {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  nav button:not(.icon) {
+    padding-inline: 3px;
+  }
+  nav .icon {
+    width: 21px;
+  }
+}

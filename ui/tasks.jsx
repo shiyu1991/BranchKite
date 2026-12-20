@@ -1,0 +1,791 @@
+import { useState, useEffect, useRef } from 'preact/hooks'
+import {
+  RefreshCw,
+  ArrowLeft,
+  GitBranch,
+  X,
+  Plus,
+  Folder,
+  Shield,
+  Camera,
+  AlertTriangle,
+  ArrowUpRight,
+} from 'lucide-preact'
+import { Icon, Patch, when } from './views.jsx'
+import { openChatLink, version } from './bridge.js'
+import { Association } from './team.jsx'
+
+const pages = ['总览', '比较', '快照', '清理', '项目', '规则', '版本']
+const date = (t) => new Date(t).toLocaleString('zh-CN')
+function Files({ data, choose, restore }) {
+  return (
+    <>
+      {data.files.length ? (
+        <>
+          <details>
+            <summary>变更统计 · {data.files.length} 个文件</summary>
+            <pre class="taskText">{data.stat}</pre>
+          </details>
+          {data.files.map((path) => (
+            <div class="tbar fileTask">
+              <button class="link tGrow" onClick={() => choose(data.pair, path)}>
+                {path}
+              </button>
+              {restore && (
+                <button class="link" onClick={() => restore(path)}>
+                  恢复此文件
+                </button>
+              )}
+            </div>
+          ))}
+        </>
+      ) : (
+        <p class="muted">文件内容一致</p>
+      )}
+    </>
+  )
+}
+function Compare({ data, repo, perform, api, prepare, choose, initial }) {
+  const valid = data.items.filter((x) => !x.error && x.oid)
+  const [left, a] = useState(repo.root),
+    [right, b] = useState(initial || valid.find((x) => !x.current)?.path || '')
+  const [result, set] = useState(),
+    [analysis, explain] = useState(''),
+    [ids, select] = useState([])
+  const clear = () => {
+    set(null)
+    select([])
+    explain('')
+  }
+  const field = (name, value, write) => (
+    <label>
+      {name}
+      <select
+        value={value}
+        onChange={(e) => {
+          write(e.target.value)
+          clear()
+        }}
+      >
+        {valid.map((x) => (
+          <option value={x.path}>
+            {x.branch || x.oid.slice(0, 9)}
+            {x.current ? ' · 当前' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  const args = { left, right, oid: result?.right.oid, target: result?.left.oid }
+  const ready =
+    result &&
+    left === repo.root &&
+    !result.excluded.length &&
+    !result.left.selected.length &&
+    !result.right.selected.length &&
+    !result.conflicts.length &&
+    result.commits.length > 0
+  if (valid.length < 2) return <p class="empty">请先创建另一个任务工作树。</p>
+  return (
+    <>
+      <div class="tPair">
+        {field('目标工作树', left, a)}
+        {field('来源工作树', right, b)}
+      </div>
+      <div class="tbar buttons">
+        <p class="muted tGrow">预演包含未提交修改，不切换分支。</p>
+        <button
+          disabled={left === right}
+          class="primary"
+          onClick={() =>
+            perform(async () => {
+              clear()
+              set(await api('compare', { left, right }))
+            })
+          }
+        >
+          比较并预演
+        </button>
+      </div>
+      {result && (
+        <>
+          <div class="taskStats">
+            {[
+              [result.conflicts.length, '冲突', 'minus'],
+              [result.same.length, '区域重叠', 'warn'],
+              [result.overlap.length, '共同文件', ''],
+              [result.files.length, '差异文件', ''],
+            ].map(([n, label, color]) => (
+              <div>
+                <strong class={color}>{n}</strong>
+                {label}
+              </div>
+            ))}
+          </div>
+          {!!result.excluded.length && <p class="warn">预演不完整，已排除 {result.excluded.join('、')}</p>}
+          {[...new Set([...result.conflicts, ...result.overlap])].map((path) => (
+            <div class="tbar fileTask">
+              <b class="tGrow">{path}</b>
+              <small class={result.conflicts.includes(path) ? 'minus' : 'warn'}>
+                {result.conflicts.includes(path)
+                  ? '合并冲突'
+                  : result.same.includes(path)
+                    ? '同一区域'
+                    : '同一文件'}
+              </small>
+              <button class="link" onClick={() => choose([result.base, result.pair[0]], path)}>
+                目标改动
+              </button>
+              <button class="link" onClick={() => choose([result.base, result.pair[1]], path)}>
+                来源改动
+              </button>
+            </div>
+          ))}
+          {!!result.overlap.length && (
+            <button class="link" onClick={() => prepare('ai', args, (r) => explain(r.analysis))}>
+              AI 分析重叠
+            </button>
+          )}
+          {analysis && <p class="tText">{analysis}</p>}
+          <h4>工作树差异 · 目标 → 来源</h4>
+          <Files data={result} choose={choose} />
+          {result.merged && (
+            <>
+              <h4>预演结果 · 合入后的变化</h4>
+              <Files data={result.merged} choose={choose} />
+            </>
+          )}
+          <h4>来源独有提交</h4>
+          {result.commits.map((c) => (
+            <label class="tbar">
+              <input
+                type="checkbox"
+                checked={ids.includes(c.oid)}
+                onChange={() =>
+                  select(ids.includes(c.oid) ? ids.filter((v) => v !== c.oid) : [...ids, c.oid])
+                }
+              />
+              <code>{c.oid.slice(0, 7)}</code>
+              {c.title}
+            </label>
+          ))}
+          {!ready && (
+            <p class="muted">实际合并需要目标为当前工作树、双方干净、存在可合入提交且预演无冲突。</p>
+          )}
+          <div class="tbar buttons">
+            <button disabled={!ready || !ids.length} onClick={() => prepare('pick', { ...args, ids })}>
+              拣选 {ids.length} 条
+            </button>
+            <button disabled={!ready} onClick={() => prepare('squash', args)}>
+              压缩到暂存区
+            </button>
+            <i />
+            <button disabled={!ready} class="primary" onClick={() => prepare('merge', args)}>
+              合入当前分支…
+            </button>
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+function Timeline({ data, api, perform, prepare, choose }) {
+  const [title, name] = useState(''),
+    [target, set] = useState(''),
+    [detail, inspect] = useState(null)
+  const list = data.timeline
+  return (
+    <>
+      <div class="buttons tbar">
+        <input placeholder="快照名称" value={title} onInput={(e) => name(e.target.value)} />
+        <button class="primary" onClick={() => prepare('snapshot', { title }, () => name(''))}>
+          保存快照
+        </button>
+      </div>
+      <p class="muted">
+        当前目录与分支 · 共 {list.length} 份 · 变更文件约{' '}
+        {(list.reduce((n, x) => n + x.size, 0) / 1048576).toFixed(2)} MB。保留工作区内容，不改变暂存区。
+      </p>
+      <div class="tbar">
+        比较至
+        <select
+          value={target}
+          onChange={(e) => {
+            set(e.target.value)
+            inspect(null)
+          }}
+        >
+          <option value="">当前工作区</option>
+          {list.map((x) => (
+            <option value={x.ref}>
+              {x.title} · {date(x.at)}
+            </option>
+          ))}
+        </select>
+        <i />
+        <button class="link" onClick={() => prepare('trim', {})}>
+          按规则清理
+        </button>
+      </div>
+      {!list.length && <p class="empty">尚无快照，可在规则中开启定时保存。</p>}
+      {list.map((x) => (
+        <div class="taskRow" key={x.ref}>
+          <div class="tbar">
+            <Camera size={15} />
+            <b class="tGrow">{x.title}</b>
+            <small class="muted">{date(x.at)}</small>
+          </div>
+          <div class="tbar">
+            <code>{x.oid.slice(0, 9)}</code>
+            <i />
+            <button
+              class="link"
+              disabled={target === x.ref}
+              onClick={() =>
+                perform(async () =>
+                  inspect({ ref: x.ref, data: await api('snapDiff', { ref: x.ref, other: target }) }),
+                )
+              }
+            >
+              比较
+            </button>
+            <button class="link" onClick={() => prepare('restore', x)}>
+              恢复工作区
+            </button>
+            <button class="link" onClick={() => prepare('rescue', x)}>
+              恢复为分支
+            </button>
+            <button class="link" onClick={() => prepare('forget', x)}>
+              删除
+            </button>
+          </div>
+          {detail?.ref === x.ref && (
+            <Files
+              data={detail.data}
+              choose={choose}
+              restore={!target ? (file) => prepare('restore', { ...x, file }) : null}
+            />
+          )}
+        </div>
+      ))}
+    </>
+  )
+}
+function Policy({ data, prepare, prefs, settings }) {
+  const [p, set] = useState(data.policy)
+  const field = (name, v) => set({ ...p, [name]: v })
+  return (
+    <>
+      <h4>仓库规则</h4>
+      <label>
+        受保护分支，逗号分隔，可用尾部 *
+        <input
+          placeholder="main, master, release/*"
+          value={p.protected}
+          onInput={(e) => field('protected', e.target.value)}
+        />
+      </label>
+      <p class="muted">限制面板内直接提交、推送、删除、改写与合并。仅在本机生效。</p>
+      {[
+        ['conventional', '要求 Conventional Commits 标题'],
+        ['issue', '要求 #编号 或项目工单号'],
+      ].map(([k, l]) => (
+        <label class="tbar">
+          <input type="checkbox" checked={p[k]} onChange={() => field(k, !p[k])} />
+          {l}
+        </label>
+      ))}
+      <h4>自动快照与清理规则</h4>
+      <div class="tbar">
+        <select
+          aria-label="快照间隔"
+          value={p.snapshotMinutes}
+          onChange={(e) => field('snapshotMinutes', +e.target.value)}
+        >
+          {[0, 5, 15, 30, 60].map((x) => (
+            <option value={x}>{x ? x + ' 分钟' : '关闭自动快照'}</option>
+          ))}
+        </select>
+      </div>
+      <div class="taskStats">
+        {[
+          ['limit', '份数'],
+          ['days', '保留天数'],
+          ['mb', '容量 MB'],
+        ].map(([k, l]) => (
+          <label>
+            {l}
+            <input type="number" min="1" max="5000" value={p[k]} onInput={(e) => field(k, +e.target.value)} />
+          </label>
+        ))}
+      </div>
+      <p class="muted">定时保存只在面板可见且空闲时运行。超限暂停，清理需确认。</p>
+      <div class="buttons right">
+        <button class="primary" onClick={() => prepare('policy', { policy: p })}>
+          保存仓库规则
+        </button>
+      </div>
+      <h4>面板偏好</h4>
+      {[
+        ['hotkeys', 'Alt + 1–6 切换页签'],
+        ['watch', '自动刷新协作状态'],
+      ].map(([k, l]) => (
+        <label class="tbar">
+          <input
+            type="checkbox"
+            checked={prefs[k] !== false}
+            onChange={() => settings({ ...prefs, [k]: prefs[k] === false })}
+          />
+          {l}
+        </label>
+      ))}
+    </>
+  )
+}
+function Projects({ repo, call, open, perform }) {
+  const [items, set] = useState([]),
+    [path, write] = useState('')
+  function run(op, p) {
+    perform(async () => {
+      set((await call('projects.' + op, { path: p })).items)
+      write('')
+    })
+  }
+  useEffect(() => {
+    run('list')
+  }, [])
+  return (
+    <>
+      <div class="buttons tbar">
+        <input placeholder="可信 Git 项目绝对路径" value={path} onInput={(e) => write(e.target.value)} />
+        <button onClick={() => run('pin', path || repo.root)}>{path ? '添加项目' : '固定当前项目'}</button>
+      </div>
+      {items.map((x) => (
+        <div class="taskRow">
+          <b>{x.path}</b>
+          <div class="tbar">
+            {x.error || [x.branch, x.delta, x.dirty + ' 项改动'].join(' ')}
+            <i />
+            <button class="link" disabled={!!x.error || repo.root === x.path} onClick={() => open(x.path)}>
+              打开
+            </button>
+            <button class="link" onClick={() => run('unpin', x.path)}>
+              取消固定
+            </button>
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+function Updates({ call, perform, prefs, settings, notify }) {
+  const [info, set] = useState({ local: [], releases: [] }),
+    [plan, ask] = useState()
+  function check(op) {
+    perform(async () => set({ releases: [], ...(await call('updates.' + op)) }))
+  }
+  useEffect(() => {
+    check('local')
+  }, [])
+  return (
+    <>
+      <div class="tbar">
+        <strong>GitToolBox v{version}</strong>
+        <i />
+        <button class="link" onClick={() => check('check')}>
+          检查 GitHub 更新
+        </button>
+      </div>
+      <label class="tbar">
+        <input
+          type="checkbox"
+          checked={!!prefs.updates}
+          onChange={() => settings({ ...prefs, updates: !prefs.updates })}
+        />
+        打开面板时检查新版本
+      </label>
+      <label class="tbar">
+        <input
+          type="checkbox"
+          disabled={!prefs.updates}
+          checked={!!prefs.download}
+          onChange={() => settings({ ...prefs, download: !prefs.download })}
+        />
+        发现新版本自动下载，手动确认安装
+      </label>
+      {info.releases.map((x) => (
+        <div class="tbar">
+          <code>
+            {x.version} · {x.oid.slice(0, 10)}
+          </code>
+          <i />
+          <button
+            class="link"
+            disabled={info.local.includes(x.version)}
+            onClick={() =>
+              perform(async () => {
+                await call('updates.download', x)
+                set({ ...info, ...(await call('updates.local')) })
+              })
+            }
+          >
+            下载
+          </button>
+        </div>
+      ))}
+      <h4>本地版本 · 安装与回退</h4>
+      {info.local.map((v) => (
+        <div class="tbar taskRow">
+          {v}
+          <i />
+          <button
+            class="link"
+            disabled={v === info.current}
+            onClick={() => perform(async () => ask(await call('updates.preview', { version: v })))}
+          >
+            {v === info.current ? '当前市场' : '切换到此版本'}
+          </button>
+        </div>
+      ))}
+      {plan && (
+        <div class="taskRow">
+          <p class="tText">{plan.summary}</p>
+          <div class="buttons">
+            <button onClick={() => ask(null)}>取消</button>
+            <button
+              class="primary"
+              onClick={() =>
+                perform(async () => {
+                  await call('updates.install', { ticket: plan.ticket })
+                  ask(null)
+                  notify('安装完成，请重新打开 Codex')
+                })
+              }
+            >
+              确认安装
+            </button>
+          </div>
+        </div>
+      )}
+      <h4>更新日志</h4>
+      <p>1.0.0 · 并行任务、风险检测、工作树比较、快照恢复、多仓库和版本管理。</p>
+      <p>0.9.0 · GitHub 与 GitLab 协作及流水线。</p>
+    </>
+  )
+}
+export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings, hub, collaborate }) {
+  const [data, set] = useState(),
+    [page, tab] = useState('总览'),
+    [busy, lock] = useState(false),
+    [error, fail] = useState(''),
+    [plan, preview] = useState(null),
+    [diff, view] = useState(),
+    [source, compare] = useState(''),
+    [q, search] = useState(''),
+    [edit, form] = useState(
+      issue
+        ? {
+            title: ('#' + issue.id + ' ' + issue.title).slice(0, 100),
+            name: 'issue/' + issue.id,
+            ref: 'HEAD',
+          }
+        : null,
+    ),
+    [confirm, verify] = useState('')
+  const after = useRef(),
+    guard = useRef(false)
+  const api = (op, d = {}) => call('tasks.' + op, d)
+  async function perform(fn) {
+    if (guard.current) return
+    guard.current = true
+    lock(true)
+    fail('')
+    try {
+      await fn()
+    } catch (e) {
+      fail(e.message)
+    } finally {
+      lock(false)
+      guard.current = false
+    }
+  }
+  async function load() {
+    set(await api('board'))
+  }
+  useEffect(() => {
+    perform(load)
+  }, [repo.root, repo.current])
+  function prepare(action, d, cb) {
+    perform(async () => {
+      const p = await api('preview', { ...d, action, stamp: repo.stamp })
+      verify('')
+      after.current = cb
+      preview({ ...p, action })
+    })
+  }
+  function choose(pair, path) {
+    perform(async () => view({ ...(await call('file', { pair, path })), pair, path }))
+  }
+  function execute() {
+    const p = plan
+    preview(null)
+    perform(async () => {
+      let result
+      try {
+        result = await api('execute', { ticket: p.ticket, confirmPath: confirm })
+      } finally {
+        if (p.action !== 'ai') {
+          await reload()
+          await load()
+        }
+      }
+      after.current?.(result)
+      if (p.action !== 'ai') {
+        notify('已完成 · ' + p.summary.split('\n')[0])
+        form(null)
+        if (['create', 'merge', 'squash', 'pick'].includes(p.action)) tab('总览')
+      }
+    })
+  }
+  function link(path, id) {
+    perform(async () => openChatLink((await call('trees.link', { path, id })).url))
+  }
+  function navigate(name) {
+    tab(name)
+    fail('')
+    form(null)
+    search('')
+    if (name !== '比较') compare('')
+  }
+  useEffect(() => {
+    if (!['总览', '清理'].includes(page) || plan || edit) return
+    const timer = setInterval(() => {
+      if (
+        !guard.current &&
+        !document.hidden &&
+        !document.querySelector('[role=dialog]') &&
+        !document.activeElement?.matches('input,select,textarea')
+      )
+        perform(load)
+    }, 30000)
+    return () => clearInterval(timer)
+  }, [page, plan, edit, repo.root])
+  const rows = (data?.items || []).filter((t) =>
+    [t.path, t.task?.title, t.branch, ...t.chats.map((c) => c.title)]
+      .join(' ')
+      .toLowerCase()
+      .includes(q.toLowerCase()),
+  )
+  if (diff) return <Patch call={call} model={diff} back={() => view(null)} />
+  return (
+    <section class="team flexcol tasks">
+      <div class="taskNav">
+        {pages.map((x) => (
+          <button disabled={busy} class={page === x ? 'tActive' : ''} onClick={() => navigate(x)}>
+            {x}
+          </button>
+        ))}
+        <i />
+        <Icon icon={RefreshCw} title="刷新任务" disabled={busy} onClick={() => perform(load)} />
+      </div>
+      <div class="scroll tBody">
+        <div class="tContent">
+          {error && <div class="failure tBanner">{error}</div>}
+          {busy && <div class="tBanner muted">正在核对…</div>}
+          {data && (
+            <fieldset key={page} disabled={busy}>
+              {page === '比较' ? (
+                <Compare {...{ data, repo, perform, api, prepare, choose }} initial={source} />
+              ) : page === '快照' ? (
+                <Timeline {...{ data, api, perform, prepare, choose }} />
+              ) : page === '规则' ? (
+                <Policy {...{ data, prepare, prefs, settings }} />
+              ) : page === '项目' ? (
+                <Projects {...{ repo, call, open, perform }} />
+              ) : page === '版本' ? (
+                <Updates {...{ call, perform, prefs, settings, notify }} />
+              ) : (
+                <>
+                  <div class="taskStats">
+                    {[
+                      [data.items.length, '工作树'],
+                      [rows.filter((x) => x.dirty).length, '有改动'],
+                      [rows.filter((x) => x.overlap.length).length, '文件重叠'],
+                      [rows.filter((x) => !x.reason).length, '可清理'],
+                    ].map(([n, k]) => (
+                      <div>
+                        <strong>{n}</strong>
+                        {k}
+                      </div>
+                    ))}
+                  </div>
+                  <div class="tbar">
+                    <input
+                      placeholder="搜索任务、分支或会话"
+                      value={q}
+                      onInput={(e) => search(e.target.value)}
+                    />
+                    {page === '总览' && (
+                      <button class="link" onClick={() => form({ title: '', name: '', ref: 'HEAD' })}>
+                        <Plus size={15} />
+                        新建任务
+                      </button>
+                    )}
+                  </div>
+                  {edit && (
+                    <div class="taskRow">
+                      <input
+                        placeholder="任务名称"
+                        value={edit.title}
+                        onInput={(e) => form({ ...edit, title: e.target.value })}
+                      />
+                      {!edit.path && (
+                        <div class="tPair">
+                          <input
+                            placeholder="新分支名"
+                            value={edit.name}
+                            onInput={(e) => form({ ...edit, name: e.target.value })}
+                          />
+                          <select
+                            aria-label="任务基线"
+                            value={edit.ref}
+                            onChange={(e) => form({ ...edit, ref: e.target.value })}
+                          >
+                            <option value="HEAD">HEAD · {repo.label}</option>
+                            {repo.refs.map((x) => (
+                              <option value={x.ref}>{x.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      <div class="buttons right">
+                        <button onClick={() => form(null)}>取消</button>
+                        <button
+                          class="primary"
+                          onClick={() =>
+                            prepare(edit.path ? 'rename' : 'create', {
+                              ...edit,
+                              oid:
+                                edit.ref === 'HEAD'
+                                  ? repo.oid
+                                  : repo.refs.find((r) => r.ref === edit.ref)?.oid,
+                            })
+                          }
+                        >
+                          预览任务
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {rows.map((t) => (
+                    <div class="taskRow">
+                      <div class="tbar">
+                        <GitBranch size={15} />
+                        <strong class="tGrow">{t.task?.title || t.branch || '游离工作树'}</strong>
+                        {t.current && <span class="good">当前</span>}
+                        {t.merged && !t.current && <span class="muted">已合入</span>}
+                        <Association r={{ name: t.branch }} hub={hub} go={collaborate} />
+                      </div>
+                      <div class="muted">
+                        {t.branch}　{t.oid?.slice(0, 9)}　{t.dirty || 0} 项改动　
+                        {t.up ? '↑' + t.ahead + ' ↓' + t.behind : '未设置上游'}
+                      </div>
+                      <p class="taskPath">{t.path}</p>
+                      {page === '清理' ? (
+                        <div class="tbar">
+                          <span class="tGrow">{t.reason || '已合并且干净，保留分支'}</span>
+                          <button
+                            class="link"
+                            disabled={!!t.reason}
+                            onClick={() => prepare('clean', { path: t.path })}
+                          >
+                            预览移除
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {t.error && <p class="warn">{t.error}</p>}
+                          {!!t.overlap.length && (
+                            <p class="warn">共同修改 · {t.overlap.slice(0, 4).join('、')}（待预演）</p>
+                          )}
+                          {t.chats
+                            .filter((c) => !c.archived)
+                            .map((c) => (
+                              <button class="link tbar" title={c.title} onClick={() => link(t.path, c.id)}>
+                                <ArrowUpRight size={14} />
+                                {c.title} · {c.updated ? when(c.updated) : '当前会话'}
+                              </button>
+                            ))}
+                          {!t.error && (
+                            <div class="buttons tbar">
+                              <button
+                                onClick={() => form({ path: t.path, title: t.task?.title || t.branch })}
+                              >
+                                命名
+                              </button>
+                              <button onClick={() => link(t.path)}>新建会话</button>
+                              {!t.current && (
+                                <>
+                                  <button
+                                    onClick={() => {
+                                      compare(t.path)
+                                      navigate('比较')
+                                    }}
+                                  >
+                                    与当前比较
+                                  </button>
+                                  <button onClick={() => open(t.path)}>打开目录</button>
+                                </>
+                              )}
+                              {t.current && (
+                                <button onClick={() => navigate('快照')}>快照 {data.timeline.length}</button>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
+            </fieldset>
+          )}
+        </div>
+      </div>
+      {plan && (
+        <div class="mask">
+          <section class="flowWindow" role="dialog" aria-label="核对任务">
+            <div class="flowline top">
+              <strong>核对任务</strong>
+              <i />
+              <Icon title="关闭" icon={X} onClick={() => preview(null)} />
+            </div>
+            <div class="studioBody scroll">
+              <p class="taskText">{plan.summary}</p>
+              <p class="muted">{plan.path || repo.root}</p>
+              {!!plan.excluded?.length && <p class="warn">未保存 · {plan.excluded.join('、')}</p>}
+              {plan.text && <pre class="reviewText">{plan.text}</pre>}
+              {plan.action === 'clean' && (
+                <input
+                  placeholder="输入完整目录确认移除"
+                  value={confirm}
+                  onInput={(e) => verify(e.target.value)}
+                />
+              )}
+              <div class="buttons right">
+                <button onClick={() => preview(null)}>取消</button>
+                <button
+                  class="primary"
+                  disabled={plan.action === 'clean' && confirm !== plan.path}
+                  onClick={execute}
+                >
+                  确认执行
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </section>
+  )
+}

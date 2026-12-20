@@ -79,11 +79,19 @@ function readAuth(program, args, input = '') {
       { cwd: tmpdir(), env, windowsHide: true, timeout: 8000 },
       (err, out) => resolve(err ? '' : out.trim()),
     )
-    child.stdin.on('error', () => {})
-    child.stdin.end(input)
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(input)
   })
 }
-async function credential({ kind, host, project }) {
+export function profiles(host) {
+  try {
+    const values = JSON.parse(process.env.GTB_ACCOUNTS || '{}')?.[host]
+    if (values && typeof values === 'object')
+      return Object.keys(values).filter((k) => typeof values[k] === 'string' && k.length <= 80 && k)
+  } catch {}
+  return []
+}
+async function credential({ kind, host, project, profile }) {
   check(host && !host.startsWith('-') && !/[\s\/]/.test(host), '无效主机。')
   const gh = kind === 'github'
   let conf
@@ -91,6 +99,10 @@ async function credential({ kind, host, project }) {
     conf = JSON.parse(process.env.GTB_ACCOUNTS || '{}')
   } catch {
     throw Error('GTB_ACCOUNTS 应为按主机配置的 JSON。')
+  }
+  if (profile) {
+    check(profiles(host).includes(profile), '该主机没有此账号配置。')
+    return conf[host][profile]
   }
   if (conf && Object.hasOwn(conf, host) && typeof conf[host] === 'string') return conf[host]
   const token =
@@ -256,13 +268,19 @@ export async function connect(target, send = fetch, secrets = credential) {
     runs = gh ? '/actions/runs' : '/pipelines'
   const item = async (id) => normalize(await req(pulls + '/' + number(id)), gh)
   const pipeline = async (id) => ci(await req(runs + '/' + number(id)), gh)
-  async function board(state = 'open', page = 1) {
+  async function board(state = 'open', page = 1, branch = '') {
     check(['open', 'closed', 'merged', 'all'].includes(state), '筛选条件无效。')
+    check(typeof branch === 'string' && branch.length < 1024, '分支参数无效。')
     const suffix = 'per_page=50&page=' + number(page)
+    const focus = branch
+      ? gh
+        ? '&head=' + enc(target.project.split('/')[0] + ':' + branch)
+        : '&source_branch=' + enc(branch)
+      : ''
     const query = gh ? (state === 'merged' ? 'closed' : state) : state === 'open' ? 'opened' : state
     const [prs, builds] = await Promise.allSettled([
-      req(pulls + '?state=' + query + '&' + suffix + (gh ? '' : '&scope=all')),
-      req(runs + '?' + suffix),
+      req(pulls + '?state=' + query + '&' + suffix + focus + (gh ? '' : '&scope=all')),
+      req(runs + '?' + suffix + (branch ? (gh ? '&branch=' : '&ref=') + enc(branch) : '')),
     ])
     const raw = prs.value || [],
       jobs = gh ? builds.value?.workflow_runs || [] : builds.value || []

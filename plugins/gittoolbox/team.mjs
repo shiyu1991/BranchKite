@@ -1,3 +1,5 @@
+import { profiles } from './forge.mjs'
+import { enforce } from './policy.mjs'
 import { randomUUID } from 'node:crypto'
 import { connect, remotes, check, number, enc, hash } from './forge.mjs'
 import { inventory, refPlan } from './refs.mjs'
@@ -144,6 +146,7 @@ async function remotePlan(c, repo, d) {
   if (action === 'close')
     return write('关闭请求', path, gh ? { state: 'closed' } : { state_event: 'close' }, gh ? 'PATCH' : 'PUT')
   if (action === 'merge') {
+    await enforce(repo, m.target)
     check(!d.base || d.base === m.base, '目标分支有新提交，请刷新后核对。')
     check(!m.draft, '请先在平台将草稿标记为可合并。')
     return write(
@@ -243,7 +246,11 @@ export async function perform(c, p, invoke = invokeCLI) {
   return { ok: true, id: result.number || result.iid }
 }
 export async function team(repo, op, d, open = connect, invoke = invokeCLI) {
-  if (op === 'info') return inventory(repo)
+  if (op === 'info') {
+    const data = await inventory(repo)
+    for (const r of data.remotes) r.profiles = profiles(r.host)
+    return data
+  }
   if (op === 'disconnect') {
     sessions.delete(repo)
     pending.delete(repo)
@@ -257,7 +264,7 @@ export async function team(repo, op, d, open = connect, invoke = invokeCLI) {
       remote?.host && remote.key === d.key && ['github', 'gitlab'].includes(d.kind),
       '远程地址已变化或不受支持。',
     )
-    const c = await open({ ...remote, kind: d.kind })
+    const c = await open({ ...remote, kind: d.kind, profile: d.profile || '' })
     sessions.set(repo, c)
     return c.info
   }
@@ -270,7 +277,56 @@ export async function team(repo, op, d, open = connect, invoke = invokeCLI) {
   }
   if (!['preview', 'execute'].includes(op)) {
     const c = await current()
-    if (op === 'board') return c.board(d.state, d.page)
+    if (op === 'issues') {
+      const rows = await c.req(
+        '/issues?state=' + (c.gh ? 'open' : 'opened') + '&per_page=50&page=' + number(d.page || 1),
+      )
+      return {
+        more: rows.length === 50,
+        items: rows
+          .filter((x) => !x.pull_request)
+          .map((x) => ({
+            id: x.number || x.iid,
+            title: x.title,
+            author: x.user?.login || x.author?.username,
+            url: x.html_url || x.web_url,
+          })),
+      }
+    }
+    if (op === 'board') return c.board(d.state, d.page, d.branch)
+    if (op === 'watch') {
+      const branch = String(d.branch || '')
+      const [board, focus] = await Promise.all([
+        c.board(d.state, d.page),
+        branch ? c.board('open', 1, branch) : null,
+      ])
+      return { board, focus }
+    }
+    if (op === 'pipeline') return { run: await c.pipeline(d.id), jobs: await c.jobs(d.id) }
+    if (op === 'search') {
+      const q = text(d.query, 100).toLowerCase()
+      let page = number(d.page || 1),
+        more = true,
+        prs = [],
+        runs = [],
+        warning = ''
+      for (let n = 0; n < 5 && more; n++) {
+        const data = await c.board(d.state, page++)
+        const match = (x) =>
+          [x.id, x.title, x.author, x.source, x.target, x.name, x.branch, x.sha]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        prs.push(...data.prs.filter(match))
+        runs.push(...data.runs.filter(match))
+        more = data.more
+        if (data.warning) {
+          warning = data.warning
+          break
+        }
+      }
+      return { prs, runs, warning, more, next: page }
+    }
     if (op === 'detail') {
       const value = await c.detail(d.id)
       return { ...value, previous: hash(JSON.stringify([value.mr.title, value.mr.body])) }

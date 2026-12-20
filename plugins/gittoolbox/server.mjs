@@ -1,3 +1,7 @@
+import { invokeCLI } from './draft.mjs'
+import { updates } from './updates.mjs'
+import { tasks } from './tasks.mjs'
+import { projects } from './policy.mjs'
 import { team } from './team.mjs'
 import { studio, diagnose } from './studio.mjs'
 import { organize } from './organize.mjs'
@@ -13,7 +17,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '0.9.0'
+const version = '1.0.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -110,7 +114,31 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   }
   const r = slot.repo
   if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (a.op.startsWith('updates.'))
+    return response(await updates(r, process.env.CODEX_HOME || codexHome(), a.op.slice(8), data))
+  if (a.op.startsWith('tasks.'))
+    return response(
+      await tasks(
+        r,
+        { thread: slot.thread, suggested: slot.suggested, home: codexHome() },
+        a.op.slice(6),
+        data,
+      ),
+    )
+  if (a.op.startsWith('projects.'))
+    return response(
+      await projects(
+        process.env.PLUGIN_DATA || join(process.env.CODEX_HOME || codexHome(), 'gittoolbox'),
+        a.op.slice(9),
+        data.path || r.root,
+      ),
+    )
   if (a.op.startsWith('team.')) return response(await team(r, a.op.slice(5), data))
+  if (a.op === 'console') return response({ events: r.events })
+  if (a.op === 'testAI' && data.confirm === true) {
+    const answer = await invokeCLI('不使用任何工具，不读取文件，仅回复 GTB_OK 。')
+    return response({ ok: answer.trim() === 'GTB_OK' })
+  }
   if (a.op === 'diagnose') return response(await diagnose(r, version))
   if (a.op.startsWith('studio.')) return response(await studio(r, a.op.slice(7), data))
   if (a.op.startsWith('organize.')) return response(await organize(r, a.op.slice(9), data))

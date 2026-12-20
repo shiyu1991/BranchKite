@@ -518,6 +518,10 @@ export function Flow({
       },
     )
   }
+  const commands = useData(
+    () => (mode === 'activity' ? call('console') : Promise.resolve({ events: [] })),
+    [mode],
+  )
   const risk = ['abort', 'drop'].includes(plan?.action)
   const conflict = repo.conflicts?.length > 0
   return (
@@ -606,6 +610,23 @@ export function Flow({
           {mode === 'conflict' && <ConflictPane {...{ repo, call, prepare, busy, task, notify }} />}
           {mode === 'activity' && (
             <div class="scroll pads">
+              {!!commands?.events?.length && (
+                <details>
+                  <summary>Git 命令 · 已省略参数值</summary>
+                  {commands.events.map((x) => (
+                    <div class="flowline">
+                      <small>{x.time}</small>
+                      <code class="clip" title={x.label}>
+                        {x.label}
+                      </code>
+                      <i />
+                      <small class={x.ok ? 'good' : 'minus'}>
+                        {x.ok ? '成功' : '失败'} · {x.ms} ms
+                      </small>
+                    </div>
+                  ))}
+                </details>
+              )}
               {events.length ? (
                 events.map((e) => (
                   <div class="flowline">

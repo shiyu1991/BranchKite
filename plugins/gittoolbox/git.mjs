@@ -1,3 +1,4 @@
+import { enforce } from './policy.mjs'
 import { backup } from './navigator.mjs'
 import { historyPlan } from './log.mjs'
 import { branchPlan } from './operations.mjs'
@@ -74,6 +75,7 @@ export async function git(
     return stdout
   } catch (e) {
     if (e.code === 1 && args.includes('--no-index') && e.stdout) return e.stdout
+    if (e.code === 1 && args[0] === 'merge-tree' && e.stdout) return e.stdout
     if (allow.includes(e.code)) return ''
     if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error('结果过大，请缩小范围后重试。')
     if (e.killed) throw Error('操作超时，请检查网络或仓库状态后刷新。')
@@ -186,8 +188,31 @@ export class Repository {
   constructor(root) {
     this.root = root
   }
-  run(...args) {
-    return git(this.root, ...args)
+  events = []
+  async run(args, opts) {
+    const start = Date.now()
+    let ok = false
+    try {
+      const result = await git(this.root, args, opts)
+      ok = true
+      return result
+    } finally {
+      const offset = args[0] === '-c' ? 2 : 0
+      const cmd = args[offset]
+      if (!ok || opts?.write || ['fetch', 'ls-remote', 'merge-tree'].includes(cmd)) {
+        const flags = args
+          .slice(offset + 1)
+          .filter((v) => typeof v === 'string' && /^--[a-z-]+$/.test(v))
+          .slice(0, 5)
+        this.events.unshift({
+          label: 'git ' + cmd + ' ' + flags.join(' '),
+          ok,
+          ms: Date.now() - start,
+          time: new Date(start).toLocaleTimeString('zh-CN'),
+        })
+        this.events.length = Math.min(80, this.events.length)
+      }
+    }
   }
   async state() {
     const [refs, branch, head, directory, status, log, remotes] = await Promise.all([
@@ -235,7 +260,10 @@ export class Repository {
     ensure(state.stamp === stamp, '工作区状态已改变，请刷新后重试。')
     ensure(!state.operation, '请先完成正在进行的 Git 操作。')
     ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), '请先处理冲突。')
-    if (['cherryPick', 'revert'].includes(action)) return historyPlan(this, state, input)
+    if (['cherryPick', 'revert'].includes(action)) {
+      await enforce(this, state.label)
+      return historyPlan(this, state, input)
+    }
     const src = state.refs.find((r) => r.ref === ref)
     ensure(src && src.oid === oid, '目标分支已更新，请刷新后重新选择。')
     if (!['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
@@ -312,6 +340,11 @@ export class Repository {
       this.#ticket = null
       const plan = await this.plan(saved.input, await this.state())
       ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), '目标已变化，请重新确认。')
+      if (['merge', 'rebase', 'cherryPick', 'revert'].includes(saved.input.action)) {
+        const now = await this.state()
+        ensure(now.stamp === saved.input.stamp, '工作区已改变。')
+        await backup(this, now.label, now.oid)
+      }
       if (plan.action === 'delete') await backup(this, plan.name, plan.targetOid)
       await this.run(plan.args, { write: true, timeout: 55000 })
       return { name: plan.name }

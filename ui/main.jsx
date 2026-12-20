@@ -1,3 +1,5 @@
+import { Tasks } from './tasks.jsx'
+import { useBackground } from './background.js'
 import { Team } from './team.jsx'
 import { Studio, Diagnostics } from './studio.jsx'
 import { Delta } from './navigation.jsx'
@@ -211,6 +213,7 @@ function Modal({ state: x, close, submit, busy, call }) {
   )
 }
 function Panel() {
+  const [issue, setIssue] = useState(null)
   const [hub, setHub] = useState(null),
     [landing, jump] = useState(null)
   function collaboration(data) {
@@ -467,6 +470,7 @@ function Panel() {
   const chooseTab = (t) => {
     if (t === 'branches' && prefs.interval && Date.now() - last.current >= 60000) fetchAll(true)
     if (t === 'changes' && !gate.current) task('读取工作区…', () => reload())
+    setIssue(null)
     setTab(t)
     setScreen(null)
     popup(null)
@@ -564,6 +568,7 @@ function Panel() {
       })
     })
   }
+  useBackground({ repo, call, prefs, hub, setHub, notify, live, gate, fetching, chooseTab })
   const logPane = (
     <HistoryList
       model={history}
@@ -714,6 +719,7 @@ function Panel() {
                 ['log', '日志'],
                 ['changes', '提交', repo.changes.length],
                 ['trees', '工作树'],
+                ['tasks', '任务'],
                 ['team', '协作'],
               ].map(([id, text, n]) => (
                 <button
@@ -765,8 +771,19 @@ function Panel() {
                 back={() => setScreen(null)}
                 show={showFile}
               />
+            ) : tab === 'tasks' ? (
+              <Tasks
+                issue={issue}
+                key={repo.root + '|' + repo.current}
+                {...{ repo, call, reload, open, notify, prefs, settings, hub }}
+                collaborate={collaboration}
+              />
             ) : tab === 'team' ? (
               <Team
+                issueTask={(x) => {
+                  chooseTab('tasks')
+                  setIssue(x)
+                }}
                 key={repo.root}
                 {...{ repo, call, reload, hub, launch }}
                 store={setHub}

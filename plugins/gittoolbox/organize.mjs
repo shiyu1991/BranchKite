@@ -1,3 +1,4 @@
+import { enforce } from './policy.mjs'
 import { backup } from './navigator.mjs'
 import { randomUUID } from 'node:crypto'
 const pending = new WeakMap()
@@ -36,6 +37,7 @@ async function plan(repo, d) {
     s.stamp === d.stamp && s.current && s.oid && !s.changes.length && !s.operation,
     '工作区已变化或尚未清理。',
   )
+  await enforce(repo, s.label)
   const steps = d.steps
   check(
     Array.isArray(steps) &&

@@ -1,3 +1,5 @@
+import { backup } from './navigator.mjs'
+import { enforce } from './policy.mjs'
 import { navigationPlan, navigate, recovery, discover, summary } from './navigator.mjs'
 import { randomUUID, createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
@@ -28,6 +30,7 @@ async function locate(repo, d) {
 async function plan(repo, d, verify) {
   const s = await repo.state()
   check(s.stamp === d.stamp, '工作区状态已变化，请刷新后再试。')
+  if (d.action === 'undo') await enforce(repo, s.label)
   const base = { stamp: s.stamp, root: s.root, branch: s.label, action: d.action }
   if (['undo', 'recover', 'download', 'downloadSwitch'].includes(d.action))
     return { ...base, ...(await navigationPlan(repo, s, d)) }
@@ -127,6 +130,7 @@ export async function flow(repo, op, d) {
     check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
     if (['push', 'pull'].includes(p.action))
       check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
+    if (p.action === 'pull') await backup(repo, p.branch, p.oid)
     if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
     else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
     else await resolveFile(repo, p)

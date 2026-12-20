@@ -21,6 +21,8 @@ function useQuery(fn, deps) {
   return out
 }
 export function Diagnostics({ call }) {
+  const [ai, setAI] = useState(''),
+    [asked, ask] = useState(false)
   const [tick, refresh] = useState(0)
   const d = useQuery(() => call('diagnose'), [tick])
   return (
@@ -51,6 +53,29 @@ export function Diagnostics({ call }) {
               <b>{v}</b>
             </div>
           ))}
+          <div class="checkrow">
+            <button
+              type="button"
+              class="link"
+              disabled={ai === '测试中…'}
+              onClick={async () => {
+                if (!asked) {
+                  ask(true)
+                  return
+                }
+                ask(false)
+                setAI('测试中…')
+                try {
+                  setAI((await call('testAI', { confirm: true })).ok ? '连通正常' : '回复不符合预期')
+                } catch (e) {
+                  setAI(e.message)
+                }
+              }}
+            >
+              {asked ? '确认发送固定测试词（消耗额度）' : '测试 AI 连接'}
+            </button>
+            <small>{ai}</small>
+          </div>
           {[d.manifest, d.version, d.cached].some((v) => v && v !== version) && (
             <p class="warn">版本不一致，建议重新打开面板或重启 Codex。</p>
           )}

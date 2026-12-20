@@ -203,7 +203,7 @@ async function list(repo, ctx) {
   }
   return { items, available }
 }
-async function plan(repo, ctx, d) {
+export async function treePlan(repo, ctx, d) {
   const data = await list(repo, ctx)
   const r = data.items.find((t) => t.path === d.path)
   const action = d.action
@@ -311,7 +311,7 @@ export async function treeTool(repo, ctx, op, d) {
     return { url }
   }
   if (op === 'prepare') {
-    const p = await plan(repo, ctx, d),
+    const p = await treePlan(repo, ctx, d),
       ticket = randomUUID()
     tickets.set(repo, { ticket, p, d, until: Date.now() + 90000 })
     const { args, ...summary } = p
@@ -322,7 +322,7 @@ export async function treeTool(repo, ctx, op, d) {
     const saved = tickets.get(repo)
     check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
     tickets.delete(repo)
-    const p = await plan(repo, ctx, saved.d)
+    const p = await treePlan(repo, ctx, saved.d)
     check(JSON.stringify(p) === JSON.stringify(saved.p), '工作树状态已改变，请重新确认。')
     if (p.action === 'remove') check(d.confirmPath === p.path, '移除路径不匹配。')
     await repo.run(p.args, { write: true, timeout: 55000 })

@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '0.9.0'
+export const version = '1.0.0'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {
@@ -23,7 +23,7 @@ export async function connect(ready, fail) {
 export async function rpc(op, data = {}) {
   const result = await app.callServerTool(
     { name: 'gittoolbox_panel', arguments: { session, op, data } },
-    { timeout: op === 'team.execute' ? 120000 : 65000 },
+    { timeout: op === 'team.execute' || op.startsWith('updates.') || op === 'team.search' ? 120000 : 65000 },
   )
   if (result.isError || !result._meta?.gittoolbox)
     throw Error(result.content?.[0]?.text || '无法读取 Git 数据，请重新打开面板。')

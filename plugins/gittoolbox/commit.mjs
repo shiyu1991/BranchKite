@@ -1,3 +1,4 @@
+import { enforce } from './policy.mjs'
 import { generateDraft } from './draft.mjs'
 const drafts = new WeakMap()
 import { randomUUID, createHash } from 'node:crypto'
@@ -127,6 +128,7 @@ async function build(repo, s, d, run, patch) {
   ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, '文件列表过长，请分批操作。')
   ensure(new Set(items.map((i) => i.path)).size === items.length, '请勿重复选择文件。')
   if (action === 'commit') {
+    if (!d.previewOnly) await enforce(repo, s.label, message)
     ensure(message && message.length < 12000 && !message.includes('\0'), '请填写有效的提交说明。')
     ensure(!d.amend || s.oid, '没有可修正的提交。')
   }
@@ -251,7 +253,14 @@ export async function commitTool(repo, op, data) {
     }
     const input = send
       ? saved.input
-      : { items: data.items, stamp: data.stamp, staged: data.staged, action: 'commit', message: 'draft' }
+      : {
+          items: data.items,
+          stamp: data.stamp,
+          staged: data.staged,
+          action: 'commit',
+          message: 'draft',
+          previewOnly: true,
+        }
     const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), input, run, patch))
     ensure(!p.shortened && p.text.length <= 48000, '选中内容过大，请减少文件或代码块。')
     ensure(
@@ -278,6 +287,7 @@ export async function commitTool(repo, op, data) {
     return preview(repo, s, entry(s, data.path), !!data.staged)
   }
   if (op === 'prepare') {
+    data = { ...data, previewOnly: false }
     const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), data, run, patch))
     const key = randomUUID()
     pending.set(repo, { key, data, p, until: Date.now() + 90000 })

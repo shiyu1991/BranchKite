@@ -1,3 +1,4 @@
+import { enforce } from './policy.mjs'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -6,6 +7,8 @@ function requireState(ok, msg) {
   if (!ok) throw Error(msg)
 }
 export async function branchPlan(repo, state, src, { action, name }) {
+  if (['delete', 'rename', 'push', 'update'].includes(action)) await enforce(repo, src.name)
+  if (['merge', 'rebase'].includes(action)) await enforce(repo, state.label)
   const local = !src.remote,
     current = src.ref === state.current
   const up = state.refs.find((r) => r.ref === src.up && r.remote)
@@ -135,6 +138,7 @@ export async function branchPlan(repo, state, src, { action, name }) {
         remote,
         src.oid + ':' + dest,
       ]
+      await enforce(repo, dest.slice(11))
       plan.upstreamOid = up.oid
       plan.outgoing = (await repo.run(['log', '--format=%h %s', up.oid + '..' + src.oid, '--']))
         .trim()

@@ -1,3 +1,4 @@
+import { enforce } from './policy.mjs'
 import { createHash } from 'node:crypto'
 const hash = (v) => createHash('sha256').update(v).digest('hex')
 function check(ok, msg) {
@@ -31,6 +32,10 @@ const remoteInfo = async (repo, s, d) => {
 }
 export async function syncPlan(repo, s, d, verify) {
   const { remote, dest, branch, push, remoteOid, urlHash } = await remoteInfo(repo, s, d)
+  if (push) {
+    await enforce(repo, branch)
+    await enforce(repo, s.label)
+  } else await enforce(repo, s.label)
   const label = remote + '/' + branch,
     source = s.label
   if (remoteOid && !verify) {

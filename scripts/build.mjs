@@ -26,6 +26,7 @@ const css = [
   'ui/flow.css',
   'ui/studio.css',
   'ui/team.css',
+  'ui/tasks.css',
 ]
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n')

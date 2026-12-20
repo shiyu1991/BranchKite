@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   RefreshCw,
   GitPullRequest,
+  CircleDot,
   Tag,
   Cloud,
   ArrowLeft,
@@ -51,8 +52,10 @@ export function Association({ r, hub, go }) {
       ? r.up.slice(('refs/remotes/' + prefix).length)
       : r.name
   if (!name) return null
-  const mr = board?.prs.find((x) => !x.fork && x.source === name && x.state === 'open')
-  const run = board?.runs.find((x) => x.branch === name)
+  const mr =
+    (hub.focus?.prs || []).find((x) => !x.fork && x.source === name && x.state === 'open') ||
+    board?.prs.find((x) => !x.fork && x.source === name && x.state === 'open')
+  const run = hub.focus?.runs.find((x) => x.branch === name) || board?.runs.find((x) => x.branch === name)
   function jump(e, data) {
     e.stopPropagation()
     go(data)
@@ -78,14 +81,21 @@ const tabs = [
   ['ci', '流水线', PlayCircle],
   ['remote', '远程', Cloud],
   ['tag', '标签', Tag],
+  ['issues', '议题', CircleDot],
 ]
-function Board({ info, data, mode, load, open, create, busy }) {
+function Board({ info, data, mode, load, open, create, busy, scan }) {
   const [q, search] = useState(''),
     [filter, select] = useState('all')
   const ci = mode === 'ci',
     state = data?.state || 'open',
     page = data?.page || 1
-  const rows = (ci ? data?.runs : data?.prs) || []
+  const [found, report] = useState(null)
+  const rows = (ci ? (found || data)?.runs : (found || data)?.prs) || []
+  function lookup(page) {
+    scan(state, q, page, (r) =>
+      report(page === 1 ? r : { ...r, prs: [...found.prs, ...r.prs], runs: [...found.runs, ...r.runs] }),
+    )
+  }
   const list = rows.filter(
     (x) =>
       [x.name, x.id, x.title, x.author, x.source, x.target, x.branch, x.sha]
@@ -102,11 +112,31 @@ function Board({ info, data, mode, load, open, create, busy }) {
         <input
           placeholder={ci ? '搜索分支、任务或哈希' : '搜索标题、分支、作者或编号'}
           value={q}
-          onInput={(e) => search(e.target.value)}
+          onInput={(e) => {
+            search(e.target.value)
+            report(null)
+          }}
         />
+        {q.trim() && (
+          <button class="link" onClick={() => lookup(1)}>
+            跨页搜索
+          </button>
+        )}
+        {found && (
+          <button class="link" onClick={() => report(null)}>
+            返回当前页
+          </button>
+        )}
         {!ci && (
           <>
-            <select aria-label="合并状态" value={state} onChange={(e) => load(e.target.value, 1)}>
+            <select
+              aria-label="合并状态"
+              value={state}
+              onChange={(e) => {
+                report(null)
+                load(e.target.value, 1)
+              }}
+            >
               <option value="open">待合并</option>
               <option value="merged">已合并</option>
               <option value="closed">已关闭</option>
@@ -149,13 +179,17 @@ function Board({ info, data, mode, load, open, create, busy }) {
       {!list.length && !busy && <p class="empty">当前页没有匹配记录</p>}
       <div class="tbar muted">
         <span>
-          第 {page} 页 · 当前页 {list.length} 项
+          {found ? '已查至第 ' + (found.next - 1) + ' 页' : '第 ' + page + ' 页'} · {list.length} 项
         </span>
         <i />
-        <button class="link" disabled={busy || page === 1} onClick={() => load(state, page - 1)}>
+        <button class="link" disabled={busy || page === 1 || !!found} onClick={() => load(state, page - 1)}>
           上一页
         </button>
-        <button class="link" disabled={busy || !data?.more} onClick={() => load(state, page + 1)}>
+        <button
+          class="link"
+          disabled={busy || !(found || data)?.more}
+          onClick={() => (found ? lookup(found.next) : load(state, page + 1))}
+        >
           下一页
         </button>
       </div>
@@ -661,7 +695,46 @@ function Manage({ tags, remote, mode, prepare, repo, launch }) {
   )
 }
 
-export function Team({ repo, call, reload, hub, store, initial, launch }) {
+function Issues({ api, perform, issueTask, visit }) {
+  const [result, set] = useState({ items: [] }),
+    [page, select] = useState(1)
+  useEffect(() => {
+    perform(async () => set(await api('issues', { page })))
+  }, [page])
+  return (
+    <>
+      <div class="tbar">
+        待处理 Issue · 第 {page} 页<i />
+        <button class="link" disabled={page === 1} onClick={() => select(page - 1)}>
+          上一页
+        </button>
+        <button class="link" disabled={!result.more} onClick={() => select(page + 1)}>
+          下一页
+        </button>
+      </div>
+      {result.items.map((x) => (
+        <div class="taskRow">
+          <b>
+            #{x.id} {x.title}
+          </b>
+          <div class="tbar">
+            {x.author}
+            <i />
+            <button class="link" onClick={() => visit(x.url)}>
+              网页
+            </button>
+            <button class="link" onClick={() => issueTask(x)}>
+              创建任务…
+            </button>
+          </div>
+        </div>
+      ))}
+      {!result.items.length && <p class="empty">本页暂无议题</p>}
+    </>
+  )
+}
+export function Team({ issueTask, repo, call, reload, hub, store, initial, launch }) {
+  const [profile, accountChoice] = useState(hub?.info?.profile || '')
   const [tags, inventory] = useState({ remotes: [], tags: [] }),
     [remote, pick] = useState(initial?.remote || hub?.info?.name || ''),
     [kind, platform] = useState(hub?.info?.kind || 'gitlab')
@@ -697,6 +770,7 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
     if (active.current) store({ info: identity, board: { ...board, state, page, at: Date.now() } })
   }
   function selectRemote(x) {
+    accountChoice('')
     pick(x?.name || '')
     platform(x?.kind || 'gitlab')
     show(null)
@@ -723,10 +797,30 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
       active.current = false
     }
   }, [])
+  useEffect(() => {
+    if (
+      !view?.run ||
+      !info ||
+      !['running', 'in_progress', 'queued', 'pending', 'waiting'].includes(view.run.status)
+    )
+      return
+    let closed = false
+    const timer = setTimeout(() => {
+      if (!closed && !guard.current && !document.hidden && !plan)
+        perform(async () => {
+          const result = await api('pipeline', { id: view.run.id })
+          if (!closed) show(result)
+        })
+    }, 20000)
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [view, info, plan, busy])
   function link() {
     perform(async () => {
       store(null)
-      const account = await api('connect', { remote, kind }, server.key)
+      const account = await api('connect', { remote, kind, profile }, server.key)
       if (!active.current) return
       await load('open', 1, account)
       if (initial?.create && initial.remote === remote) show({ create: true })
@@ -773,7 +867,7 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
     show(null)
     fail('')
   }
-  const online = mode === 'ci' || mode === 'requests'
+  const online = mode === 'ci' || mode === 'requests' || mode === 'issues'
   return (
     <section class="team flexcol">
       <div class="tbar teamHead">
@@ -850,6 +944,18 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
                   <option value="github">GitHub</option>
                   <option value="gitlab">GitLab</option>
                 </select>
+                {!!server?.profiles?.length && (
+                  <select
+                    aria-label="平台账号"
+                    value={profile}
+                    onChange={(e) => accountChoice(e.target.value)}
+                  >
+                    <option value="">系统默认账号</option>
+                    {server.profiles.map((x) => (
+                      <option value={x}>{x}</option>
+                    ))}
+                  </select>
+                )}
                 <button class="link" disabled={!server?.host || busy} onClick={link}>
                   连接项目
                 </button>
@@ -858,6 +964,11 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
               <span class="muted">{mode === 'tag' ? '标签推送及远程删除使用此目标' : '配置及跟踪记录'}</span>
             )}
           </div>
+          {info && online && (
+            <div class="muted">
+              最近刷新 {new Date(hub.board.at).toLocaleTimeString()} {hub.warning}
+            </div>
+          )}
           {busy && (
             <div class="tBanner" role="status">
               正在处理…
@@ -877,13 +988,15 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
                   核对主机与项目后再连接。自动尝试按主机配置的访问令牌、gh / glab 或 Git 凭据助手。私有 GitLab
                   使用服务器根地址的 HTTPS API。
                 </p>
-                <p>分支状态来自最近加载的请求和流水线列表。仅在连接后读取，不自动发布操作。</p>
+                <p>连接后自动检查远程状态。可选择系统默认凭据或为此主机配置的账号。</p>
                 <button class="link" onClick={() => select('remote')}>
                   管理远程仓库
                 </button>
               </div>
             ) : !online ? (
               <Manage {...{ tags, remote, mode, prepare, repo, launch }} />
+            ) : mode === 'issues' ? (
+              <Issues {...{ api, perform, issueTask, visit }} />
             ) : view?.create ? (
               <NewRequest {...{ repo, info, initial, prepare, back }} />
             ) : view?.mr ? (
@@ -894,6 +1007,9 @@ export function Team({ repo, call, reload, hub, store, initial, launch }) {
               <Board
                 key={mode}
                 {...{ info, mode, busy }}
+                scan={(state, query, page, cb) =>
+                  perform(async () => cb(await api('search', { state, query, page })))
+                }
                 data={hub.board}
                 load={(s, p) => perform(() => load(s, p))}
                 open={(x) =>
