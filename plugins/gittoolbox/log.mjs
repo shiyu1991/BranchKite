@@ -53,8 +53,9 @@ export async function queryLog(repo, d) {
   const hash = /^[0-9a-f]{4,64}$/i.test(q)
   if (q && !hash) args.push('--grep=' + q)
   if (!hash) args.push('--skip=' + skip, '-n', String(take + 1))
+  const command = [...args, ...target, '--', ...(path ? [path] : [])]
   const [raw, me] = await Promise.all([
-    repo.run([...args, ...target, '--', ...(path ? [path] : [])]),
+    hash ? repo.matchingLog(command, q.toLowerCase(), skip, take + 1) : repo.run(command),
     repo.run(['config', '--get', 'user.name'], { allow: [1] }),
   ])
   const rows = lines(raw).map((l) => {
@@ -69,12 +70,7 @@ export async function queryLog(repo, d) {
       labels,
     }
   })
-  const result = hash
-    ? rows
-        .filter((r) => r.oid.startsWith(q.toLowerCase()) || r.subject.toLowerCase().includes(q.toLowerCase()))
-        .slice(skip)
-    : rows
-  return { list: result.slice(0, take), more: result.length > take }
+  return { list: rows.slice(0, take), more: rows.length > take }
 }
 async function describe(repo, oid) {
   check(valid(oid), '无效的提交编号。')

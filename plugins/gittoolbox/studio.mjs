@@ -1,3 +1,4 @@
+import { secret, sensitive } from './safety.mjs'
 import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { join, dirname, basename } from 'node:path'
@@ -118,12 +119,7 @@ export async function studio(repo, op, d) {
   if (op === 'preview') {
     const p = await source(repo, d)
     check(p.text.trim() && p.text.length <= 48000, '没有差异或超过 48000 字符，请缩小审查范围。')
-    check(
-      !p.paths.some((x) =>
-        /(^|\/)(\.env($|\.)|id_(rsa|ed25519)|credentials(\.|$))|\.(pem|pfx|key|p12)$/i.test(x),
-      ) && !/BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16}/.test(p.text),
-      '疑似敏感内容，已停止审查。',
-    )
+    check(!p.paths.some((x) => sensitive.test(x)) && !secret(p.text), '疑似敏感内容，已停止审查。')
     const ticket = randomUUID()
     requests.set(repo, { ticket, p, d, until: Date.now() + 90000 })
     return { ...p, ticket }

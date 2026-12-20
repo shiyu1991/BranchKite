@@ -1,3 +1,4 @@
+import { secret, sensitive } from './safety.mjs'
 import { profiles } from './forge.mjs'
 import { enforce } from './policy.mjs'
 import { randomUUID } from 'node:crypto'
@@ -216,12 +217,7 @@ function ai(p, files) {
     files.length && files.length < 100 && value.length <= 48000 && files.some((x) => x.patch),
     '审查范围过大或平台未提供差异，请缩小范围。',
   )
-  check(
-    !paths.some((x) =>
-      /(^|\/)(\.env($|\.)|id_(rsa|ed25519)|credentials(\.|$))|\.(pem|pfx|key|p12)$/i.test(x),
-    ) && !/BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16}/.test(value),
-    '疑似敏感内容，已阻止发送。',
-  )
+  check(!paths.some((x) => sensitive.test(x)) && !secret(value), '疑似敏感内容，已阻止发送。')
   return { ...p, paths, text: value }
 }
 export async function perform(c, p, invoke = invokeCLI) {
@@ -347,24 +343,27 @@ export async function team(repo, op, d, open = connect, invoke = invokeCLI) {
     check(c.info.authenticated || ['draft', 'review', 'analyze'].includes(input.action), '该操作需要授权。')
     return remotePlan(c, repo, input)
   }
-  return repo.exclusive(async () => {
-    if (op === 'preview') {
-      const p = await prepare(d),
-        ticket = randomUUID()
-      pending.set(repo, { ticket, p, d, until: Date.now() + 90000 })
-      const { request, args, paths, ...show } = p
-      return { ...show, ticket }
-    }
-    const saved = pending.get(repo)
-    check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已过期，请重新预览。')
-    pending.delete(repo)
-    const p = await prepare(saved.d)
-    check(hash(JSON.stringify(p)) === hash(JSON.stringify(saved.p)), '操作目标或内容已改变，请重新预览。')
-    if (p.args) {
-      await repo.run(p.args, { write: true, timeout: 45000 })
-      if (p.action.startsWith('remote')) sessions.delete(repo)
-      return { ok: true }
-    }
-    return perform(await current(), p, invoke)
-  })
+  return repo.exclusive(
+    async () => {
+      if (op === 'preview') {
+        const p = await prepare(d),
+          ticket = randomUUID()
+        pending.set(repo, { ticket, p, d, until: Date.now() + 90000 })
+        const { request, args, paths, input, ...show } = p
+        return { ...show, ticket }
+      }
+      const saved = pending.get(repo)
+      check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已过期，请重新预览。')
+      pending.delete(repo)
+      const p = await prepare(saved.d)
+      check(hash(JSON.stringify(p)) === hash(JSON.stringify(saved.p)), '操作目标或内容已改变，请重新预览。')
+      if (p.args) {
+        await repo.run(p.args, { write: true, timeout: 45000, input: p.input })
+        if (p.action.startsWith('remote')) sessions.delete(repo)
+        return { ok: true }
+      }
+      return perform(await current(), p, invoke)
+    },
+    op === 'execute' && !!pending.get(repo)?.p.args,
+  )
 }

@@ -55,7 +55,18 @@ export async function refPlan(repo, d) {
         refs.every((x) => x && x.startsWith(remote + '/')),
         '不支持清理自定义引用。',
       )
-      return { ...plan, summary: '清理失效远程记录\n' + refs.join('\n'), args: ['remote', 'prune', remote] }
+      const tracked = new Map(s.refs.filter((x) => x.remote).map((x) => [x.name, x.oid]))
+      check(
+        refs.every((x) => tracked.has(x) && !/[\s\x00]/.test(x)),
+        '引用已变化或为符号引用，请刷新。',
+      )
+      const input = refs.map((x) => 'delete refs/remotes/' + x + ' ' + tracked.get(x) + '\n').join('')
+      return {
+        ...plan,
+        summary: '清理失效远程记录\n' + refs.join('\n'),
+        args: ['update-ref', '--no-deref', '--stdin'],
+        input,
+      }
     }
     check(action === 'remoteAdd' || action === 'remoteEdit', '不支持的远程操作。')
     check(!dest?.multi, '多地址远程请在终端维护。')
@@ -113,13 +124,30 @@ export async function refPlan(repo, d) {
     return {
       ...plan,
       summary: '永久删除 ' + remote + ' 上的标签 ' + label + '，保留本地标签。',
-      args: ['push', '--no-follow-tags', '--force-with-lease=' + ref + ':' + current, remote, ':' + ref],
+      args: [
+        '-c',
+        'remote.' + remote + '.mirror=false',
+        'push',
+        '--recurse-submodules=no',
+        '--no-follow-tags',
+        '--force-with-lease=' + ref + ':' + current,
+        remote,
+        ':' + ref,
+      ],
     }
   }
   check(!current, '远程已存在同名标签，不覆盖。')
   return {
     ...plan,
     summary: '推送标签 ' + label + ' 到 ' + remote + '，可能触发部署。',
-    args: ['push', '--no-follow-tags', remote, item.oid + ':' + ref],
+    args: [
+      '-c',
+      'remote.' + remote + '.mirror=false',
+      'push',
+      '--recurse-submodules=no',
+      '--no-follow-tags',
+      remote,
+      item.oid + ':' + ref,
+    ],
   }
 }

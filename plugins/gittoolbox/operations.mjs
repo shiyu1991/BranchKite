@@ -117,7 +117,11 @@ export async function branchPlan(repo, state, src, { action, name }) {
         '无效的推送目标。',
       )
       const urls = (await repo.run(['remote', 'get-url', '--push', '--all', remote])).trim().split('\n')
-      requireState(urls.length === 1, '仅支持单个推送地址。')
+      const sources = (await repo.run(['remote', 'get-url', '--all', remote])).trim().split('\n')
+      requireState(
+        urls.length === 1 && sources.length === 1 && sources[0] === urls[0],
+        '推送和抓取地址不同或有多个地址，请在终端核对目标。',
+      )
       plan.destination = createHash('sha256').update(urls[0]).digest('hex')
       plan.summary =
         '推送 ' +

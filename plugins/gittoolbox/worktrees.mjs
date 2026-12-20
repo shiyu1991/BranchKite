@@ -117,7 +117,7 @@ export function associate(items, ctx) {
   }
   return available
 }
-async function list(repo, ctx) {
+async function list(repo, ctx, full = false) {
   const [raw, refs] = await Promise.all([
     repo.run(['worktree', 'list', '--porcelain', '-z']),
     repo.run([
@@ -175,7 +175,10 @@ async function list(repo, ctx) {
         ])
         const entries = status.split('\0').filter(Boolean)
         r.dirty = entries.length
-        r.files = entries.slice(0, 20).map((s) => ({ xy: s.slice(0, 2), path: s.slice(3) }))
+        r.files = (full ? entries : entries.slice(0, 20)).map((s) => ({
+          xy: s.slice(0, 2),
+          path: s.slice(3),
+        }))
         if (r.oid && !/^0+$/.test(r.oid))
           r.subject = (await git(root, ['log', '-1', '--format=%s', r.oid, '--'])).trim()
       } catch (e) {
@@ -302,7 +305,7 @@ export async function treePlan(repo, ctx, d) {
   }
 }
 export async function treeTool(repo, ctx, op, d) {
-  if (op === 'list') return list(repo, ctx)
+  if (op === 'list') return list(repo, ctx, d?.full === true)
   if (op === 'link') {
     const tree = (await list(repo, ctx)).items.find((r) => r.path === d.path)
     check(tree && !tree.error, '工作树不可用。')

@@ -194,7 +194,19 @@ export function Recovery({ repo, call, busy, prepare }) {
   )
 }
 export function Delta({ repo, call, open }) {
-  const data = useRead(call, 'summary', {}, [repo])
+  const data = useRead(
+    call,
+    'summary',
+    {
+      hint: {
+        oid: repo.oid,
+        untracked: repo.changes.filter((x) => x.xy === '??').length,
+        conflict: !!repo.conflicts?.length,
+        dirty: repo.changes.length,
+      },
+    },
+    [repo],
+  )
   if (!data || data.error || data.unavailable) return null
   return (
     <button class="delta" aria-label="查看已跟踪文件行数统计" title="查看已跟踪文件行数统计" onClick={open}>
@@ -204,7 +216,19 @@ export function Delta({ repo, call, open }) {
   )
 }
 export function Stats({ repo, call }) {
-  const data = useRead(call, 'summary', {}, [repo])
+  const data = useRead(
+    call,
+    'summary',
+    {
+      hint: {
+        oid: repo.oid,
+        untracked: repo.changes.filter((x) => x.xy === '??').length,
+        conflict: !!repo.conflicts?.length,
+        dirty: repo.changes.length,
+      },
+    },
+    [repo],
+  )
   return !data ? (
     <p class="pads">计算中…</p>
   ) : data.error ? (

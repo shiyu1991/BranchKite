@@ -134,5 +134,5 @@ export async function organize(repo, op, d) {
         },
       )
     return { ok: true }
-  })
+  }, op === 'execute')
 }

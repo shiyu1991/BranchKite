@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { redact, withWriter } from './safety.mjs'
 import { enforce } from './policy.mjs'
 import { backup } from './navigator.mjs'
 import { historyPlan } from './log.mjs'
@@ -20,6 +23,7 @@ const env = {
   GIT_LITERAL_PATHSPECS: '1',
 }
 for (const key of [
+  'GTB_ACCOUNTS',
   'GIT_DIR',
   'GIT_WORK_TREE',
   'GIT_INDEX_FILE',
@@ -29,18 +33,14 @@ for (const key of [
   'GIT_PREFIX',
 ])
   delete env[key]
-const display = (s) =>
-  s
-    .replace(/([a-z][a-z+.-]*:\/\/)[^/\s]+@/gi, '$1***@')
-    .trim()
-    .slice(0, 1500)
+const display = (s) => redact(s).trim().slice(0, 1500)
 export async function git(
   cwd,
   args,
-  { allow = [], index, sequence, write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
+  { allow = [], input, index, sequence, write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
 ) {
   try {
-    const { stdout } = await exec(
+    const operation = exec(
       'git',
       [
         '--no-pager',
@@ -72,7 +72,11 @@ export async function git(
         encoding: 'utf8',
       },
     )
-    return stdout
+    if (input !== undefined) {
+      operation.child.stdin.on('error', () => {})
+      operation.child.stdin.end(input)
+    }
+    return (await operation).stdout
   } catch (e) {
     if (e.code === 1 && args.includes('--no-index') && e.stdout) return e.stdout
     if (e.code === 1 && args[0] === 'merge-tree' && e.stdout) return e.stdout
@@ -148,7 +152,13 @@ function parseChanges(raw) {
     const from = /[RC]/.test(xy) ? parts[++i] : undefined
     out.push({ path, xy, from })
   }
+  // A staged deletion followed by recreation appears twice in porcelain v1.
+  const untracked = new Set(out.filter((x) => x.xy === '??').map((x) => x.path))
+  const rebuilt = new Set(out.filter((x) => x.xy === 'D ' && untracked.has(x.path)).map((x) => x.path))
+  if (!rebuilt.size) return out
   return out
+    .filter((x) => !rebuilt.has(x.path) || x.xy !== '??')
+    .map((x) => (rebuilt.has(x.path) ? { ...x, recreated: true } : x))
 }
 function recent(raw, current, refs) {
   const known = new Set(refs.filter((r) => !r.remote).map((r) => r.name)),
@@ -214,6 +224,44 @@ export class Repository {
       }
     }
   }
+  async matchingLog(args, query, skip, take) {
+    const child = spawn(
+      'git',
+      ['--no-pager', '--no-optional-locks', '-c', 'color.ui=false', '-c', 'core.quotePath=false', ...args],
+      { cwd: this.root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout: 25000 },
+    )
+    const done = new Promise((resolve) => {
+      child.on('error', () => resolve(-1))
+      child.on('close', (code) => resolve(code))
+    })
+    let error = '',
+      size = 0
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (chunk) => {
+      if (error.length < 1500) error += chunk
+    })
+    const rows = []
+    const input = createInterface({ input: child.stdout, crlfDelay: Infinity })
+    try {
+      for await (const line of input) {
+        if (!line.startsWith(query) && !line.split('\0', 5)[4]?.toLowerCase().includes(query)) continue
+        if (skip > 0) {
+          skip--
+          continue
+        }
+        size += line.length
+        ensure(size < 8000000, '日志过大，请缩小范围。')
+        rows.push(line)
+        if (rows.length >= take) break
+      }
+    } finally {
+      input.close()
+      if (rows.length >= take || size >= 8000000) child.kill()
+    }
+    const code = await done
+    ensure(rows.length >= take || code === 0, display(error) || '日志查询中断或超时。')
+    return rows.join('\n')
+  }
   async state() {
     const [refs, branch, head, directory, status, log, remotes] = await Promise.all([
       listRefs(this.root),
@@ -246,11 +294,13 @@ export class Repository {
   async fetch(auto = false) {
     return this.exclusive(() => fetchRemote(this, auto))
   }
-  async exclusive(fn) {
+  async exclusive(fn, writing = true) {
     ensure(!this.#busy, '已有 Git 操作正在进行。')
     this.#busy = true
     try {
-      return await fn()
+      if (!writing) return await fn()
+      const dir = (await this.run(['rev-parse', '--path-format=absolute', '--git-common-dir'])).trimEnd()
+      return await withWriter(dir, fn)
     } finally {
       this.#busy = false
     }

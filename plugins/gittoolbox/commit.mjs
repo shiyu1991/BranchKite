@@ -1,3 +1,4 @@
+import { secret, sensitive } from './safety.mjs'
 import { enforce } from './policy.mjs'
 import { generateDraft } from './draft.mjs'
 const drafts = new WeakMap()
@@ -22,7 +23,6 @@ const ensure = (ok, msg) => {
   if (!ok) throw Error(msg)
 }
 const maxText = 180000
-const sensitive = /(^|\/)(\.env($|\.)|id_(rsa|ed25519)|credentials(\.|$))|\.(pem|pfx|key|p12)$/i
 function entry(state, path) {
   const f = state.changes.find((c) => c.path === path)
   ensure(f && !path.endsWith('/'), '文件状态已变化或包含嵌套仓库，请刷新。')
@@ -43,6 +43,19 @@ async function temp(repo, fn) {
 const init = (run, s) => run(['read-tree', ...(s.oid ? [s.oid] : ['--empty'])])
 async function preview(repo, state, f, staged) {
   const paths = f.from ? [f.from, f.path] : [f.path]
+  if (f.recreated && !staged) {
+    const text = await temp(repo, async (run) => {
+      await init(run, state)
+      await run(['add', '--', f.path])
+      return run([...diff, '--cached', '--', f.path])
+    })
+    return {
+      text: text.slice(0, maxText),
+      partial: false,
+      hash: digest(text),
+      shortened: text.length > maxText,
+    }
+  }
   const raw =
     f.xy === '??'
       ? await repo.run([...diff, '--no-index', '--', '/dev/null', f.path])
@@ -127,6 +140,11 @@ async function build(repo, s, d, run, patch) {
   const paths = [...new Set(selected.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))]
   ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, '文件列表过长，请分批操作。')
   ensure(new Set(items.map((i) => i.path)).size === items.length, '请勿重复选择文件。')
+  if (action === 'stage')
+    ensure(
+      !selected.some((f) => ![' ', '?'].includes(f.xy[0]) && f.xy[1] !== ' '),
+      '该文件有未暂存与已暂存的不同版本，请先提交或取消暂存。',
+    )
   if (action === 'commit') {
     if (!d.previewOnly) await enforce(repo, s.label, message)
     ensure(message && message.length < 12000 && !message.includes('\0'), '请填写有效的提交说明。')
@@ -162,7 +180,7 @@ async function build(repo, s, d, run, patch) {
   const raw = await run([...diff, '--cached', '--stat'])
   const patchText = await run([...diff, '--cached', '--patch'])
   const risks = paths.filter((p) => sensitive.test(p))
-  if (/^\+(?!\+\+).*(BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16})/m.test(patchText))
+  if (patchText.split('\n').some((line) => line.startsWith('+') && secret(line)))
     risks.push('新增内容疑似包含访问密钥')
   if (action === 'commit') {
     ensure(d.amend || raw.trim(), '所选内容没有有效改动。')
@@ -178,7 +196,10 @@ async function build(repo, s, d, run, patch) {
       !s.changes.some((f) => ![' ', '?'].includes(f.xy[0]) && !paths.includes(f.path)),
       '存在未选中的暂存文件，请先提交或取消暂存后再储藏。',
     )
-    ensure(!selected.some((f) => f.from || f.xy === 'AD'), '请先处理重命名或新增后删除的文件。')
+    ensure(
+      !selected.some((f) => f.from || f.xy === 'AD' || f.recreated),
+      '请先处理重命名或新增后删除的文件。',
+    )
   }
   const summary = {
     commit: d.amend ? '修正上次提交，原提交编号会改变' : '创建本地提交',
@@ -263,14 +284,12 @@ export async function commitTool(repo, op, data) {
         }
     const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), input, run, patch))
     ensure(!p.shortened && p.text.length <= 48000, '选中内容过大，请减少文件或代码块。')
-    ensure(
-      !p.risks.length && !/BEGIN [\w ]*PRIVATE KEY|ghp_[\w]{30,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16}/.test(p.text),
-      '差异包含疑似敏感内容，已停止 AI 起草。',
-    )
+    ensure(!p.risks.length && !secret(p.text), '差异包含疑似敏感内容，已停止 AI 起草。')
     p.examples = p.old
       ? (await repo.run(['log', '-5', '--format=%s', p.old]))
           .trim()
           .split('\n')
+          .filter((v) => !secret(v))
           .map((v) => v.slice(0, 120))
       : []
     if (send) {

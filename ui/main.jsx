@@ -272,6 +272,7 @@ function Panel() {
   function setRepo(r, reset = false) {
     update(r)
     if (reset) {
+      next.current++
       select(r.current)
       time(0)
       setScreen(null)
@@ -349,9 +350,10 @@ function Panel() {
       if (live.current.repo?.root !== root) return
       time(result.at)
       last.current = Date.now()
+      if (auto && result.at < started) return
       const r = await call('state')
       if (live.current.repo?.root !== root || gate.current) return
-      setRepo(r)
+      if (JSON.stringify(live.current.repo) !== JSON.stringify(r)) setRepo(r)
       if (!auto && !history.ref) setLog({ list: [], title: '所有分支', limit: 60 })
       notify('已更新远程分支')
     } catch (e) {
@@ -780,6 +782,7 @@ function Panel() {
               />
             ) : tab === 'team' ? (
               <Team
+                watch={prefs.watch !== false}
                 issueTask={(x) => {
                   chooseTab('tasks')
                   setIssue(x)

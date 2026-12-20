@@ -1,3 +1,5 @@
+import { redact } from './safety.mjs'
+export { redact }
 import { execFile } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
@@ -51,7 +53,7 @@ export async function remotes(repo) {
       const push = (await repo.run(['remote', 'get-url', '--push', '--all', name])).trim()
       return {
         name,
-        url: cleanURL(raw.split('\n')[0]),
+        url: redact(cleanURL(raw.split('\n')[0])),
         multi: raw !== push || raw.includes('\n'),
         key: hash(raw + '\0' + push),
         ...parseRemote(raw),
@@ -120,13 +122,6 @@ async function credential({ kind, host, project, profile }) {
     'protocol=https\nhost=' + host + '\npath=' + project + '.git\n\n',
   )
   return value.match(/^password=([^\r\n]+)/m)?.[1] || ''
-}
-export function redact(s) {
-  return String(s)
-    .replace(/\x1b\[[0-9;]*m/g, '')
-    .replace(/(https?:\/\/)[^\s/]+@/gi, '$1***@')
-    .replace(/(?:gh[pousr]_|github_pat_|glpat-|sk-)[\w-]{8,}/g, '***')
-    .replace(/((?:token|secret|password|authorization|api[_-]?key)[\w.-]*\s*[:=]\s*)[^\r\n]+/gi, '$1***')
 }
 async function read(res, tail) {
   if (!res.body) return ''

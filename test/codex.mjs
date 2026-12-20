@@ -161,7 +161,7 @@ try {
   assert.ok((await query('updates.local', {})).current)
   console.log('PASS · task overview, pinned projects and local version detection')
   const diagnosis = await query('diagnose', {})
-  assert.equal(diagnosis.version, '1.0.0')
+  assert.equal(diagnosis.version, '1.1.0')
   assert.equal(diagnosis.manifest, diagnosis.version)
   assert.ok((await query('studio.compare', { from: 'refs/heads/main', to: 'HEAD' })).files.length)
   assert.ok((await query('organize.list', {})).list.length)

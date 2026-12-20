@@ -1,15 +1,12 @@
+import { sensitive, secret } from './safety.mjs'
 import { mkdtemp, unlink, rmdir, lstat, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { key, check, rules } from './policy.mjs'
-export const sensitive =
-  /(^|\/)(\.env($|\.)|\.npmrc$|\.netrc$|id_(rsa|ed25519)|credentials(\.|$)|secrets?(\.|$))|\.(pem|pfx|key|p12)$/i
-export const secret = (s) =>
-  /BEGIN [\w ]*PRIVATE KEY|gh[pousr]_[\w]{25,}|github_pat_[\w]{16,}|glpat-[\w-]{16,}|sk-[\w-]{25,}|AKIA[A-Z0-9]{16}|(?:password|api[_-]?key|token)\s*[:=]\s*["']?[^\s"']{8,}/i.test(
-    s,
-  )
-export const namespace = (path, branch) =>
+export const workspacePrefix = (path) => 'refs/gittoolbox/snapshots/' + key(path) + '/'
+export const namespace = (path, branch) => workspacePrefix(path) + key(branch) + '/'
+export const legacyPrefix = (path, branch) =>
   'refs/gittoolbox/snapshots/' + key(JSON.stringify([path, branch])) + '/'
 const parts = (s) => s.split('\0').filter(Boolean)
 export const validPath = (p) =>
@@ -95,6 +92,7 @@ export async function snapshots(r, path, branch) {
     '--sort=-refname',
     '--format=%(refname)%00%(objectname)%00%(parent)%00%(tree)%00%(subject)',
     namespace(path, branch),
+    legacyPrefix(path, branch),
   ])
   return raw
     .split('\n')
@@ -104,6 +102,7 @@ export async function snapshots(r, path, branch) {
       const [time, bytes] = ref.split('/').at(-1).split('-')
       return { ref, oid, parent, tree, title, at: +time, size: +bytes || 0 }
     })
+    .sort((x, y) => y.at - x.at || y.ref.localeCompare(x.ref))
 }
 export async function save(r, c, title) {
   check(c.path === r.root && c.tree, '快照目标不符。')

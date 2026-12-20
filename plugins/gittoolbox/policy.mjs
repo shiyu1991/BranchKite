@@ -8,7 +8,10 @@ export const check = (ok, msg) => {
 export const key = (s) => createHash('sha256').update(s).digest('hex').slice(0, 32)
 export async function readSetting(repo, k) {
   const raw = await repo.run(['config', '--local', '--get', 'gittoolbox.' + k], { allow: [1] })
-  if (!raw.trim()) return {}
+  return decodeSetting(raw)
+}
+export function decodeSetting(raw) {
+  if (!raw?.trim()) return {}
   try {
     return JSON.parse(Buffer.from(raw.trim(), 'base64').toString())
   } catch {
@@ -59,13 +62,14 @@ export async function enforce(repo, branch, msg) {
     .some((x) => (x.endsWith('*') ? branch.startsWith(x.slice(0, -1)) : branch === x))
   check(!hit, '分支 ' + branch + ' 已受本地策略保护，请通过任务分支和合并请求操作。')
   if (msg !== undefined) {
+    const title = msg.split(/\r?\n/, 1)[0]
     if (p.conventional)
       check(
-        /^[a-z]+(?:\([^\r\n()]+\))?!?: .+\S/.test(msg) || /^[a-z]+(?:\([^\r\n()]+\))?!?: \S/.test(msg),
+        /^[a-z]+(?:\([^\r\n()]+\))?!?: .+\S/.test(title) || /^[a-z]+(?:\([^\r\n()]+\))?!?: \S/.test(title),
         '提交说明需符合 Conventional Commits，例如 feat(ui): 增加筛选。',
       )
     if (p.issue)
-      check(/(?:#\d+|\b[A-Z][A-Z0-9]+-\d+\b)/.test(msg), '提交说明需包含 #123 或 ABC-123 一类任务编号。')
+      check(/(?:#\d+|\b[A-Z][A-Z0-9]+-\d+\b)/.test(title), '提交标题需包含 #123 或 ABC-123 一类任务编号。')
   }
 }
 export async function projects(home, op, path) {

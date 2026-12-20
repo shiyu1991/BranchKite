@@ -31,6 +31,18 @@ export async function invokeCLI(prompt) {
   const cwd = await mkdtemp(join(tmpdir(), 'gtb-draft-'))
   try {
     const cli = cliPath()
+    const env = { ...process.env }
+    for (const name of [
+      'GTB_ACCOUNTS',
+      'GH_TOKEN',
+      'GITHUB_TOKEN',
+      'GITLAB_TOKEN',
+      'GL_TOKEN',
+      'GITLAB_ACCESS_TOKEN',
+      'GH_ENTERPRISE_TOKEN',
+      'GITHUB_ENTERPRISE_TOKEN',
+    ])
+      delete env[name]
     const args = [
       'exec',
       '--ephemeral',
@@ -52,7 +64,7 @@ export async function invokeCLI(prompt) {
       const child = execFile(
         cli,
         args,
-        { cwd, windowsHide: true, timeout: 48000, maxBuffer: 2 ** 20, encoding: 'utf8' },
+        { cwd, env, windowsHide: true, timeout: 48000, maxBuffer: 2 ** 20, encoding: 'utf8' },
         (err, out) => {
           if (err)
             reject(
@@ -65,8 +77,8 @@ export async function invokeCLI(prompt) {
           else resolve(out)
         },
       )
-      child.stdin.on('error', () => {})
-      child.stdin.end(prompt)
+      child.stdin?.on('error', () => {})
+      child.stdin?.end(prompt)
     })
   } finally {
     await rmdir(cwd).catch(() => {})

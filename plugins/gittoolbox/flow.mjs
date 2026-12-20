@@ -94,7 +94,7 @@ async function poll(repo, previous) {
 }
 export async function flow(repo, op, d) {
   if (op === 'local') return {}
-  if (op === 'summary') return summary(repo)
+  if (op === 'summary') return summary(repo, d.hint)
   if (op === 'discover') return discover(repo, d.remote)
   if (op === 'recovery') return recovery(repo)
   if (op === 'poll') return poll(repo, d.key)
@@ -114,26 +114,29 @@ export async function flow(repo, op, d) {
     return { text: patch.slice(0, 180000), shortened: patch.length > 180000 }
   }
   if (op === 'conflict') return conflictFile(repo, d.path)
-  return repo.exclusive(async () => {
-    if (op === 'prepare') {
-      const p = await plan(repo, d, false),
-        ticket = randomUUID()
-      pending.set(repo, { p, d, ticket, until: Date.now() + 90000 })
-      const { args, text, ...summary } = p
-      return { ...summary, ticket }
-    }
-    check(op === 'execute', '不支持的操作。')
-    const saved = pending.get(repo)
-    check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
-    pending.delete(repo)
-    const p = await plan(repo, saved.d, true)
-    check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
-    if (['push', 'pull'].includes(p.action))
-      check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
-    if (p.action === 'pull') await backup(repo, p.branch, p.oid)
-    if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
-    else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
-    else await resolveFile(repo, p)
-    return { action: p.action }
-  })
+  return repo.exclusive(
+    async () => {
+      if (op === 'prepare') {
+        const p = await plan(repo, d, false),
+          ticket = randomUUID()
+        pending.set(repo, { p, d, ticket, until: Date.now() + 90000 })
+        const { args, text, ...summary } = p
+        return { ...summary, ticket }
+      }
+      check(op === 'execute', '不支持的操作。')
+      const saved = pending.get(repo)
+      check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+      pending.delete(repo)
+      const p = await plan(repo, saved.d, true)
+      check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
+      if (['push', 'pull'].includes(p.action))
+        check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
+      if (p.action === 'pull') await backup(repo, p.branch, p.oid)
+      if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
+      else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
+      else await resolveFile(repo, p)
+      return { action: p.action }
+    },
+    op === 'execute' || ['push', 'pull'].includes(d.action),
+  )
 }

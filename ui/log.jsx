@@ -1,5 +1,5 @@
 import { ArrowLeftRight, ListOrdered, Sparkles } from 'lucide-preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   ChevronDown,
   Search,
@@ -222,8 +222,8 @@ export function LogPanel({
   const start = windowRows.start
   function scrollWindow() {
     const el = box.current
-    if (!el) return
-    const h = el.querySelector('.lrow')?.offsetHeight || 36
+    if (!el || !el.clientHeight) return
+    const h = parseInt(getComputedStyle(el).getPropertyValue('--log-row-height'), 10) || rowHeight.current
     rowHeight.current = h
     const first = Math.max(0, Math.floor(el.scrollTop / h) - 12)
     const last = Math.ceil((el.scrollTop + el.clientHeight) / h) + 12
@@ -231,7 +231,7 @@ export function LogPanel({
       v.start === first && v.end === last && v.height === h ? v : { start: first, end: last, height: h },
     )
   }
-  const [scope, setScope] = useState(initial || ''),
+  const [scope, setScope] = useState(remember.current.scope ?? initial ?? ''),
     [filters, set] = useState(remember.current.filters || empty),
     [advanced, advancedSet] = useState(false)
   const [rows, update] = useState([]),
@@ -268,11 +268,15 @@ export function LogPanel({
   const graph = useMemo(() => (filtered ? [] : layout(rows)), [rows, filtered])
   const gw = useMemo(() => Math.min(108, Math.max(1, ...graph.map((n) => n.count)) * 12 + 9), [graph])
   const current = rows.find((r) => r.oid === id) || rows[0]
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current
     if (!el) return
     const observer = new ResizeObserver(scrollWindow)
     observer.observe(el)
+    if (rows.length && resume.current) {
+      el.scrollTop = resume.current
+      resume.current = 0
+    }
     scrollWindow()
     return () => observer.disconnect()
   }, [rows, width, page])
@@ -295,6 +299,12 @@ export function LogPanel({
     }
     select(c.oid)
   }
+  useEffect(() => {
+    Object.assign(remember.current, { filters, id, scope })
+    browsing.delete(memoKey)
+    if (browsing.size >= 12) browsing.delete(browsing.keys().next().value)
+    browsing.set(memoKey, remember.current)
+  }, [filters, id, scope, memoKey])
   const health = useLoad(
     () => (review ? call('health') : Promise.resolve(null)),
     [review, repo.oid, repo.refs],
@@ -360,7 +370,7 @@ export function LogPanel({
       document.removeEventListener('keydown', key)
     }
   }, [diff, page, popup])
-  useEffect(() => {
+  useLayoutEffect(() => {
     epoch.current++
     wait(true)
     mark([])
@@ -378,12 +388,14 @@ export function LogPanel({
     }
   }, [scope, filters, repo.oid, refKey, retry])
   function scopeTo(s) {
+    resume.current = 0
     setScope(s)
     select('')
     go('list')
     right(true)
   }
   function fields(f) {
+    resume.current = 0
     select('')
     set({ ...filters, ...f })
     go('list')

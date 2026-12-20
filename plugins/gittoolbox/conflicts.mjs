@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
-import { lstat, readFile, realpath, open } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstat, readFile, realpath, open, rename, unlink, link } from 'node:fs/promises'
 import { join, resolve, dirname } from 'node:path'
 import { TextDecoder } from 'node:util'
 const hash = (b) => createHash('sha256').update(b).digest('hex')
@@ -39,7 +39,7 @@ async function disk(repo, path) {
       text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw)
     } catch {}
   }
-  return { abs, hash: hash(raw), text }
+  return { abs, hash: hash(raw), text, mode: info.mode }
 }
 export async function conflictFile(repo, path) {
   const f = (await stages(repo)).find((f) => f.path === path)
@@ -54,7 +54,7 @@ export async function conflictFile(repo, path) {
     return text.includes('\0') || text.includes('\uFFFD') ? { binary: true } : { text }
   }
   const [ours, theirs] = await Promise.all([side(f[2]), side(f[3])])
-  return { ours, theirs, text: data.text, version: hash(JSON.stringify([f, data.hash])) }
+  return { ours, theirs, diskHash: data.hash, text: data.text, version: hash(JSON.stringify([f, data.hash])) }
 }
 const commands = { 合并: 'merge', 变基: 'rebase', 拣选提交: 'cherry-pick', 还原提交: 'revert' }
 export async function conflictPlan(repo, s, d) {
@@ -102,6 +102,7 @@ export async function conflictPlan(repo, s, d) {
     signature,
     path: f.path,
     version: file.version,
+    diskHash: file.diskHash,
     summary: '标记已解决并暂存 · ' + f.path,
   }
   if (action === 'resolve') {
@@ -127,22 +128,27 @@ export async function conflictPlan(repo, s, d) {
 }
 export async function resolveFile(repo, plan) {
   const run = (args) => repo.run(args, { write: true })
+  const current = await disk(repo, plan.path)
+  check(current.hash === plan.diskHash, '文件已改变，请重新打开。')
   if (plan.remove) return run(['rm', '--', plan.path])
   if (plan.action === 'resolve') {
-    const data = await disk(repo, plan.path)
-    const handle = await open(data.abs, data.hash === 'missing' ? 'wx' : 'r+')
+    const path = join(dirname(current.abs), '.gittoolbox-' + randomUUID() + '.tmp')
+    const handle = await open(path, 'wx', 0o600)
     try {
-      if (data.hash !== 'missing') check(hash(await handle.readFile()) === data.hash, '文件已改变。')
-      const bytes = Buffer.from(plan.text)
-      let offset = 0
-      while (offset < bytes.length) {
-        const { bytesWritten } = await handle.write(bytes, offset, bytes.length - offset, offset)
-        offset += bytesWritten
+      try {
+        await handle.writeFile(Buffer.from(plan.text))
+        if (current.mode !== undefined) await handle.chmod(current.mode & 0o777)
+        await handle.sync()
+      } finally {
+        await handle.close()
       }
-      await handle.truncate(bytes.length)
+      check((await disk(repo, plan.path)).hash === plan.diskHash, '文件已改变，请重新打开。')
+      if (plan.diskHash === 'missing') await link(path, current.abs)
+      else await rename(path, current.abs)
     } finally {
-      await handle.close()
+      await unlink(path).catch(() => {})
     }
+    check((await disk(repo, plan.path)).hash === hash(Buffer.from(plan.text)), '内容被外部修改，未暂存。')
   } else if (plan.action !== 'mark') await run(['checkout', '--' + plan.action, '--', plan.path])
   await run(['add', '-A', '--', plan.path])
 }

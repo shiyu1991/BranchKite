@@ -48,10 +48,20 @@ export async function discover(repo, remote) {
     }),
   }
 }
-export async function summary(repo) {
-  const s = await repo.state()
-  const result = { plus: 0, minus: 0, binary: 0, untracked: s.changes.filter((f) => f.xy === '??').length }
-  if (!s.oid || s.conflicts.length) return { ...result, unavailable: true }
+export async function summary(repo, hint) {
+  // The panel already knows its HEAD and file counts. Never trust these hints for writes.
+  if (!hint) {
+    const s = await repo.state()
+    hint = {
+      oid: s.oid,
+      conflict: s.conflicts.length,
+      dirty: s.changes.length,
+      untracked: s.changes.filter((f) => f.xy === '??').length,
+    }
+  }
+  const result = { plus: 0, minus: 0, binary: 0, untracked: hint.untracked }
+  if (!hint.oid || hint.conflict) return { ...result, unavailable: true }
+  if (hint.dirty === hint.untracked) return { ...result, files: [] }
   const entries = (
     await repo.run([
       'diff',

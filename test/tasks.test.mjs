@@ -129,12 +129,18 @@ test('从隔离标签安装包校验下载与过期保护', async (t) => {
   const { mkdirSync } = await import('node:fs')
   for (const dir of ['.agents/plugins', 'plugins/gittoolbox'])
     mkdirSync(join(f.cwd, dir), { recursive: true })
-  f.change('.agents/plugins/marketplace.json', '{}')
+  f.change(
+    '.agents/plugins/marketplace.json',
+    JSON.stringify({
+      name: 'gittoolbox-local',
+      plugins: [{ name: 'gittoolbox', source: { path: './plugins/gittoolbox' } }],
+    }),
+  )
   for (const name of ['server.mjs', 'panel.html', 'mcp.json']) f.change('plugins/gittoolbox/' + name, 'test')
   f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'gittoolbox', version: '1.0.0' }))
   f.run('add', '.')
   f.run('commit', '-m', 'release')
-  f.run('tag', 'v1.0.0')
+  f.run('tag', '-a', 'v1.0.0', '-m', 'annotated')
   f.run('push', 'origin', 'v1.0.0')
   const mirror = f.run('remote', 'get-url', 'origin')
   const service = {

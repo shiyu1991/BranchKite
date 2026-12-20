@@ -5,11 +5,12 @@ import { Icon, when } from './views.jsx'
 import { askConflict } from './bridge.js'
 
 export function useLocalRefresh({ repo, call, live, gate, fetching, update, setLog, notify }) {
+  const previous = useRef({})
   useEffect(() => {
     if (!repo) return
     let closed = false,
       running = false,
-      lastKey = '',
+      lastKey = previous.current.root === repo.root ? previous.current.key : '',
       failed = false
     const blocked = () =>
       closed ||
@@ -36,6 +37,7 @@ export function useLocalRefresh({ repo, call, live, gate, fetching, update, setL
           update(result.state)
           setLog({ list: [], title: '所有分支', limit: 60 })
         }
+        previous.current = { root: repo.root, key: result.key }
         lastKey = result.key
       } catch {
         if (!failed && !closed) {
@@ -522,7 +524,7 @@ export function Flow({
     () => (mode === 'activity' ? call('console') : Promise.resolve({ events: [] })),
     [mode],
   )
-  const risk = ['abort', 'drop'].includes(plan?.action)
+  const risk = ['abort', 'drop'].includes(plan?.action) || plan?.remove === true
   const conflict = repo.conflicts?.length > 0
   return (
     <div class="mask">
@@ -595,7 +597,11 @@ export function Flow({
                   推送后新建 PR / MR
                 </button>
               )}
-              <button disabled={busy || (risk && !confirm)} class="primary" onClick={execute}>
+              <button
+                disabled={busy || (risk && !confirm)}
+                class={risk ? 'primary destructive' : 'primary'}
+                onClick={execute}
+              >
                 确认{labels[plan.action] || '发送'}
               </button>
             </div>

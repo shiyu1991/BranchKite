@@ -780,3 +780,77 @@ footer {
 .branchmenu button:disabled {
   pointer-events: none;
 }
+
+/* Keep the confirmation and its actions readable in narrow panels. */
+.mask [role='dialog'] .buttons {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.mask [role='dialog'] .buttons button {
+  min-height: 30px;
+}
+.mask [role='dialog'] .buttons button.destructive:not(:disabled) {
+  background: var(--red);
+  color: var(--surface);
+}
+.mask [role='dialog'] .buttons button:focus-visible {
+  outline-offset: 2px;
+}
+.mask .path,
+.taskText,
+.failure,
+.tBanner {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+nav button,
+.taskNav button {
+  min-height: 30px;
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .teamHead .icon {
+    width: 23px;
+  }
+  .teamHead button:not(.icon) {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .teamHead button:not(.icon) svg {
+    display: none;
+  }
+  .toolbar .project {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .toolbar .project img {
+    width: 17px;
+    height: 17px;
+  }
+  .checkout .picker {
+    overflow: hidden;
+  }
+  .mask {
+    padding: 8px;
+  }
+  .mask [role='dialog'] {
+    max-height: calc(100vh - 16px);
+  }
+  .mask .studioBody {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 340px) {
+  nav,
+  .toolbar,
+  .taskNav {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+  }
+  nav button,
+  .toolbar .icon,
+  .taskNav button {
+    flex: none;
+  }
+}

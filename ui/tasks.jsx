@@ -1,3 +1,4 @@
+import { useConfirmation } from './dialog.js'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   RefreshCw,
@@ -468,6 +469,7 @@ function Updates({ call, perform, prefs, settings, notify }) {
         </div>
       )}
       <h4>更新日志</h4>
+      <p>1.1.0 · 修复并发写入、快照保护、刷新与确认交互。进入长期维护。</p>
       <p>1.0.0 · 并行任务、风险检测、工作树比较、快照恢复、多仓库和版本管理。</p>
       <p>0.9.0 · GitHub 与 GitLab 协作及流水线。</p>
     </>
@@ -494,6 +496,7 @@ export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings
     [confirm, verify] = useState('')
   const after = useRef(),
     guard = useRef(false)
+  const confirmDialog = useConfirmation(plan, preview)
   const api = (op, d = {}) => call('tasks.' + op, d)
   async function perform(fn) {
     if (guard.current) return
@@ -754,7 +757,13 @@ export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings
       </div>
       {plan && (
         <div class="mask">
-          <section class="flowWindow" role="dialog" aria-label="核对任务">
+          <section
+            class="flowWindow"
+            role="dialog"
+            ref={confirmDialog}
+            aria-modal="true"
+            aria-label="核对任务"
+          >
             <div class="flowline top">
               <strong>核对任务</strong>
               <i />

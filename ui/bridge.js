@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.0.0'
+export const version = '1.1.0'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {

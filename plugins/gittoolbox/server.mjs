@@ -1,3 +1,4 @@
+import { redact } from './safety.mjs'
 import { invokeCLI } from './draft.mjs'
 import { updates } from './updates.mjs'
 import { tasks } from './tasks.mjs'
@@ -17,7 +18,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '1.0.0'
+const version = '1.1.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -231,7 +232,7 @@ async function dispatch(method, p) {
       try {
         return await invoke(p)
       } catch (e) {
-        return { isError: true, content: [{ type: 'text', text: e.message }] }
+        return { isError: true, content: [{ type: 'text', text: redact(e.message) }] }
       }
     default:
       throw Object.assign(Error('Unknown method'), { code: -32601 })
@@ -246,6 +247,6 @@ createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', async 
     id = packet.id
     send({ id, result: await dispatch(packet.method, packet.params || {}) })
   } catch (e) {
-    send({ id, error: { code: e.code === -32601 ? -32601 : -32603, message: e.message } })
+    send({ id, error: { code: e.code === -32601 ? -32601 : -32603, message: redact(e.message) } })
   }
 })

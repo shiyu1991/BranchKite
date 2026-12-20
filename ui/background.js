@@ -10,6 +10,8 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
         !e.ctrlKey &&
         !e.metaKey &&
         !e.repeat &&
+        !e.isComposing &&
+        !e.target?.closest?.('input,textarea,select,[contenteditable=true]') &&
         /^[1-6]$/.test(e.key) &&
         prefs.hotkeys !== false &&
         !document.querySelector('[role=dialog]') &&
@@ -29,6 +31,7 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
       .then(async (result) => {
         const item = result.releases[0]
         if (!item || item.version.localeCompare('v' + version, 'en', { numeric: true }) <= 0) return
+        if (live.current.repo?.root !== repo.root) return
         if (prefs.download && !result.local.includes(item.version)) await call('updates.download', item)
         if (live.current.repo?.root === repo.root) notify('发现 ' + item.version + ' · 请到任务 → 版本查看')
       })
@@ -124,5 +127,5 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
       closed = true
       clearTimeout(timer)
     }
-  }, [hub, repo?.root, repo?.current, prefs.watch])
+  }, [hub, repo?.root, repo?.current, repo?.refs.find((x) => x.ref === repo.current)?.up, prefs.watch])
 }

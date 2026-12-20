@@ -1,3 +1,4 @@
+import { useConfirmation } from './dialog.js'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   RefreshCw,
@@ -733,7 +734,7 @@ function Issues({ api, perform, issueTask, visit }) {
     </>
   )
 }
-export function Team({ issueTask, repo, call, reload, hub, store, initial, launch }) {
+export function Team({ watch, issueTask, repo, call, reload, hub, store, initial, launch }) {
   const [profile, accountChoice] = useState(hub?.info?.profile || '')
   const [tags, inventory] = useState({ remotes: [], tags: [] }),
     [remote, pick] = useState(initial?.remote || hub?.info?.name || ''),
@@ -749,7 +750,8 @@ export function Team({ issueTask, repo, call, reload, hub, store, initial, launc
     active = useRef(true)
   const server = tags.remotes.find((x) => x.name === remote)
   const info = hub?.info?.name === remote && hub?.info?.key === server?.key ? hub.info : null
-  const api = (op, d = {}, key = info?.key) => call('team.' + op, { ...d, key })
+  const confirmDialog = useConfirmation(plan, preview)
+  const api = (op, d = {}, key = info?.key) => call('team.' + op, { ...d, key, root: repo.root })
   async function perform(fn) {
     if (guard.current) return
     guard.current = true
@@ -788,7 +790,8 @@ export function Team({ issueTask, repo, call, reload, hub, store, initial, launc
       else if (first && initial?.run)
         show({ run: initial.run, ...(await api('jobs', { id: initial.run.id }, x.key)) })
       else if (first && initial?.create) show({ create: true })
-      else if (!first || Date.now() - hub.board.at > 60000) await load('open', 1, hub.info)
+      else if (!first || (watch && Date.now() - hub.board.at > 60000))
+        await load(hub.board.state, hub.board.page, hub.info)
     }
   }
   useEffect(() => {
@@ -799,24 +802,32 @@ export function Team({ issueTask, repo, call, reload, hub, store, initial, launc
   }, [])
   useEffect(() => {
     if (
+      !watch ||
       !view?.run ||
       !info ||
       !['running', 'in_progress', 'queued', 'pending', 'waiting'].includes(view.run.status)
     )
       return
-    let closed = false
-    const timer = setTimeout(() => {
-      if (!closed && !guard.current && !document.hidden && !plan)
-        perform(async () => {
+    let closed = false,
+      requesting = false
+    const timer = setInterval(async () => {
+      if (!closed && !requesting && !guard.current && !document.hidden && !plan) {
+        requesting = true
+        try {
           const result = await api('pipeline', { id: view.run.id })
-          if (!closed) show(result)
-        })
+          if (!closed && !guard.current) show(result)
+        } catch (e) {
+          if (!closed) fail(e.message)
+        } finally {
+          requesting = false
+        }
+      }
     }, 20000)
     return () => {
       closed = true
-      clearTimeout(timer)
+      clearInterval(timer)
     }
-  }, [view, info, plan, busy])
+  }, [view, info, plan, busy, watch])
   function link() {
     perform(async () => {
       store(null)
@@ -1029,7 +1040,13 @@ export function Team({ issueTask, repo, call, reload, hub, store, initial, launc
       </div>
       {plan && (
         <div class="mask">
-          <section class="flowWindow" role="dialog" aria-label="确认协作操作">
+          <section
+            class="flowWindow"
+            role="dialog"
+            ref={confirmDialog}
+            aria-modal="true"
+            aria-label="确认协作操作"
+          >
             <div class="flowline top">
               <b>{plan.text ? '确认发送给模型' : '核对操作'}</b>
               <i />

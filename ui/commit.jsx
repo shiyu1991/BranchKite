@@ -231,7 +231,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
     set(m)
   }
   function group(label, list, g) {
-    if (!list.length && !g && (!lists.groups.length || label === '未跟踪')) return null
+    if (!list.length && !g) return null
     const all = list.every((f) => chosen.has(f.path) && !chosen.get(f.path).lines),
       hidden = fold.includes(label)
     return (
@@ -314,7 +314,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                     (f.xy.includes('D') ? 'minus' : isNew(f) || f.xy.includes('A') ? 'good' : '')
                   }
                 >
-                  {f.xy.trim()}
+                  {f.recreated && !stage ? '重建' : f.xy.trim()}
                 </span>
                 <span class="clip">{f.path.split('/').at(-1)}</span>
                 <small class="clip muted">{f.path.split('/').slice(0, -1).join('/')}</small>
