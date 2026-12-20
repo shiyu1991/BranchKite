@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '0.8.0'
+export const version = '0.9.0'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {
@@ -23,7 +23,7 @@ export async function connect(ready, fail) {
 export async function rpc(op, data = {}) {
   const result = await app.callServerTool(
     { name: 'gittoolbox_panel', arguments: { session, op, data } },
-    { timeout: 65000 },
+    { timeout: op === 'team.execute' ? 120000 : 65000 },
   )
   if (result.isError || !result._meta?.gittoolbox)
     throw Error(result.content?.[0]?.text || '无法读取 Git 数据，请重新打开面板。')
@@ -66,4 +66,12 @@ export async function askRepair(root, finding) {
     ],
   })
   if (result?.isError) throw Error('宿主未接受请求。')
+}
+
+export async function openForge(raw, host) {
+  const url = new URL(raw)
+  if (url.protocol !== 'https:' || url.host !== host || url.username || url.password)
+    throw Error('链接与当前 HTTPS 主机不匹配。')
+  const result = await app.openLink({ url: url.href })
+  if (result?.isError) throw Error('宿主无法打开该链接。')
 }

@@ -1,3 +1,4 @@
+import { Team } from './team.jsx'
 import { Studio, Diagnostics } from './studio.jsx'
 import { Delta } from './navigation.jsx'
 import { Cloud, History as RecoveryIcon } from 'lucide-preact'
@@ -210,6 +211,12 @@ function Modal({ state: x, close, submit, busy, call }) {
   )
 }
 function Panel() {
+  const [hub, setHub] = useState(null),
+    [landing, jump] = useState(null)
+  function collaboration(data) {
+    jump(data)
+    chooseTab('team')
+  }
   const [studio, launch] = useState(null)
   const [flow, panel] = useState(''),
     [events, record] = useState([])
@@ -266,6 +273,8 @@ function Panel() {
       time(0)
       setScreen(null)
       setTab('branches')
+      setHub(null)
+      jump(null)
       preferences(load(r.root))
       setLog({ list: [], title: '所有分支', limit: 60 })
       last.current = 0
@@ -705,11 +714,13 @@ function Panel() {
                 ['log', '日志'],
                 ['changes', '提交', repo.changes.length],
                 ['trees', '工作树'],
+                ['team', '协作'],
               ].map(([id, text, n]) => (
                 <button
                   class={tab === id && !screen ? 'chosen' : ''}
                   onClick={() => {
                     if (id === 'log') scope('')
+                    if (id === 'team') jump(null)
                     chooseTab(id)
                   }}
                 >
@@ -754,6 +765,13 @@ function Panel() {
                 back={() => setScreen(null)}
                 show={showFile}
               />
+            ) : tab === 'team' ? (
+              <Team
+                key={repo.root}
+                {...{ repo, call, reload, hub, launch }}
+                store={setHub}
+                initial={landing}
+              />
             ) : tab === 'trees' ? (
               <Trees
                 key={repo.root}
@@ -777,12 +795,7 @@ function Panel() {
                     r = s.refs.find((x) => x.ref === s.current)
                   if (!r || r.oid !== oid || s.current !== repo.current)
                     throw Error('提交已保存，但分支已变化，请重新检查后推送。')
-                  if (!r.up || r.gone) {
-                    panel('push')
-                    return
-                  }
-                  const p = await call('prepare', { ref: r.ref, oid, stamp: s.stamp, action: 'push' })
-                  modal({ ...p, kind: 'confirm', cancel: true })
+                  panel('push')
                 }}
               />
             ) : tab === 'log' ? (
@@ -798,6 +811,8 @@ function Panel() {
               <>
                 <div class="main-col flexcol">
                   <BranchTree
+                    hub={hub}
+                    collaborate={collaboration}
                     key={repo.root + revision}
                     {...{ repo, selected: row, prefs, context }}
                     onSelect={(r) => {
@@ -862,6 +877,7 @@ function Panel() {
       )}
       {flow && repo && (
         <Flow
+          collaborate={collaboration}
           launch={launch}
           mode={flow}
           act={(a, r) => {

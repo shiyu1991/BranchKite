@@ -18,7 +18,15 @@ const bundle = await build({
   legalComments: 'inline',
 })
 const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-const css = ['ui/panel.css', 'ui/commit.css', 'ui/log.css', 'ui/trees.css', 'ui/flow.css','ui/studio.css']
+const css = [
+  'ui/panel.css',
+  'ui/commit.css',
+  'ui/log.css',
+  'ui/trees.css',
+  'ui/flow.css',
+  'ui/studio.css',
+  'ui/team.css',
+]
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n')
 const html =

@@ -1,0 +1,267 @@
+.team {
+  background: var(--surface);
+  font-size: 13px;
+  container-type: inline-size;
+}
+.team fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.team fieldset:disabled {
+  opacity: 0.72;
+}
+.tBody {
+  padding: 0 14px 24px;
+  overflow-wrap: anywhere;
+}
+.tContent {
+  max-width: 1050px;
+  margin: auto;
+}
+.tbar,
+.teamRow,
+.tStatus,
+.assoc,
+.assoc button,
+.tbar button,
+.tsub,
+.tPair,
+.tnote .buttons {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tbar {
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.teamHead {
+  padding: 6px 12px;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.tbar i,
+.tGrow {
+  flex: 1;
+  min-width: 0;
+}
+.tbar button {
+  padding: 5px 7px;
+}
+.tActive,
+.tActive:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--blue);
+  font-weight: 600;
+}
+.team input:not([type='checkbox']),
+.team select,
+.team textarea {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font: inherit;
+  color: var(--ink);
+  min-width: 0;
+  max-width: 100%;
+  outline-color: var(--blue);
+}
+.team input:not([type='checkbox']),
+.team textarea {
+  width: 100%;
+}
+.team textarea {
+  resize: vertical;
+  min-height: 86px;
+  line-height: 1.6;
+}
+.team .tLong {
+  min-height: 190px;
+  margin-top: 10px;
+}
+.tPair > * {
+  flex: 1;
+  min-width: 0;
+}
+.tPair label {
+  display: grid;
+  gap: 6px;
+}
+.tbar input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 145px;
+}
+.teamRow,
+.tnote {
+  padding: 13px 8px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+  line-height: 1.55;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.teamRow small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.tStatus,
+.assoc button {
+  font-size: 12px;
+  white-space: nowrap;
+  gap: 3px;
+}
+.assoc {
+  gap: 3px;
+}
+.assoc button {
+  color: var(--blue);
+  padding: 3px;
+}
+.team .buttons {
+  flex-wrap: wrap;
+}
+.team .tText {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  user-select: text;
+}
+.tIntro {
+  margin: 20px auto;
+  max-width: 520px;
+  padding: 20px;
+  background: var(--soft);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.tIntro svg {
+  color: var(--blue);
+}
+.team summary {
+  cursor: pointer;
+  padding: 9px 4px;
+  color: var(--blue);
+}
+.team details {
+  border-block-start: 1px solid var(--border);
+}
+.tPatch,
+.tTrace {
+  font: 12px/1.65 var(--mono);
+  background: var(--soft);
+  overflow: auto;
+  max-height: 50vh;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tTrace {
+  padding: 10px;
+}
+.tPatch > div {
+  display: flex;
+  align-items: flex-start;
+}
+.tPatch button,
+.tPatch small {
+  width: 6ch;
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  padding: 0 5px;
+}
+.tPatch button {
+  color: var(--blue);
+  line-height: 1.65;
+}
+.tPatch .add {
+  background: var(--mint);
+  color: var(--green);
+}
+.tPatch .del {
+  background: var(--rose);
+  color: var(--red);
+}
+.tBanner {
+  position: sticky;
+  top: 0;
+  padding: 8px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+@media (max-width: 575px) {
+  nav {
+    gap: 2px;
+    padding-inline: 5px;
+  }
+  nav button:not(.icon) {
+    padding-inline: 5px;
+  }
+  nav small {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  nav button:not(.icon) {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  nav .icon {
+    width: 22px;
+  }
+}
+@container (max-width:510px) {
+  .teamHead {
+    padding: 4px;
+    gap: 2px;
+  }
+  .teamHead button {
+    font-size: 12px;
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .tBody {
+    padding-inline: 9px;
+  }
+  .teamRow {
+    padding-inline: 3px;
+  }
+  .tPair {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .team .tbar {
+    gap: 5px;
+  }
+  .tbar input:not([type='checkbox']) {
+    flex-basis: 100%;
+  }
+}
+
+.team .minus,
+.assoc .minus {
+  color: var(--red);
+}
+.team .tStatus {
+  flex: none;
+}
+.team fieldset[disabled] {
+  pointer-events: none;
+}
+.team .tbar strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.team .tBanner.failure {
+  max-height: 22vh;
+  overflow: auto;
+}

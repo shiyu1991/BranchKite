@@ -1,3 +1,4 @@
+import { Association } from './team.jsx'
 import { RichDiff } from './diff.jsx'
 import { useMemo, useState, useEffect, useRef } from 'preact/hooks'
 import {
@@ -98,6 +99,8 @@ function collect(rows, group, fold, flat, match) {
 }
 export const toggle = (xs, id) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id])
 export function BranchTree({
+  hub,
+  collaborate,
   repo,
   selected,
   onSelect,
@@ -308,6 +311,7 @@ export function BranchTree({
                 {current && <span class="here">当前</span>}
                 {taken && <span class="taken">其他工作树</span>}
                 <span class="spacer" />
+                {hub && <Association r={r} hub={hub} go={collaborate} />}
                 <Sync row={r} />
                 <button
                   class="more"

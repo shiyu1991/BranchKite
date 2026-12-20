@@ -47,7 +47,7 @@ export async function syncPlan(repo, s, d, verify) {
   }
   const action = d.action,
     mode = d.mode || 'ff'
-  const p = { source, label, remoteOid, urlHash, action, ahead, behind, oid: s.oid }
+  const p = { source, label, remote, branch, remoteOid, urlHash, action, ahead, behind, oid: s.oid }
   let range
   if (push) {
     check(!behind, '远程有未整合的提交，已阻止推送。请先拉取并检查。')

@@ -1,6 +1,28 @@
-# GitToolBox for Codex · 0.8.0
+# GitToolBox for Codex · 0.9.0
 
 独立开发的 Codex 本地 Git 面板。GitToolBox 是暂用名，与 JetBrains 和 IntelliJ 平台上同名的第三方插件没有隶属关系。本项目使用原创界面和实现。
+
+## 平台协作 · 0.9.0
+
+### 连接项目
+
+1. 打开「协作」，选择本地远程。确认主机、项目和平台类型后点「连接项目」。支持常规 HTTPS、SSH、SCP 格式的 Git 地址，自动识别 github.com、gitlab.com，其他域名可手动选择。GitHub Enterprise Server 使用 /api/v3，私有 GitLab 使用 /api/v4，支持嵌套群组。API 仅使用 HTTPS，证书需被本机 Node.js 信任。SSH 别名、单独的 API 主机或非根目录部署需另行适配。
+2. 首选复用本机已登录的 gh 或 glab，或者已配置的 Git HTTPS 凭据助手。SSH 密钥本身不能用于平台 REST API。插件按顺序检查进程环境变量 GTB_ACCOUNTS（JSON 对象，键是准确的主机及可选端口，值为该主机访问令牌）、仅供相应公有主机的 GH_TOKEN / GITHUB_TOKEN / GITLAB_TOKEN、按主机查询的 CLI 和 Git 凭据助手。不要将令牌写进远程 URL、项目文件或聊天。请只为可信仓库连接，按需授予权限。
+3. 每次面板仅连接一个远程账号。未取得令牌时尝试匿名读取公开项目。连接会读取账号、项目、请求和流水线。点「断开」清除当前连接，不会退出系统账号。权限不足时请核对主机、账号、项目权限及组织授权。
+4. 点「刷新协作数据」重载。列表按页从平台读取，每页最多 50 条，关键词和参与者筛选作用于当前页。分支旁的请求和流水线状态来自最近加载页，点击进入详情。切换筛选、翻页或分支更新后可手动刷新。流水线和请求权限分别处理。
+
+### 处理 PR、MR 与流水线
+
+- 「新建」选择已推送到同一项目的来源、目标分支。也可从推送确认页选择「推送后新建 PR / MR」。推送成功后打开表单，创建仍需单独预览并确认。支持草稿、编辑标题与描述、关闭、重开、批准、合并及 Squash。平台的保护规则和权限仍然生效。
+- 「文件」点新增行左侧的加号写行评。讨论支持普通评论和线程回复，GitHub 非行评的回复使用 @ 提及。GitHub 支持正式请求修改，GitLab 的「发送修改建议」会发普通评论。审批记录按接口返回展示，不代表已满足合并条件。详情中的文件、提交和讨论各取首批，通常最多 100 条，完整内容请打开平台网页。
+- 「流水线」点任务看日志末尾，最多显示 60000 字符。可预览重跑失败任务，确认前请核对提交和部署影响。日志下载经重定向时不转发认证头。
+- AI 生成请求说明、在线审查和失败分析通过本机 Codex CLI 完成。确认后发送预览内容并消耗模型额度。差异最多 48000 字符、少于 100 个文件，日志最多取末尾 18000 字符。平台可能省略部分差异，日志脱敏只能识别常见格式。请人工检查敏感内容和结论。AI 结果先填入本地草稿或建议列表，不自动发布。
+- 写入前会展示目标和操作，票据 90 秒内一次有效，执行前重查远程配置、请求提交或任务状态。网络超时后先核对平台结果，避免重复执行。
+
+### 管理远程与标签
+
+- 「远程」支持新增、修改地址、移除远程及预览清理失效跟踪记录。移除会改变本地配置和跟踪记录，不删除服务器仓库。新增或改址后，原来的定时抓取也会访问新地址。
+- 「标签」可从当前 HEAD 创建轻量或附注标签，与任意版本比较、游离检出、推送、删除本地或远程标签。推送不覆盖已有标签。远程删除要求本地与远程标签对象一致，执行时使用指定对象的租约。推送或删除标签可能触发发布流程。
 
 ## 日志与审查 · 0.8.0
 
@@ -144,6 +166,9 @@ node test/demo.mjs
 test/codex.mjs 可通过 CODEX_EXE 指定 Codex 原生可执行文件进行集成测试。它使用独立的 CODEX_HOME，创建本地测试会话，无模型请求。test-results/GitToolBox.html 是离线演示，使用一次性仓库快照和模拟操作。修改插件版本时请同步更新清单、服务端和 UI 的版本号。依赖说明见 plugins/gittoolbox/THIRD-PARTY-NOTICES.txt。
 
 ## 参考资料
+
+- [GitHub PR](https://docs.github.com/en/rest/pulls/pulls) · [审查](https://docs.github.com/en/rest/pulls/reviews) · [Actions](https://docs.github.com/en/rest/actions/workflow-runs)
+- [GitLab MR](https://docs.gitlab.com/api/merge_requests/) · [讨论](https://docs.gitlab.com/api/discussions/) · [流水线](https://docs.gitlab.com/api/pipelines/)
 
 - [IntelliJ IDEA 分支管理](https://www.jetbrains.com/help/idea/manage-branches.html)
 - [GitToolBox 功能说明](https://www.gittoolbox.com/docs/)

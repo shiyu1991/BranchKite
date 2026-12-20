@@ -1,3 +1,4 @@
+import { team } from './team.mjs'
 import { studio, diagnose } from './studio.mjs'
 import { organize } from './organize.mjs'
 import { lists } from './lists.mjs'
@@ -12,7 +13,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '0.8.0'
+const version = '0.9.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -109,6 +110,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   }
   const r = slot.repo
   if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (a.op.startsWith('team.')) return response(await team(r, a.op.slice(5), data))
   if (a.op === 'diagnose') return response(await diagnose(r, version))
   if (a.op.startsWith('studio.')) return response(await studio(r, a.op.slice(7), data))
   if (a.op.startsWith('organize.')) return response(await organize(r, a.op.slice(9), data))

@@ -437,7 +437,20 @@ function ConflictPane(props) {
     </div>
   )
 }
-export function Flow({ launch, act, mode, setMode, repo, call, task, reload, notify, busy, events }) {
+export function Flow({
+  collaborate,
+  launch,
+  act,
+  mode,
+  setMode,
+  repo,
+  call,
+  task,
+  reload,
+  notify,
+  busy,
+  events,
+}) {
   const [plan, preview] = useState(null),
     [error, fail] = useState(''),
     [confirm, ack] = useState(false)
@@ -472,7 +485,7 @@ export function Flow({ launch, act, mode, setMode, repo, call, task, reload, not
       fail,
     )
   }
-  function execute() {
+  function execute(create = false) {
     const p = plan
     task(
       labels[p.action] || '请求 Codex 分析',
@@ -493,6 +506,8 @@ export function Flow({ launch, act, mode, setMode, repo, call, task, reload, not
         }
         if (success) {
           notify(labels[p.action] + '已完成')
+          if (create === true && p.action === 'push')
+            collaborate({ create: true, remote: p.remote, source: p.branch })
           if (!['conflict', 'stash'].includes(mode) || ['continue', 'abort', 'branch'].includes(p.action))
             setMode('')
         }
@@ -571,6 +586,11 @@ export function Flow({ launch, act, mode, setMode, repo, call, task, reload, not
               <button disabled={busy} onClick={() => preview(null)}>
                 返回
               </button>
+              {plan.action === 'push' && (
+                <button disabled={busy} onClick={() => execute(true)}>
+                  推送后新建 PR / MR
+                </button>
+              )}
               <button disabled={busy || (risk && !confirm)} class="primary" onClick={execute}>
                 确认{labels[plan.action] || '发送'}
               </button>
