@@ -96,7 +96,17 @@ function collect(rows, group, fold, flat, match) {
   return nodes
 }
 export const toggle = (xs, id) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id])
-export function BranchTree({ repo, selected, onSelect, onAction, context, prefs, setPrefs, blocked }) {
+export function BranchTree({
+  repo,
+  selected,
+  onSelect,
+  onAction,
+  context,
+  prefs,
+  setPrefs,
+  blocked,
+  browsing = false,
+}) {
   const [search, query] = useState(''),
     [mode, setMode] = useState('all'),
     [fold, collapse] = useState([])
@@ -140,7 +150,7 @@ export function BranchTree({ repo, selected, onSelect, onAction, context, prefs,
   }, [repo, search, mode, fold, flat, stars])
   const [start, scroll] = useState(0)
   useEffect(() => {
-    if (!match && mode === 'all') return
+    if (browsing || (!match && mode === 'all')) return
     const rows = tree.filter((n) => n.row)
     if (rows.length && !rows.some((n) => n.row.ref === selected?.ref)) onSelect(rows[0].row)
   }, [tree])
@@ -171,7 +181,7 @@ export function BranchTree({ repo, selected, onSelect, onAction, context, prefs,
     if (i * 32 + 32 > el.scrollTop + el.clientHeight) el.scrollTop = (i + 1) * 32 - el.clientHeight
     scroll(Math.max(0, Math.floor(el.scrollTop / 32) - 12))
     requestAnimationFrame(() => el.querySelector('[data-idx="' + i + '"]')?.focus())
-    if (tree[i].row) onSelect(tree[i].row)
+    if (!browsing && tree[i].row) onSelect(tree[i].row)
   }
   function key(e, n, i) {
     if (e.target !== e.currentTarget) return
@@ -183,7 +193,7 @@ export function BranchTree({ repo, selected, onSelect, onAction, context, prefs,
       e.preventDefault()
       if (n.row) {
         onSelect(n.row)
-        if (e.key === 'Enter' && !blocked) onAction('switch', n.row)
+        if (e.key === 'Enter' && !blocked && !browsing) onAction('switch', n.row)
       } else collapse(toggle(fold, n.id))
     }
   }
@@ -205,7 +215,7 @@ export function BranchTree({ repo, selected, onSelect, onAction, context, prefs,
               }
               if (e.key === 'Enter' && match && !blocked) {
                 const first = tree.find((n) => n.row)
-                if (first) onAction('switch', first.row)
+                if (first) browsing ? onSelect(first.row) : onAction('switch', first.row)
               }
             }}
           />
@@ -278,7 +288,7 @@ export function BranchTree({ repo, selected, onSelect, onAction, context, prefs,
                 style={style}
                 onClick={() => onSelect(r)}
                 onKeyDown={(e) => key(e, n, i)}
-                onDblClick={() => !blocked && onAction('switch', r)}
+                onDblClick={() => !browsing && !blocked && onAction('switch', r)}
                 onContextMenu={(e) => context(e, r)}
               >
                 <button
@@ -380,7 +390,8 @@ const colors = ['var(--blue)', 'var(--green)', 'var(--purple)', 'var(--amber)', 
 export function layout(list) {
   const lanes = []
   return list.map((c) => {
-    if (!lanes.includes(c.oid)) lanes.push(c.oid)
+    const tip = !lanes.includes(c.oid)
+    if (tip) lanes.push(c.oid)
     const col = lanes.indexOf(c.oid),
       before = lanes.slice()
     lanes.splice(col, 1)
@@ -389,17 +400,36 @@ export function layout(list) {
     const edges = before.flatMap((id, i) =>
       (i === col ? c.parents : [id]).map((dest) => [i, lanes.indexOf(dest)]),
     )
-    return { col, edges, root: !c.parents.length, count: Math.max(before.length, lanes.length) }
+    return { col, edges, tip, root: !c.parents.length, count: Math.max(before.length, lanes.length) }
   })
 }
-function Graph({ node, width }) {
+export function Graph({ node, width }) {
   const x = (col) => 9 + col * 12
   return (
-    <svg width={width} height="54" aria-hidden="true" class="graph">
-      {node.root && <path d={'M' + x(node.col) + ' 0V27'} stroke={colors[node.col % 6]} strokeWidth="1.7" />}
+    <svg
+      width={width}
+      viewBox={'0 0 ' + width + ' 54'}
+      preserveAspectRatio="none"
+      height="54"
+      aria-hidden="true"
+      class="graph"
+    >
+      {node.root && !node.tip && (
+        <path d={'M' + x(node.col) + ' 0V27'} stroke={colors[node.col % 6]} strokeWidth="1.7" />
+      )}
       {node.edges.map(([a, b]) => (
         <path
-          d={'M' + x(a) + ' 0V27 C' + x(a) + ' 44 ' + x(b) + ' 37 ' + x(b) + ' 54'}
+          d={
+            'M' +
+            x(a) +
+            (node.tip && a === node.col ? ' 27 C' : ' 0V27 C') +
+            x(a) +
+            ' 44 ' +
+            x(b) +
+            ' 37 ' +
+            x(b) +
+            ' 54'
+          }
           fill="none"
           stroke={colors[a % 6]}
           strokeWidth="1.7"

@@ -1,3 +1,4 @@
+import { LogPanel } from './log.jsx'
 import { CommitPane } from './commit.jsx'
 import { BranchMenu, Quick, names } from './branches.jsx'
 import { render } from 'preact'
@@ -196,6 +197,7 @@ function Modal({ state: x, close, submit, busy }) {
   )
 }
 function Panel() {
+  const [logScope, scope] = useState('')
   const [quick, setQuick] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const fetching = useRef(false)
@@ -396,14 +398,7 @@ function Panel() {
       setLog({ ...result, ref, limit, title: ref ? ref.replace(/^refs\/(heads|remotes)\//, '') : '所有分支' })
   }
   useEffect(() => {
-    if (
-      repo &&
-      !busy &&
-      !screen &&
-      (tab === 'log' || (wide && tab === 'branches')) &&
-      !history.list.length &&
-      !history.loaded
-    ) {
+    if (repo && !busy && !screen && wide && tab === 'branches' && !history.list.length && !history.loaded) {
       task(
         '读取历史…',
         () => log().then(() => setLog((x) => ({ ...x, loaded: true }))),
@@ -465,11 +460,10 @@ function Panel() {
     }
     if (action === 'create') modal({ kind: 'create', row: r, cancel: true })
     if (action === 'star') settings({ ...prefs, stars: toggle(prefs.stars, r.ref) })
-    if (action === 'history')
-      task('读取历史…', async () => {
-        await log(r.ref)
-        chooseTab('log')
-      })
+    if (action === 'history') {
+      scope(r.ref)
+      chooseTab('log')
+    }
     if (action === 'compare')
       task('比较分支…', async () => {
         const result = await call('compare', { ref: r.ref })
@@ -618,10 +612,16 @@ function Panel() {
             <nav>
               {[
                 ['branches', '分支', repo.refs.length],
-                ['log', '提交历史'],
+                ['log', '日志'],
                 ['changes', '提交', repo.changes.length],
               ].map(([id, text, n]) => (
-                <button class={tab === id && !screen ? 'chosen' : ''} onClick={() => chooseTab(id)}>
+                <button
+                  class={tab === id && !screen ? 'chosen' : ''}
+                  onClick={() => {
+                    if (id === 'log') scope('')
+                    chooseTab(id)
+                  }}
+                >
                   {text}
                   {n != null && <small>{n}</small>}
                 </button>
@@ -669,7 +669,13 @@ function Panel() {
                 }}
               />
             ) : tab === 'log' ? (
-              logPane
+              <LogPanel
+                key={repo.root + '|' + logScope}
+                {...{ repo, call, prefs, context, act, busy, notify }}
+                initial={logScope}
+                setPrefs={settings}
+                command={(action, row) => plan(row, action)}
+              />
             ) : (
               <>
                 <div class="main-col flexcol">

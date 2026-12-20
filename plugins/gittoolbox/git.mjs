@@ -1,3 +1,4 @@
+import { historyPlan } from './log.mjs'
 import { branchPlan } from './operations.mjs'
 import { fetchRemote } from './fetch.mjs'
 import { execFile } from 'node:child_process'
@@ -220,6 +221,7 @@ export class Repository {
     ensure(state.stamp === stamp, '工作区状态已改变，请刷新后重试。')
     ensure(!state.operation, '请先完成正在进行的 Git 操作。')
     ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), '请先处理冲突。')
+    if (['cherryPick', 'revert'].includes(action)) return historyPlan(this, state, input)
     const src = state.refs.find((r) => r.ref === ref)
     ensure(src && src.oid === oid, '目标分支已更新，请刷新后重新选择。')
     if (!['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
@@ -344,10 +346,11 @@ export class Repository {
     const [left, right] = count.trim().split(/\s+/).map(Number)
     return { files: fileList(raw), left, right, pair }
   }
-  async files({ oid }) {
+  async files({ oid, parent = 0 }) {
     ensure(oidPattern.test(oid), '无效的提交。')
     const parents = (await this.run(['show', '--no-patch', '--format=%P', oid, '--'])).trim().split(' ')
-    const pair = parents[0] ? [parents[0], oid] : [oid]
+    ensure(Number.isInteger(parent) && parent >= 0 && parent < parents.length, '父提交不存在。')
+    const pair = parents[parent] ? [parents[parent], oid] : [oid]
     const raw = await this.run([...this.diffCommand(pair), ...summaryDiff, '--'])
     return { files: fileList(raw), pair }
   }

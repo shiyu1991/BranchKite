@@ -1,3 +1,4 @@
+import { details, health } from '../plugins/gittoolbox/log.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fixture } from '../test/fixture.mjs'
 import { Repository } from '../plugins/gittoolbox/git.mjs'
@@ -34,9 +35,15 @@ try {
         })
       data.pairs[a + '_' + b] = { files, left: count[0], right: count[1], pair: [a, b] }
     }
-  for (const c of data.log) data.files[c.oid] = await repo.files({ oid: c.oid })
+  data.merged = (await health(repo)).merged
+  data.secondary = {}
+  for (const c of data.log) {
+    data.files[c.oid] = await details(repo, { oid: c.oid })
+    if (c.parents.length > 1) data.secondary[c.oid] = await details(repo, { oid: c.oid, parent: 1 })
+  }
   for (const files of [
     ...Object.values(data.files),
+    ...Object.values(data.secondary),
     ...Object.values(data.pairs),
     { files: state.changes },
   ]) {

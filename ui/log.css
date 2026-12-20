@@ -1,0 +1,347 @@
+.logview {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.logview .lbranches {
+  flex: 0 0 var(--lw);
+  background: var(--soft);
+}
+.logview .linspect {
+  flex: 0 0 var(--rw);
+}
+.logview .divider {
+  width: 5px;
+  flex: none;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(90deg, transparent 2px, var(--border) 2px 3px, transparent 3px);
+}
+.divider:hover,
+.divider:focus {
+  background: var(--selected);
+}
+.logview i {
+  flex: 1;
+}
+.logbar,
+.logsearch,
+.lfile,
+.logmeta .refs,
+.lfilters label,
+.lhealth,
+.filescount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.logbar {
+  padding: 5px 9px;
+  min-height: 39px;
+  border-bottom: 1px solid var(--border);
+  background: var(--soft);
+}
+.logbar .scopeTitle {
+  padding: 4px;
+  max-width: 70%;
+}
+.lscope {
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.lscope button {
+  padding: 5px 7px;
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.lscope button:first-child,
+.lscope button:nth-child(2) {
+  grid-column: 1/-1;
+}
+.lscope button.on,
+.logrows .lrow.on,
+.logrows .lrow.on:hover {
+  background: var(--selected);
+  color: var(--ink);
+}
+.lhealth {
+  padding: 6px 13px;
+  color: var(--muted);
+  font-size: 12px;
+  border-block: 1px solid var(--border);
+}
+.lhealth select,
+.parentselect select {
+  background: var(--soft);
+  flex: 1;
+  min-width: 0;
+}
+.lbranches .tools {
+  padding: 7px;
+  gap: 0;
+}
+.lbranches .search {
+  padding-left: 4px;
+}
+.lbranches .search kbd {
+  display: none;
+}
+.lbranches .tree {
+  padding-inline: 1px;
+}
+.lbranches .leaf .clip {
+  font-size: 12px;
+}
+.lbranches .leaf {
+  gap: 3px;
+}
+.logsearch {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border);
+}
+.logsearch .search {
+  margin: 0;
+}
+.lfilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.lfilters input:not([type='checkbox']) {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 5px 6px;
+  color: var(--ink);
+  flex: 1;
+}
+.lfilters input:focus {
+  border-color: var(--focus);
+}
+.lfilters label:last-child:has(input[type='checkbox']) {
+  grid-column: 1/-1;
+}
+.lcenter[hidden] {
+  display: none;
+}
+.lcenter {
+  container-type: inline-size;
+}
+.logrows .lrow {
+  width: 100%;
+  height: 36px;
+  border-radius: 0;
+  padding: 0 10px;
+  gap: 9px;
+  justify-content: flex-start;
+  vertical-align: top;
+  position: relative;
+  text-align: left;
+}
+.logrows .lrow.on {
+  box-shadow: inset 2px 0 var(--blue);
+}
+.lrow .graph {
+  height: 36px;
+}
+.lsubject {
+  flex: 1;
+}
+.lrow .ref {
+  max-width: 26%;
+  font-size: 11px;
+  flex-shrink: 1;
+}
+.lrow.on .ref {
+  background: var(--surface);
+}
+.lauthor,
+.ltime {
+  font-size: 12px;
+  color: var(--muted);
+  width: 15%;
+  flex: none;
+}
+.ltime {
+  text-align: right;
+  width: 82px;
+}
+@container (max-width:510px) {
+  .logrows .lrow {
+    height: 51px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 26px 21px;
+    row-gap: 0;
+  }
+  .lrow > svg {
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .lrow > .graph {
+    height: 51px;
+  }
+  .lrow > svg:not(.graph) {
+    align-self: center;
+  }
+  .lrow .ref {
+    max-width: 95px;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .lrow .lauthor,
+  .lrow .ltime {
+    width: auto;
+    grid-row: 2;
+    font-size: 11px;
+  }
+  .lrow .lauthor {
+    grid-column: 2;
+  }
+  .lrow .ltime {
+    grid-column: 3;
+  }
+}
+.logbar .sha {
+  color: var(--blue);
+  font: 12px var(--mono);
+  padding: 3px;
+}
+.logmeta {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  flex: 0 1 42%;
+  min-height: 95px;
+}
+.logmeta p {
+  white-space: pre-wrap;
+  margin: 7px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.logmeta .line {
+  margin: 7px 0 1px;
+}
+.logmeta .link {
+  padding: 0;
+}
+.logmeta .refs {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.logmeta .refs .ref {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.filescount,
+.parentselect {
+  padding: 9px 11px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.parentselect {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid var(--border);
+}
+.parentselect select {
+  padding: 4px;
+  border-radius: 4px;
+}
+.lfile {
+  padding: 2px 7px 2px 11px;
+}
+.lfile:hover {
+  background: var(--hover);
+}
+.lfile button:first-child {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  height: 28px;
+}
+.lfile small {
+  max-width: 38%;
+}
+.filetype {
+  font: 12px var(--mono);
+  color: var(--blue);
+}
+.filetype.A {
+  color: var(--green);
+}
+.filetype.D {
+  color: var(--red);
+}
+.logbar.ops {
+  border-block: 1px solid var(--border);
+  font-size: 12px;
+}
+.ops button {
+  padding: 5px 9px;
+}
+.why {
+  padding: 5px 12px;
+  color: var(--muted);
+}
+.logpatch {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+.mobile .lbranches,
+.mobile .linspect {
+  flex: 1;
+}
+.mobile .lbar {
+  gap: 2px;
+}
+.mobile .scopeTitle {
+  max-width: 58%;
+}
+@media (max-width: 370px) {
+  .lfilters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lhash,
+.fullsha {
+  color: var(--muted);
+  font-size: 11px;
+}
+.fullsha {
+  user-select: all;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.lrow .graph circle {
+  transform-origin: center;
+  transform-box: fill-box;
+  transform: scaleY(1.5);
+}
+@container (max-width:640px) {
+  .lhash {
+    display: none;
+  }
+}
+@container (max-width:510px) {
+  .lrow .graph circle {
+    transform: none;
+  }
+}

@@ -55,6 +55,31 @@ function simulate({op,data:d}){
  }
  if(op==='commit.apply')return {notice:'已完成离线预览，未修改样例或仓库'}
  if(op==='fetch')return {at:Date.now()}
+ if(op==='health')return {merged:sample.merged}
+ if(op==='details')return d.parent?sample.secondary[d.oid]:sample.files[d.oid]
+ if(op==='log'){
+   const root=d.ref==='HEAD'?state.oid:ref?.oid
+   const reachable=oid=>{
+    const set=new Set([oid])
+    for(const c of sample.log)if(set.has(c.oid))c.parents.forEach(p=>set.add(p))
+    return set
+   }
+   const head=state.refs.find(r=>r.ref===state.current)
+   const up=state.refs.find(r=>r.ref===head.up)
+   const local=reachable(state.oid),remote=reachable(up?.oid),scope=reachable(root)
+   return {list:sample.log.filter(c=>{
+     if(d.range==='out'&&(!local.has(c.oid)||remote.has(c.oid)))return false
+     if(d.range==='in'&&(!remote.has(c.oid)||local.has(c.oid)))return false
+     if(root&&!scope.has(c.oid))return false
+     const info=sample.files[c.oid]
+     if(d.query&&!(c.oid+' '+c.subject).toLowerCase().includes(d.query.toLowerCase()))return false
+     if(d.author&&!(c.author+' '+info.email).toLowerCase().includes(d.author.toLowerCase()))return false
+     if(d.path&&!info.files.some(f=>f.path.startsWith(d.path)))return false
+     if(d.from&&c.at*1000<new Date(d.from+'T00:00:00'))return false
+     if(d.to&&c.at*1000>new Date(d.to+'T23:59:59'))return false
+     return true
+   }),more:false}
+ }
  if(op==='history'){
    const ids=new Set(ref?[ref.oid]:[])
    const list=sample.log.filter(c=>{

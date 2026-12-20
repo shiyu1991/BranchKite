@@ -116,6 +116,16 @@ try {
   if (state.isError) throw Error(JSON.stringify(state.content))
   assert.equal(state._meta.gittoolbox.refs.length, 133)
   console.log('PASS · private panel tool received all 133 references via Codex')
+  const query = async (op, data) => {
+    const result = await call('gittoolbox_panel', { session, op, data: { root: fixtureRepo.cwd, ...data } })
+    if (result.isError) throw Error(result.content[0].text)
+    return result._meta.gittoolbox
+  }
+  const history = await query('log', { ref: 'HEAD', query: '收藏' })
+  assert.equal(history.list.length, 1)
+  const detail = await query('details', { oid: history.list[0].oid })
+  assert.ok(detail.files.some((f) => f.path === '界面.ts'))
+  console.log('PASS · Codex log and details lookup')
 } finally {
   if (server && server.exitCode == null) {
     const done = once(server, 'exit')

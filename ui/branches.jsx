@@ -21,6 +21,8 @@ import {
 } from 'lucide-preact'
 
 export const names = {
+  cherryPick: '拣选提交',
+  revert: '还原提交',
   rename: '重命名分支',
   worktree: '新建工作树',
   track: '设置跟踪分支',
