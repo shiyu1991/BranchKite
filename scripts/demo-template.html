@@ -57,6 +57,7 @@ function simulate({op,data:d}){
  if(op==='compare')return sample.pairs[state.oid+'_'+ref.oid]
  if(op==='files')return sample.files[d.oid]
  if(op==='file')return sample.patches[[d.pair?.join('_')||'work',d.path,!!d.blame].join('|')]||{text:'样例没有提供此文件。'}
+ if(op==='working'||(op==='prepare'&&!['create','switch'].includes(d.action)))throw Error('离线样例仅模拟检出和新建，请在安装版中使用此操作。')
  if(op==='prepare'){
    const name=d.action==='create'?d.name:ref.name.replace(/^origin\//,'')
    const dest=state.refs.find(r=>!r.remote&&r.name===name)

@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-const base = resolve(fileURLToPath(new URL('../../', import.meta.url)))
+const base = resolve(fileURLToPath(new URL('../test-results/', import.meta.url)))
+mkdirSync(base,{recursive:true})
 export function fixture(large = false) {
   const dir = mkdtempSync(join(base, '验证 仓库-'))
   const remote = join(dir, '测试 remote.git')

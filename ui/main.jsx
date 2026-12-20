@@ -1,3 +1,4 @@
+import { BranchMenu, Quick, names } from './branches.jsx'
 import { render } from 'preact'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import {
@@ -20,7 +21,7 @@ import {
 import { connect, rpc } from './bridge.js'
 import { Icon, BranchTree, Details, HistoryList, Files, Patch, Sync, toggle } from './views.jsx'
 
-const emptyPrefs = { stars: [], flat: false, interval: 0 }
+const emptyPrefs = { stars: [], flat: false, interval: 5 }
 const load = (root) => {
   try {
     return { ...emptyPrefs, ...JSON.parse(localStorage.getItem('gtb:' + root)) }
@@ -29,6 +30,7 @@ const load = (root) => {
   }
 }
 const titles = {
+  ...names,
   project: '打开本地仓库',
   settings: '面板设置',
   create: '新建并检出分支',
@@ -58,7 +60,7 @@ function Modal({ state: x, close, submit, busy }) {
         role="dialog"
         aria-modal="true"
         tabIndex="-1"
-        aria-label={titles[x.kind]}
+        aria-label={x.summary ? names[x.action] : titles[x.kind]}
         onKeyDown={(e) => {
           if (e.key !== 'Tab') return
           const items = [...box.current.querySelectorAll('button:enabled,input,select')],
@@ -107,7 +109,17 @@ function Modal({ state: x, close, submit, busy }) {
             <div class="path">{x.root}</div>
           </>
         )}
-        {x.kind === 'create' && (
+        {x.kind === 'track' && (
+          <label>
+            上游分支
+            <select required ref={field} defaultValue={x.row.up}>
+              {x.options.map((o) => (
+                <option value={o.ref}>{o.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {['create', 'rename', 'worktree'].includes(x.kind) && (
           <>
             <p>
               基于 <strong>{x.row.name}</strong> · {x.row.oid.slice(0, 8)}
@@ -118,7 +130,14 @@ function Modal({ state: x, close, submit, busy }) {
             </label>
           </>
         )}
-        {hero && (
+        {hero && x.summary && (
+          <>
+            <p>{x.summary}</p>
+            <p class="mono">{x.targetOid.slice(0, 10)}</p>
+            <div class="path">{x.path || x.root}</div>
+          </>
+        )}
+        {hero && !x.summary && (
           <>
             <div class="switch-summary">
               <span>{x.from}</span>
@@ -156,9 +175,18 @@ function Modal({ state: x, close, submit, busy }) {
           <button class="primary" type="submit" disabled={busy}>
             {busy
               ? '正在处理…'
-              : { confirm: '确认检出', create: '下一步', project: '打开', error: '知道了', settings: '保存' }[
-                  x.kind
-                ]}
+              : x.summary
+                ? '确认' + names[x.action]
+                : {
+                    rename: '下一步',
+                    worktree: '下一步',
+                    track: '下一步',
+                    confirm: '确认检出',
+                    create: '下一步',
+                    project: '打开',
+                    error: '知道了',
+                    settings: '保存',
+                  }[x.kind]}
           </button>
         </div>
       </form>
@@ -166,6 +194,9 @@ function Modal({ state: x, close, submit, busy }) {
   )
 }
 function Panel() {
+  const [quick, setQuick] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const fetching = useRef(false)
   const [repo, update] = useState(null),
     [prefs, preferences] = useState(emptyPrefs),
     [selected, select] = useState(''),
@@ -185,7 +216,7 @@ function Panel() {
     live = useRef({})
   const head = repo?.refs.find((r) => r.ref === repo.current)
   const row = repo?.refs.find((r) => r.ref === selected) || head || repo?.refs[0]
-  live.current = { repo, dialog, menu, busy, tab, screen }
+  live.current = { repo, dialog, menu, busy, tab, screen, quick }
   const call = (op, data = {}) => rpc(op, { root: live.current.repo?.root, ...data })
   function settings(p) {
     preferences(p)
@@ -210,7 +241,7 @@ function Panel() {
       setTab('branches')
       preferences(load(r.root))
       setLog({ list: [], title: '所有分支', limit: 60 })
-      last.current = Date.now()
+      last.current = 0
     }
   }
   async function task(label, fn, onerror) {
@@ -258,22 +289,48 @@ function Panel() {
       setScreen(null)
       notify('已刷新本地状态')
     })
-  const fetchAll = (auto = false) =>
-    task(
-      '正在抓取…',
-      async () => {
-        const before = head?.behind || 0
-        const result = await call('fetch')
-        time(result.at)
-        last.current = Date.now()
-        const r = await call('state')
-        setRepo(r)
-        const behind = r.refs.find((x) => x.ref === r.current)?.behind || 0
-        setLog({ list: [], title: '所有分支', limit: 60 })
-        notify(behind > before ? '已抓取，当前分支落后 ' + behind + ' 个提交' : '已更新远程分支')
-      },
-      auto ? (msg) => notify('自动抓取失败 · ' + msg) : undefined,
+  async function fetchAll(auto = false) {
+    if (fetching.current || !repo?.remotes.length || repo.operation || gate.current) return
+    const root = repo.root
+    fetching.current = true
+    setSyncing(true)
+    last.current = Date.now()
+    try {
+      const result = await call('fetch', { auto })
+      if (live.current.repo?.root !== root) return
+      time(result.at)
+      last.current = Date.now()
+      const r = await call('state')
+      if (live.current.repo?.root !== root || gate.current) return
+      setRepo(r)
+      if (!auto && !history.ref) setLog({ list: [], title: '所有分支', limit: 60 })
+      notify('已更新远程分支')
+    } catch (e) {
+      if (live.current.repo?.root === root) notify((auto ? '自动抓取失败 · ' : '抓取失败 · ') + e.message)
+    } finally {
+      fetching.current = false
+      setSyncing(false)
+    }
+  }
+  useEffect(() => {
+    if (
+      !repo ||
+      busy ||
+      !prefs.interval ||
+      !repo.remotes.length ||
+      repo.operation ||
+      last.current ||
+      document.hidden ||
+      screen ||
+      dialog
     )
+      return
+    fetchAll(true)
+  }, [repo, busy, prefs.interval])
+  function openQuick() {
+    setQuick(true)
+    if (prefs.interval && Date.now() - last.current >= 60000) fetchAll(true)
+  }
   useEffect(() => {
     function size() {
       resize(innerWidth >= 760)
@@ -289,7 +346,8 @@ function Panel() {
   useEffect(() => {
     function key(e) {
       if (e.key === 'Escape') {
-        if (menu) popup(null)
+        if (quick) setQuick(false)
+        else if (menu) popup(null)
         else if (dialog) close()
         else if (screen) setScreen(screen.parent || null)
       }
@@ -303,7 +361,7 @@ function Panel() {
       document.removeEventListener('keydown', key)
       document.removeEventListener('pointerdown', clear)
     }
-  }, [dialog, menu, screen, repo])
+  }, [dialog, menu, screen, repo, quick])
   useEffect(() => {
     if (!prefs.interval || !repo?.remotes.length) return
     const timer = setInterval(() => {
@@ -362,11 +420,12 @@ function Panel() {
     const rect = e.currentTarget.getBoundingClientRect()
     popup({
       row: r,
-      x: Math.max(5, Math.min(e.clientX || rect.left, innerWidth - 200)),
-      y: Math.max(5, Math.min(e.clientY || rect.bottom, innerHeight - 213)),
+      x: Math.max(5, Math.min(e.clientX || rect.left, innerWidth - 256)),
+      y: Math.max(5, Math.min(e.clientY || rect.bottom, innerHeight - 505)),
     })
   }
   const chooseTab = (t) => {
+    if (t === 'branches' && prefs.interval && Date.now() - last.current >= 60000) fetchAll(true)
     setTab(t)
     setScreen(null)
     popup(null)
@@ -379,7 +438,7 @@ function Panel() {
         modal({ ...p, kind: 'confirm', cancel: true })
       },
       (reason) => {
-        if (action === 'create') modal({ ...dialog, error: reason })
+        if (dialog?.row) modal({ ...dialog, error: reason })
         else modal({ kind: 'error', error: reason })
       },
     )
@@ -387,6 +446,17 @@ function Panel() {
   function act(action, r) {
     if (!r || busy) return
     popup(null)
+    if (action === 'working')
+      return task('比较工作区…', async () =>
+        setScreen({
+          ...(await call('working', { ref: r.ref })),
+          title: r.name + ' → 工作区',
+          type: 'working',
+        }),
+      )
+    if (['rename', 'worktree', 'track'].includes(action))
+      return modal({ kind: action, row: r, cancel: true, options: repo.refs.filter((v) => v.remote) })
+    if (Object.hasOwn(names, action)) return plan(r, action)
     if (action === 'switch') {
       if (r.ref !== repo.current) plan(r, 'switch')
     }
@@ -411,9 +481,9 @@ function Panel() {
       settings({ ...prefs, interval: Number(value) })
       modal(null)
     }
-    if (dialog.kind === 'create') plan(dialog.row, 'create', value)
+    if (dialog.row) plan(dialog.row, dialog.kind, value)
     if (dialog.kind === 'confirm')
-      task('检出中…', async () => {
+      task('执行中…', async () => {
         let out
         try {
           out = await call('apply', { ticket: dialog.ticket })
@@ -421,7 +491,7 @@ function Panel() {
           modal(null)
           await reload(true)
         }
-        notify('已切换至 ' + out.name)
+        notify(dialog.summary ? names[dialog.action] + '已完成 · ' + out.name : '已切换至 ' + out.name)
       })
     if (dialog.kind === 'error') {
       if (!repo) location.reload()
@@ -430,7 +500,7 @@ function Panel() {
   }
   function showFile(file, staged = false, blame = false, parent = screen) {
     task('读取文件…', async () => {
-      const data = { pair: parent?.pair, path: file.path, blame, staged }
+      const data = { working: parent?.working, pair: parent?.pair, path: file.path, blame, staged }
       const result = await call('file', data)
       setScreen({
         ...result,
@@ -483,7 +553,7 @@ function Panel() {
               <button
                 class="fetch"
                 title="抓取全部远程分支（Fetch）"
-                disabled={!!busy || !repo.remotes.length}
+                disabled={!!busy || syncing || !repo.remotes.length}
                 onClick={() => fetchAll()}
               >
                 <CloudDownload size={16} />
@@ -500,11 +570,34 @@ function Panel() {
               />
             </div>
             <div class="checkout">
-              <GitBranch size={16} />
-              <strong title={repo.label} class="clip">
-                {repo.current ? repo.label : '游离 · ' + repo.label}
-              </strong>
-              <Sync row={head} detail />
+              <button
+                class="picker"
+                aria-label="快速切换分支"
+                title="快速切换分支"
+                disabled={!!busy}
+                onClick={openQuick}
+              >
+                <GitBranch size={16} />
+                <strong title={repo.label} class="clip">
+                  {repo.current ? repo.label : '游离 · ' + repo.label}
+                </strong>
+                <ChevronDown size={14} />
+              </button>
+              {head?.up && !head.gone && repo.refs.some((r) => r.ref === head.up) ? (
+                <button
+                  title="比较已抓取的上游"
+                  onClick={() =>
+                    act(
+                      'compare',
+                      repo.refs.find((r) => r.ref === head.up),
+                    )
+                  }
+                >
+                  <Sync row={head} detail />
+                </button>
+              ) : (
+                <Sync row={head} detail />
+              )}
               <span class="spacer" />
               <button class="status" title="查看工作区" onClick={() => chooseTab('changes')}>
                 {repo.operation ? (
@@ -562,7 +655,10 @@ function Panel() {
                   <BranchTree
                     key={repo.root + revision}
                     {...{ repo, selected: row, prefs, context }}
-                    onSelect={(r) => select(r.ref)}
+                    onSelect={(r) => {
+                      select(r.ref)
+                      if (wide) log(r.ref).catch((e) => notify(e.message))
+                    }}
                     onAction={act}
                     setPrefs={settings}
                     blocked={!!busy}
@@ -574,10 +670,10 @@ function Panel() {
             )}
           </div>
           <footer title={repo.root}>
-            {busy ? (
+            {busy || syncing ? (
               <>
                 <LoaderCircle class="spin" size={13} />
-                {busy}
+                {busy || '抓取中…'}
               </>
             ) : notice ? (
               <span role="status" class="clip">
@@ -613,30 +709,19 @@ function Panel() {
           <p>{busy || '选择项目'}</p>
         </div>
       )}
-      {menu && (
-        <div class="menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-          {[
-            [GitBranch, '检出', 'switch'],
-            [Plus, '从此处新建分支', 'create'],
-            [GitCompareArrows, '与当前分支比较', 'compare'],
-            [History, '查看提交历史', 'history'],
-            [Star, prefs.stars.includes(menu.row.ref) ? '取消收藏' : '收藏分支', 'star'],
-          ].map(([G, title, id]) => (
-            <button
-              role="menuitem"
-              disabled={
-                (['switch', 'compare'].includes(id) && repo.current === menu.row.ref) ||
-                (id === 'switch' && !!menu.row.occupied) ||
-                (id === 'compare' && !repo.oid)
-              }
-              onClick={() => act(id, menu.row)}
-            >
-              <G size={15} />
-              {title}
-            </button>
-          ))}
-        </div>
+      {quick && (
+        <Quick
+          repo={repo}
+          stars={prefs.stars}
+          act={act}
+          close={() => setQuick(false)}
+          openMenu={context}
+          history={(r) => act('history', r)}
+          loading={syncing}
+          fetchNow={() => fetchAll()}
+        />
       )}
+      {menu && <BranchMenu repo={repo} menu={menu} stars={prefs.stars} act={act} close={() => popup(null)} />}
       {dialog && <Modal key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />}
     </main>
   )

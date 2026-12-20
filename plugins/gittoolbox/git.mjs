@@ -1,3 +1,5 @@
+import { branchPlan } from './operations.mjs'
+import { fetchRemote } from './fetch.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, realpathSync } from 'node:fs'
@@ -192,14 +194,8 @@ export class Repository {
       stamp: createHash('sha256').update([current, oid, status, operation].join('\0')).digest('hex'),
     }
   }
-  async fetch() {
-    return this.exclusive(async () => {
-      await this.run(['fetch', '--all', '--no-prune', '--no-recurse-submodules'], {
-        write: true,
-        timeout: 55000,
-      })
-      return { at: Date.now() }
-    })
+  async fetch(auto = false) {
+    return this.exclusive(() => fetchRemote(this, auto))
   }
   async exclusive(fn) {
     ensure(!this.#busy, '已有 Git 操作正在进行。')
@@ -217,7 +213,7 @@ export class Repository {
     ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), '请先处理冲突。')
     const src = state.refs.find((r) => r.ref === ref)
     ensure(src && src.oid === oid, '目标分支已更新，请刷新后重新选择。')
-    ensure(['create', 'switch'].includes(action), '不支持的操作。')
+    if (!['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
     const local = state.refs.filter((r) => !r.remote)
     const base = ['switch', '--no-overwrite-ignore', '--no-guess']
     let name, args, track, existing
@@ -291,7 +287,7 @@ export class Repository {
       this.#ticket = null
       const plan = await this.plan(saved.input, await this.state())
       ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), '目标已变化，请重新确认。')
-      await this.run(plan.args, { write: true })
+      await this.run(plan.args, { write: true, timeout: 55000 })
       return { name: plan.name }
     })
   }
@@ -322,6 +318,11 @@ export class Repository {
     const item = (await listRefs(this.root)).find((r) => r.ref === ref)
     ensure(item, '分支不存在，请刷新。')
     return item
+  }
+  async working({ ref }) {
+    const src = await this.resolve(ref)
+    const raw = await this.run([...diffArgs, ...summaryDiff, src.oid, '--'])
+    return { files: fileList(raw), working: src.oid }
   }
   async compare({ ref }) {
     const src = await this.resolve(ref)
@@ -361,7 +362,7 @@ export class Repository {
         ]
       : [...diffArgs, ...pair]
   }
-  async file({ path, pair, blame = false, staged = false }) {
+  async file({ path, pair, working, blame = false, staged = false }) {
     ensure(
       typeof path === 'string' &&
         path &&
@@ -370,7 +371,12 @@ export class Repository {
         !path.includes('\0'),
       '路径无效。',
     )
-    const base = pair ? this.diffCommand(pair) : [...diffArgs, ...(staged ? ['--cached'] : [])]
+    if (working) ensure(typeof working === 'string' && oidPattern.test(working), '无效提交。')
+    const base = working
+      ? [...diffArgs, working]
+      : pair
+        ? this.diffCommand(pair)
+        : [...diffArgs, ...(staged ? ['--cached'] : [])]
     const args = blame
       ? ['blame', '--date=short', pair?.at(-1) || 'HEAD', '--', path]
       : [...base, '-p', '--', path]

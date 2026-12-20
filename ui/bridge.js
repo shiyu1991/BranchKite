@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-const app = new App({ name: 'gittoolbox', version: '0.1.1' }, {}, { autoResize: false })
+const app = new App({ name: 'gittoolbox', version: '0.2.0' }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {
   const theme = followHostTheme()

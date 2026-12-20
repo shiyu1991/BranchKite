@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '0.1.1'
+const version = '0.2.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -17,8 +17,8 @@ const tools = [
     name: 'open_gittoolbox',
     title: 'GitToolBox',
     description:
-      'Open the local GitToolBox branch panel in this Codex thread. Opening the panel does not change Git state.',
-    annotations: { readOnlyHint: true, openWorldHint: false },
+      'Open the local GitToolBox branch panel in this Codex thread. Visible panels fetch configured remotes by default unless disabled.',
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     icons: [icon],
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     _meta: {
@@ -106,13 +106,15 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     case 'state':
       return response(await r.state())
     case 'fetch':
-      return response(await r.fetch())
+      return response(await r.fetch(data.auto === true))
     case 'prepare':
       return response(await r.prepare(data))
     case 'apply':
       return response(await r.apply(data.ticket))
     case 'history':
       return response(await r.history(data))
+    case 'working':
+      return response(await r.working(data))
     case 'compare':
       return response(await r.compare(data))
     case 'files':

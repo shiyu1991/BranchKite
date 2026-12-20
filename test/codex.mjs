@@ -19,7 +19,7 @@ const env = {
   OPENAI_API_KEY: '',
   CODEX_API_KEY: '',
 }
-const opts = { env, cwd: fixtureRepo.cwd, windowsHide: true, encoding: 'utf8' }
+const opts = { env, cwd: root, windowsHide: true, encoding: 'utf8' }
 let server
 try {
   const cli = (...a) => execFileSync(codex, a, opts)
@@ -63,6 +63,12 @@ try {
     ephemeral: false,
     sandbox: 'read-only',
   })
+  const inventory = await req('skills/list', { cwds: [fixtureRepo.cwd], forceReload: true })
+  const skill = inventory.data
+    .flatMap((d) => d.skills)
+    .find((s) => s.name === 'gittoolbox' || s.name.endsWith(':gittoolbox'))
+  console.log('Skill discovery:', skill?.name, skill?.enabled)
+  assert.ok(skill?.enabled, 'GitToolBox skill not found')
   const threadId = start.thread.id
   await req('thread/inject_items', {
     threadId,

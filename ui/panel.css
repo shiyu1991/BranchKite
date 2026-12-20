@@ -465,7 +465,7 @@ footer {
 }
 .menu button {
   justify-content: flex-start;
-  padding: 7px 10px;
+  padding: 6px 10px;
   gap: 10px;
   width: 100%;
 }
@@ -701,4 +701,82 @@ footer {
   .detail .buttons {
     margin-top: 6px;
   }
+}
+
+.picker {
+  min-width: 0;
+  color: var(--blue);
+  padding: 2px 4px;
+}
+.quick {
+  display: flex;
+  flex-direction: column;
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  width: min(440px, calc(100vw - 22px));
+  max-height: min(84vh, 650px);
+  padding-bottom: 6px;
+}
+.quick .tools {
+  border-bottom: 1px solid var(--border);
+  padding: 10px;
+}
+.quick .scroll {
+  flex: auto;
+  padding: 5px;
+}
+.cmd,
+.caption,
+.qname {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px 12px;
+}
+.caption {
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  margin-top: 5px;
+  border-radius: 0;
+}
+.qname {
+  padding-left: 22px;
+  flex: 1;
+  min-width: 0;
+}
+.qname small.clip {
+  max-width: 38%;
+}
+.qrow {
+  gap: 0;
+  padding-right: 6px;
+}
+.qrow:hover {
+  background: var(--hover);
+  border-radius: 5px;
+}
+.branchmenu {
+  width: min(248px, 95vw);
+  max-height: min(94vh, 504px);
+}
+.menuhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px 9px;
+  border-bottom: 1px solid var(--border);
+}
+.menuhead small {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.branchmenu .danger {
+  color: var(--red);
+}
+.branchmenu button:disabled {
+  pointer-events: none;
 }
