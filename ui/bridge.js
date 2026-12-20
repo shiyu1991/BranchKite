@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-const app = new App({ name: 'gittoolbox', version: '0.4.0' }, {}, { autoResize: false })
+const app = new App({ name: 'gittoolbox', version: '0.5.0' }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {
   const theme = followHostTheme()
@@ -44,4 +44,10 @@ export async function requestMessage(root, paths) {
     ],
   })
   if (result?.isError) throw Error('宿主未接受请求。')
+}
+
+export async function openChatLink(url) {
+  if (!url.startsWith('codex://threads/')) throw Error('链接无效。')
+  const result = await app.openLink({ url })
+  if (result?.isError) throw Error('客户端未允许打开链接。')
 }

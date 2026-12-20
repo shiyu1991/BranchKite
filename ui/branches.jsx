@@ -42,6 +42,7 @@ export function actions(repo, r, stars) {
   const tracked = !r.up || r.gone || !r.up.startsWith('refs/remotes/') ? '需要有效的远程上游' : ''
   const list = []
   const add = (icon, title, id, why = '') => list.push({ icon, title, id, why })
+  if (taken) add(FolderTree, '定位占用的工作树', 'locate')
   if (other) add(GitBranch, '检出', 'switch', pending || occupied)
   add(Plus, '从此处新建分支', 'create', pending)
   add(FolderTree, '从此处新建工作树', 'worktree', pending)

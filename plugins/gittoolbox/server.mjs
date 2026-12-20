@@ -1,3 +1,4 @@
+import { treeTool, associate } from './worktrees.mjs'
 import { queryLog, details, health } from './log.mjs'
 import { commitTool } from './commit.mjs'
 import { readFileSync, existsSync } from 'node:fs'
@@ -7,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 
-const version = '0.4.0'
+const version = '0.5.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -57,7 +58,7 @@ function workspace(meta, thread) {
   for (const key of ['cwd', 'workspaceRoot', 'codex/cwd']) {
     if (typeof meta[key] === 'string' && meta[key]) return meta[key]
   }
-  // Some hosts only provide a thread id. Never load chat contents or list threads.
+  // Some hosts only provide a thread id. Read only this workspace path during panel initialization.
   if (thread && /^[\da-f-]{32,40}$/i.test(thread)) {
     const location = join(codexHome(), 'state_5.sqlite')
     if (existsSync(location)) {
@@ -104,14 +105,30 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   }
   const r = slot.repo
   if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (a.op.startsWith('trees.'))
+    return response(
+      await treeTool(
+        r,
+        { thread: slot.thread, suggested: slot.suggested, home: codexHome() },
+        a.op.slice(6),
+        data,
+      ),
+    )
   if (a.op.startsWith('commit.')) return response(await commitTool(r, a.op.slice(7), data))
   switch (a.op) {
     case 'state':
       return response(await r.state())
     case 'fetch':
       return response(await r.fetch(data.auto === true))
-    case 'prepare':
-      return response(await r.prepare(data))
+    case 'prepare': {
+      const preview = await r.prepare(data)
+      if (['switch', 'create', 'rebase', 'merge', 'cherryPick', 'revert', 'update'].includes(data.action)) {
+        const row = { path: r.root }
+        associate([row], { home: codexHome(), suggested: slot.suggested, thread: slot.thread })
+        preview.shared = row.chats.filter((c) => !c.archived && !c.current).length
+      }
+      return response(preview)
+    }
     case 'apply':
       return response(await r.apply(data.ticket))
     case 'log':

@@ -1,0 +1,178 @@
+.wt {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.wt i {
+  flex: 1;
+}
+.wtList {
+  flex: 0 0 clamp(295px, 38%, 480px);
+  border-right: 1px solid var(--border);
+}
+.wtbar,
+.wtline,
+.wtSearch {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+.wtbar {
+  background: var(--soft);
+  min-height: 39px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.wtNew {
+  padding: 5px 10px;
+  background: var(--button);
+  color: var(--button-text);
+  font-weight: 550;
+}
+.wtNew:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--button) 90%, var(--button-text));
+}
+.wtSearch {
+  padding: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.wtSearch select {
+  background: var(--surface);
+  font-size: 12px;
+}
+.wtItem {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: stretch;
+  gap: 5px;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+.wtItem.on,
+.wtItem.on:hover:not(:disabled) {
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.wtTag {
+  color: var(--blue);
+}
+.wtline small,
+.wtline svg {
+  flex: none;
+}
+.wtInfo,
+.wtFoot {
+  padding: 12px 14px;
+}
+.wtInfo .buttons,
+.wtSubject {
+  margin: 10px 0;
+}
+.wtInfo .wtSubject {
+  overflow-wrap: anywhere;
+}
+.wtInfo .buttons button {
+  flex: 1;
+}
+.wtHint {
+  color: var(--amber);
+  background: var(--soft);
+  border-block: 1px solid var(--border);
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.wtHint input {
+  width: 100%;
+  font: 12px var(--mono);
+  background: var(--surface);
+  padding: 6px;
+}
+.wtChat {
+  padding: 6px 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.wtChat b {
+  font-weight: 500;
+}
+.wtChat .icon {
+  width: 23px;
+}
+.wtFile {
+  padding: 4px 14px;
+}
+.wtFile code {
+  white-space: pre;
+  color: var(--blue);
+}
+.wtFoot {
+  border-top: 1px solid var(--border);
+}
+.wtFoot .muted {
+  margin-top: 6px;
+}
+.wtDanger {
+  color: var(--red);
+}
+.wtForm label {
+  margin: 12px 0;
+}
+.wtForm label input[type='checkbox'] {
+  display: inline-block;
+  width: auto;
+}
+.wtForm .path {
+  overflow-wrap: anywhere;
+}
+.wtbar .mono {
+  color: var(--muted);
+}
+@media (min-width: 731px) {
+  .wtDetails > .wtbar .icon {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .wtList {
+    flex: 1;
+    border: 0;
+  }
+  .wt:not(.viewTree) .wtDetails,
+  .wt.viewTree .wtList {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  nav {
+    gap: 7px;
+    padding: 0 7px;
+  }
+  nav button:not(.icon) {
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 310px) {
+  nav small {
+    display: none;
+  }
+}
+
+.wtAway {
+  padding: 3px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--amber);
+  background: var(--soft);
+  font-size: 12px;
+}
+.wtInfo .buttons button.icon {
+  flex: 0 0 24px;
+}

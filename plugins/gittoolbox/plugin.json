@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gittoolbox",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Git branch navigator for local Codex conversations. Independent project.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "GitToolBox",
-        "shortDescription": "管理分支，审阅差异，按文件、代码块或行提交并预览推送。",
+        "shortDescription": "在分支、工作树与 Codex 会话间定位，审阅差异并提交。",
         "longDescription": "为 Codex 本地项目提供独立的 Git 分支面板。支持三栏日志、历史筛选、文件追溯、拣选与还原、选择性提交和推送预览。",
         "category": "Developer Tools",
         "capabilities": [

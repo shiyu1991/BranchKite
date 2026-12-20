@@ -29,6 +29,13 @@ test('MCP 面板协议与权限边界', async (t) => {
   const ctx = { threadId: randomUUID() }
   db.prepare('insert into threads values (?,?)').run(ctx.threadId, f.cwd)
   db.close()
+  const state = result._meta.gittoolbox
+  const ref = state.refs.find((r) => r.name === 'main')
+  const pre = await panel({
+    op: 'prepare',
+    data: { root: f.cwd, action: 'switch', ref: ref.ref, oid: ref.oid, stamp: state.stamp },
+  })
+  assert.equal(pre._meta.gittoolbox.shared, 1)
   const start = await m.call('open_gittoolbox', {}, ctx)
   assert.equal(
     (await panel({ session: start._meta.gittoolbox.session }, ctx))._meta.gittoolbox.project,

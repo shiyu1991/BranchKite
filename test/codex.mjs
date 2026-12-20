@@ -121,6 +121,15 @@ try {
     if (result.isError) throw Error(result.content[0].text)
     return result._meta.gittoolbox
   }
+  const linked = await query('trees.list', {})
+  assert.ok(linked.available)
+  const primary = linked.items.find((x) => x.current && x.main)
+  assert.ok(primary.chats.some((c) => c.current && c.id === threadId))
+  assert.equal(
+    (await query('trees.link', { path: primary.path, id: threadId })).url,
+    'codex://threads/' + threadId,
+  )
+  console.log('PASS · real Codex thread mapped to primary worktree and verified deep link')
   const history = await query('log', { ref: 'HEAD', query: '收藏' })
   assert.equal(history.list.length, 1)
   const detail = await query('details', { oid: history.list[0].oid })

@@ -39,7 +39,16 @@ document.querySelector('.width').onclick=e=>{
 }
 document.querySelector('#theme').onclick=()=>setMode(mode!=='dark')
 document.querySelector('#reset').onclick=()=>location.reload()
+const demoChat=(name,title,index,archived=false)=>({title,archived,current:index===1,updated:Math.floor(Date.now()/1000)-index*2700,id:'01a38ef'+index+'-a715-4000-8000-'+String(index).padStart(12,'0')})
+const examples=[
+ {branch:state.label,path:state.root,main:true,current:true,here:true,dirty:state.changes.length,files:state.changes,activeCount:2,up:'origin/feature/search',ahead:1,chats:[demoChat('','增加分支筛选和收藏',1),demoChat('','检查键盘快捷键',2),demoChat('','搜索栏草图',6,true)],blocked:'主工作树不可移除'},
+ {branch:'main',path:'D:/Demo/atlas-stable',activeCount:1,chats:[demoChat('','核对发布说明',3)],dirty:0,blocked:'存在关联的未归档会话',up:'origin/main'},
+ {branch:'fix/dialog',path:'D:/Demo/atlas-dialog',activeCount:0,chats:[],dirty:0,locked:true,reason:'保留用于回归测试',blocked:'请先解除锁定'},
+ {branch:'',path:'D:/Demo/atlas-review',activeCount:0,chats:[],dirty:0}
+].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||'查看历史版本'}})
 function simulate({op,data:d}){
+ if(op==='trees.list')return {items:examples,available:true}
+ if(op.startsWith('trees.'))throw Error('离线演示不会打开真实会话或修改工作树，请在安装版操作。')
  const ref=state.refs.find(x=>x.ref===d.ref)
  if(op==='open'&&d.path&&d.path!==state.root)throw Error('演示只使用内置仓库，不会访问你的文件。')
  if(['open','state'].includes(op))return state

@@ -18,7 +18,9 @@ const bundle = await build({
   legalComments: 'inline',
 })
 const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-const css = ['ui/panel.css', 'ui/commit.css', 'ui/log.css'].map((f) => readFileSync(f, 'utf8')).join('\n')
+const css = ['ui/panel.css', 'ui/commit.css', 'ui/log.css', 'ui/trees.css']
+  .map((f) => readFileSync(f, 'utf8'))
+  .join('\n')
 const html =
   '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitToolBox</title><style>' +
   css +

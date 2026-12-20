@@ -1,3 +1,4 @@
+import { Trees } from './trees.jsx'
 import { LogPanel } from './log.jsx'
 import { CommitPane } from './commit.jsx'
 import { BranchMenu, Quick, names } from './branches.jsx'
@@ -132,6 +133,12 @@ function Modal({ state: x, close, submit, busy }) {
             </label>
           </>
         )}
+        {hero && x.shared > 0 && (
+          <div class="callout">
+            <TriangleAlert size={16} />
+            这个工作区还关联 {x.shared} 个未归档会话，请确认没有其他任务在写入。
+          </div>
+        )}
         {hero && x.summary && (
           <>
             <p>{x.summary}</p>
@@ -197,6 +204,8 @@ function Modal({ state: x, close, submit, busy }) {
   )
 }
 function Panel() {
+  const [treeStart, startTree] = useState(null)
+  const [chatRoot, setChatRoot] = useState('')
   const [logScope, scope] = useState('')
   const [quick, setQuick] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -271,6 +280,7 @@ function Panel() {
         const r = await rpc('open', { path })
         if (r.select) return project()
         modal(null)
+        if (!path) setChatRoot(r.root)
         setRepo(r, true)
       },
       project,
@@ -452,7 +462,17 @@ function Panel() {
           type: 'working',
         }),
       )
-    if (['rename', 'worktree', 'track'].includes(action))
+    if (action === 'locate') {
+      startTree({ path: r.occupied })
+      chooseTab('trees')
+      return
+    }
+    if (action === 'worktree') {
+      startTree({ ref: r.ref })
+      chooseTab('trees')
+      return
+    }
+    if (['rename', 'track'].includes(action))
       return modal({ kind: action, row: r, cancel: true, options: repo.refs.filter((v) => v.remote) })
     if (Object.hasOwn(names, action)) return plan(r, action)
     if (action === 'switch') {
@@ -566,6 +586,16 @@ function Panel() {
                 }
               />
             </div>
+            {chatRoot && repo.root !== chatRoot && (
+              <div class="wtAway">
+                <span class="clip" title={repo.root}>
+                  面板目录与当前会话不同
+                </span>
+                <button class="link" disabled={!!busy} onClick={() => open(chatRoot)}>
+                  返回会话目录
+                </button>
+              </div>
+            )}
             <div class="checkout">
               <button
                 class="picker"
@@ -614,6 +644,7 @@ function Panel() {
                 ['branches', '分支', repo.refs.length],
                 ['log', '日志'],
                 ['changes', '提交', repo.changes.length],
+                ['trees', '工作树'],
               ].map(([id, text, n]) => (
                 <button
                   class={tab === id && !screen ? 'chosen' : ''}
@@ -649,6 +680,14 @@ function Panel() {
                 model={screen || { type: 'changes', files: repo.changes, title: '工作区改动' }}
                 back={() => setScreen(null)}
                 show={showFile}
+              />
+            ) : tab === 'trees' ? (
+              <Trees
+                key={repo.root}
+                {...{ repo, call, task, reload, open, notify }}
+                busy={!!busy || syncing}
+                initial={treeStart}
+                clearInitial={() => startTree(null)}
               />
             ) : tab === 'changes' ? (
               <CommitPane

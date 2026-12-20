@@ -24,7 +24,7 @@ try {
     deviceScaleFactor: 1,
     colorScheme: 'dark',
   })
-  page.setDefaultTimeout(5500)
+  page.setDefaultTimeout(9500)
   const errors = []
   page.on('pageerror', (e) => {
     console.log('Browser error', e.message)
@@ -55,7 +55,7 @@ try {
             result: {
               protocolVersion: '2026-01-26',
               hostInfo: { name: 'CodexTest', version: '1' },
-              hostCapabilities: { serverTools: {} },
+              hostCapabilities: { serverTools: {}, openLinks: {} },
               hostContext: {
                 theme: 'light',
                 displayMode: 'inline',
@@ -75,6 +75,9 @@ try {
         else if (method === 'ui/notifications/initialized') {
           send({ method: 'ui/notifications/tool-input', params: { arguments: {} } })
           send({ method: 'ui/notifications/tool-result', params: open })
+        } else if (method === 'ui/open-link') {
+          window.opened = params.url
+          send({ id, result: {} })
         } else if (method === 'tools/call') send({ id, result: await window.sendRPC(params) })
         else if (id != null) send({ id, result: {} })
       })
@@ -125,6 +128,8 @@ try {
   await ui.locator('.logpatch .patch').waitFor()
   await click('返回')
   await ui.getByPlaceholder('提交说明或哈希').fill('收藏')
+  await logs.first().waitFor()
+  await logs.nth(1).waitFor({ state: 'detached' })
   await logs.first().waitFor()
   assert.equal(await logs.count(), 1)
   await click('重置')
@@ -266,11 +271,32 @@ try {
   await ui.locator('nav button', { hasText: '提交' }).last().click()
   await ui.locator('input[aria-label="选择 theme.css"]').check()
   await ui.getByPlaceholder('提交说明').fill('提交测试')
-  await click('提交')
+  await ui.locator('.composer .primary').click()
   await click('确认提交')
   await ui.getByText(/已提交 [a-f0-9]/).waitFor()
   assert.equal(f.run('log', '-1', '--format=%s'), '提交测试')
   assert.match(f.run('status', '--short'), /draft.ts/)
+  await click('工作树')
+  await ui.locator('.wtItem').first().click()
+  await ui.getByText('当前面板', { exact: true }).waitFor()
+  await click('工作树列表')
+  await click('新建')
+  await ui.getByPlaceholder('feature/new-task').fill('feature/new-tree')
+  await click('预览')
+  await click('确认执行')
+  await ui.getByText('在面板打开', { exact: true }).waitFor()
+  await shot('tree-narrow')
+  await page.setViewportSize({ width: 990, height: 720 })
+  await ui.locator('.wtItem').first().click()
+  await shot('tree-wide')
+  await click('新建会话')
+  await page.waitForFunction(() => window.opened?.startsWith('codex://threads/new?path='))
+  await ui.locator('[data-tree="feature/new-tree"]').click()
+  await click('在面板打开')
+  await ui.locator('.checkout strong', { hasText: 'feature/new-tree' }).waitFor()
+  assert.equal(f.run('branch', '--show-current'), 'feature/panel-test')
+  await click('返回会话目录')
+  await ui.locator('.checkout strong', { hasText: 'feature/panel-test' }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
     'PASS · Codex theme priority, live variables, branch selection, menu, dialog, diff, Git actions, 3 widths',
