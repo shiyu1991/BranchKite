@@ -1,0 +1,61 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { fixture } from '../test/fixture.mjs'
+import { Repository } from '../plugins/gittoolbox/git.mjs'
+const f = fixture()
+try {
+  const repo = new Repository(f.cwd)
+  f.change('theme.css', 'body { color: #416; }\n')
+  f.change('draft.ts', '// draft')
+  const data = {
+    state: await repo.state(),
+    log: (await repo.history({ all: true })).list,
+    changes: {},
+    pairs: {},
+    files: {},
+    patches: {},
+  }
+  const state = data.state
+  state.root = 'D:\\Demo\\atlas-web'
+  for (const row of state.refs) if (row.occupied) row.occupied = state.root
+  const ids = [...new Set(state.refs.map((r) => r.oid))]
+  for (const a of ids)
+    for (const b of ids) {
+      const count = f
+        .run('rev-list', '--left-right', '--count', a + '...' + b, '--')
+        .split(/\s+/)
+        .map(Number)
+      const files = f
+        .run('diff', '--name-status', '--no-renames', a, b, '--')
+        .split('\n')
+        .filter(Boolean)
+        .map((v) => {
+          const [xy, c] = v.split('\t')
+          return { xy, path: c.startsWith('"') ? '界面.ts' : c }
+        })
+      data.pairs[a + '_' + b] = { files, left: count[0], right: count[1], pair: [a, b] }
+    }
+  for (const c of data.log) data.files[c.oid] = await repo.files({ oid: c.oid })
+  for (const files of [
+    ...Object.values(data.files),
+    ...Object.values(data.pairs),
+    { files: state.changes },
+  ]) {
+    for (const entry of files.files) {
+      if (entry.xy === '??') continue
+      for (const blame of [false, true]) {
+        if (blame && entry.xy.includes('D')) continue
+        const path = entry.path,
+          pair = files.pair
+        const key = [pair?.join('_') || 'work', path, blame].join('|')
+        if (!data.patches[key]) data.patches[key] = await repo.file({ path, pair, blame })
+      }
+    }
+  }
+  const template = readFileSync('scripts/demo-template.html', 'utf8')
+  const html = readFileSync('plugins/gittoolbox/panel.html', 'utf8')
+  const app = template.replace('/*SAMPLE*/', () => JSON.stringify({ html, ...data }).replace(/</g, '\\u003c'))
+  mkdirSync('test-results', { recursive: true })
+  writeFileSync('test-results/GitToolBox.html', app)
+} finally {
+  f.clean()
+}

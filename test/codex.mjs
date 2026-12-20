@@ -1,0 +1,130 @@
+import { spawn, execFileSync } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { join, resolve } from 'node:path'
+import { mkdirSync, existsSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { once } from 'node:events'
+import { fixture } from './fixture.mjs'
+import assert from 'node:assert/strict'
+
+const fixtureRepo = fixture(true)
+const codex = process.env.CODEX_EXE || 'codex'
+const home = join(fixtureRepo.dir, 'test-codex')
+mkdirSync(home)
+const root = resolve(process.env.GTB_MARKET || '.')
+const env = {
+  ...process.env,
+  CODEX_HOME: home,
+  CODEX_DISABLE_TELEMETRY: '1',
+  OPENAI_API_KEY: '',
+  CODEX_API_KEY: '',
+}
+const opts = { env, cwd: fixtureRepo.cwd, windowsHide: true, encoding: 'utf8' }
+let server
+try {
+  const cli = (...a) => execFileSync(codex, a, opts)
+  cli('plugin', 'marketplace', 'add', root)
+  console.log(cli('plugin', 'add', 'gittoolbox@gittoolbox-local').split('\n')[0])
+  const entry = JSON.parse(cli('mcp', 'list', '--json')).find((x) => x.name === 'gittoolbox')
+  assert.ok(entry?.enabled && entry.transport.args[0].startsWith(home))
+  server = spawn(codex, ['app-server', '--stdio'], { ...opts, stdio: ['pipe', 'pipe', 'pipe'] })
+  const requests = new Map()
+  let seq = 0
+  createInterface({ input: server.stdout }).on('line', (line) => {
+    const res = JSON.parse(line),
+      cb = requests.get(res.id)
+    if (cb) {
+      requests.delete(res.id)
+      cb(res)
+    }
+  })
+  server.stderr.on('data', () => {})
+  const send = (method, params = {}, id) =>
+    server.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params, id }) + '\n')
+  const req = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq
+      const timeout = setTimeout(() => reject(Error('Timeout ' + method)), 16000)
+      requests.set(id, (res) => {
+        clearTimeout(timeout)
+        if (res.error) reject(Error(method + ' ' + res.error.message))
+        else resolve(res.result)
+      })
+      send(method, params, id)
+    })
+  await req('initialize', {
+    clientInfo: { name: 'gittoolbox_test', version: '1.0.0' },
+    capabilities: { experimentalApi: true },
+  })
+  send('initialized')
+  const start = await req('thread/start', {
+    cwd: fixtureRepo.cwd,
+    approvalPolicy: 'never',
+    ephemeral: false,
+    sandbox: 'read-only',
+  })
+  const threadId = start.thread.id
+  await req('thread/inject_items', {
+    threadId,
+    items: [
+      {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: 'Local fixture. No model turn.' }],
+      },
+    ],
+  })
+  const info = await req('mcpServerStatus/list', { threadId, serverName: 'gittoolbox' })
+  const registered = info.data.find((x) => x.name === 'gittoolbox')
+  assert.ok(registered, 'No MCP registration')
+  const tool = registered.tools.open_gittoolbox
+  assert.equal(tool._meta['openai/ui'].entrypoints[0].type, 'thread')
+  const call = (name, args) =>
+    req('mcpServer/tool/call', { server: 'gittoolbox', threadId, tool: name, arguments: args })
+  const dbPath = join(home, 'state_5.sqlite')
+  let persisted = false
+  if (existsSync(dbPath)) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    persisted = !!db.prepare('SELECT cwd FROM threads WHERE id=?').get(threadId)
+    console.log('Thread materialized by host:', persisted)
+    db.close()
+  }
+  const panel = await call('open_gittoolbox', {})
+  const session = panel._meta.gittoolbox.session
+  const html = await req('mcpServer/resource/read', {
+    server: 'gittoolbox',
+    uri: tool._meta.ui.resourceUri,
+    threadId,
+  })
+  assert.ok(html.contents[0].text.includes('GitToolBox'))
+  console.log(
+    'PASS · actual Codex app-server discovered the thread entry and loaded',
+    html.contents[0].text.length,
+    'characters',
+  )
+  const get = async (data) => call('gittoolbox_panel', { session, op: 'open', data })
+  const auto = await get({})
+  console.log('Codex thread auto-detected:', auto._meta?.gittoolbox?.root === fixtureRepo.cwd)
+  if (persisted) assert.equal(auto._meta?.gittoolbox?.root, fixtureRepo.cwd)
+  const state = await get({ path: fixtureRepo.cwd })
+  if (state.isError) throw Error(JSON.stringify(state.content))
+  assert.equal(state._meta.gittoolbox.refs.length, 133)
+  console.log('PASS · private panel tool received all 133 references via Codex')
+} finally {
+  if (server && server.exitCode == null) {
+    const done = once(server, 'exit')
+    server.stdin.end()
+    const timer = setTimeout(() => server.kill(), 2400)
+    await done
+    clearTimeout(timer)
+  }
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 500))
+    try {
+      fixtureRepo.clean()
+      break
+    } catch (e) {
+      if (i === 9 || e.code !== 'EBUSY') throw e
+    }
+  }
+}

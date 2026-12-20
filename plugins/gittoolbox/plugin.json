@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "gittoolbox",
+  "version": "0.1.1",
+  "description": "Git branch navigator for local Codex conversations. Independent project.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "GitToolBox",
+        "shortDescription": "浏览本地和远程分支，比较提交，在侧栏检出分支。",
+        "longDescription": "为 Codex 本地项目提供独立的 Git 分支面板。支持分支树、收藏、最近使用、跟踪状态和代码对比。",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive",
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "打开 GitToolBox"
+        ],
+        "brandColor": "#2875cf",
+        "composerIcon": "./mark.svg",
+        "logo": "./mark.svg"
+      }
+    }
+  }
+}

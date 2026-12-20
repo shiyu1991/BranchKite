@@ -1,0 +1,215 @@
+import { chromium } from 'playwright-core'
+import { fixture } from './fixture.mjs'
+import { launch } from './transport.mjs'
+import assert from 'node:assert/strict'
+import { mkdirSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+const f = fixture(),
+  m = await launch(f)
+const out = process.env.GTB_SCREEN_DIR || 'test-results'
+mkdirSync(out, { recursive: true })
+let browser, page
+try {
+  f.change('theme.css', 'body { color: #416; }\n')
+  f.change('draft.ts', '// draft')
+  const chrome = [
+    process.env.CHROME_PATH,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/usr/bin/chromium',
+  ].find((v) => v && existsSync(v))
+  browser = await chromium.launch({ headless: true, executablePath: chrome })
+  page = await browser.newPage({
+    viewport: { width: 415, height: 796 },
+    deviceScaleFactor: 1,
+    colorScheme: 'dark',
+  })
+  page.setDefaultTimeout(5500)
+  const errors = []
+  page.on('pageerror', (e) => {
+    console.log('Browser error', e.message)
+    errors.push(e.message)
+  })
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.log('Browser:', msg.text().slice(0, 200))
+  })
+  await page.exposeFunction('sendRPC', (p) => m.call(p.name, p.arguments))
+  await page.route('**/*', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<style>*{margin:0}iframe {display:block;width:100vw;height:100vh;border:0}</style><iframe></iframe>',
+    }),
+  )
+  await page.goto('http://127.0.0.1/gittoolbox-test')
+  await page.evaluate(
+    ({ html, open }) => {
+      const frame = document.querySelector('iframe')
+      const send = (obj) => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...obj }, '*')
+      window.changeContext = (params) => send({ method: 'ui/notifications/host-context-changed', params })
+      window.dark = () => window.changeContext({ theme: 'dark' })
+      addEventListener('message', async (e) => {
+        const { method, id, params } = e.data || {}
+        if (method === 'ui/initialize')
+          send({
+            id,
+            result: {
+              protocolVersion: '2026-01-26',
+              hostInfo: { name: 'CodexTest', version: '1' },
+              hostCapabilities: { serverTools: {} },
+              hostContext: {
+                theme: 'light',
+                displayMode: 'inline',
+                styles: {
+                  variables: {
+                    '--color-background-primary': '#fffdfa',
+                    '--color-text-primary': '#1e242d',
+                    '--color-background-info': '#e0f3ea',
+                    '--color-text-info': '#176345',
+                    '--color-background-inverse': '#222931',
+                    '--color-text-inverse': '#ffffff',
+                  },
+                },
+              },
+            },
+          })
+        else if (method === 'ui/notifications/initialized') {
+          send({ method: 'ui/notifications/tool-input', params: { arguments: {} } })
+          send({ method: 'ui/notifications/tool-result', params: open })
+        } else if (method === 'tools/call') send({ id, result: await window.sendRPC(params) })
+        else if (id != null) send({ id, result: {} })
+      })
+      frame.srcdoc = html
+    },
+    { html: m.html, open: m.open },
+  )
+  const ui = page.frameLocator('iframe')
+  const click = (label) => ui.getByRole('button', { name: label, exact: true }).first().click()
+  const find = (name) => ui.locator('[data-branch="' + name + '"]')
+  const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
+  const search = ui.getByPlaceholder('搜索分支')
+  await search.waitFor()
+  await find('refs/heads/main').click()
+  const context = (data) => page.evaluate((c) => window.changeContext(c), data)
+  const style = async (selector, expected, prop = 'backgroundColor') => {
+    const el = ui.locator(selector).first()
+    await el.waitFor({ state: 'attached' })
+    for (let i = 0; i < 40; i++) {
+      if ((await el.evaluate((e, p) => getComputedStyle(e)[p], prop)) === expected) return
+      await page.waitForTimeout(30)
+    }
+    assert.equal(await el.evaluate((e, p) => getComputedStyle(e)[p], prop), expected, selector + ' ' + prop)
+  }
+  await style('body', 'rgb(255, 253, 250)')
+  await style('body', 'rgb(30, 36, 45)', 'color')
+  await style('.leaf.selected', 'rgb(224, 243, 234)')
+  await style('.buttons .primary', 'rgb(34, 41, 49)')
+  await ui.locator('html[data-theme=light]').waitFor({ state: 'attached' })
+  await shot('branches')
+  await search.fill('origin/feature/remote-only')
+  const remote = find('refs/remotes/origin/feature/remote-only')
+  await remote.click({ button: 'right' })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await context({
+    theme: 'dark',
+    styles: {
+      variables: {
+        '--color-background-primary': '#181a20',
+        '--color-background-secondary': '#252930',
+        '--color-text-primary': '#e5e6eb',
+        '--color-text-info': '#a9bdff',
+        '--color-background-info': '#283757',
+        '--color-border-secondary': '#42464b',
+        '--color-text-success': '#77d5ad',
+      },
+    },
+  })
+  await style('body', 'rgb(24, 26, 32)')
+  await style('.menu', 'rgb(37, 41, 48)')
+  await style('.leaf.selected', 'rgb(40, 55, 87)')
+  await style('.menu', 'rgb(66, 70, 75)', 'borderTopColor')
+  assert.equal(await search.inputValue(), 'origin/feature/remote-only')
+  await context({ locale: 'zh-CN' })
+  await ui.getByRole('menuitem', { name: '检出', exact: true }).click()
+  await ui.getByText('确认检出').waitFor()
+  await style('.modal', 'rgb(37, 41, 48)')
+  await context({ styles: { variables: { '--color-background-secondary': '#252c36' } } })
+  await style('.modal', 'rgb(37, 44, 54)')
+  await style('body', 'rgb(31, 34, 40)')
+  await context({ theme: 'light' })
+  await style('.modal', 'rgb(255, 255, 255)')
+  assert.equal(await search.inputValue(), 'origin/feature/remote-only')
+  await shot('confirm')
+  await click('取消')
+  await click('清除')
+  await find('refs/heads/main').click()
+  await click('比较')
+  await ui.getByText('界面.ts', { exact: true }).click()
+  await ui.locator('.patch').waitFor()
+  await context({
+    theme: 'dark',
+    styles: { variables: { '--color-text-danger': '#ff9e9e', '--color-background-danger': '#422220' } },
+  })
+  await style('.patch .del', 'rgb(66, 34, 32)')
+  await style('.patch .del', 'rgb(255, 158, 158)', 'color')
+  await context({ theme: 'light' })
+  await style('.patch .del', 'rgb(255, 240, 239)')
+  await click('逐行归属')
+  await ui.getByText('查看差异', { exact: true }).waitFor()
+  await click('返回')
+  await click('返回')
+  await click('收藏 main')
+  await click('只看收藏')
+  assert.equal(await ui.locator('[data-branch]').count(), 1)
+  await click('只看收藏')
+  await click('最近切换')
+  await find('refs/heads/main').waitFor()
+  assert.equal(await ui.locator('[data-branch^="refs/remotes/"]').count(), 0)
+  await click('最近切换')
+  await search.fill('feature/remote-only')
+  await search.press('ArrowDown')
+  await remote.focus()
+  await remote.press('Enter')
+  await ui.getByText('确认检出').waitFor()
+  await click('取消')
+  await click('清除')
+  await find('refs/heads/main').click()
+  await page.setViewportSize({ width: 878, height: 772 })
+  await page.evaluate(() => window.dark())
+  await ui.locator('.commit').first().waitFor()
+  await ui.locator('html[data-theme=dark]').waitFor()
+  await shot('wide')
+  await page.setViewportSize({ width: 320, height: 600 })
+  await search.fill('feature/remote-only')
+  await remote.dblclick()
+  await click('确认检出')
+  await ui.locator('.checkout strong', { hasText: 'feature/remote-only' }).waitFor()
+  assert.equal(f.run('branch', '--show-current'), 'feature/remote-only')
+  await click('从当前分支新建')
+  await ui.getByPlaceholder('feature/branch-name').fill('feature/panel-test')
+  await click('下一步')
+  await click('确认检出')
+  await ui.locator('.checkout strong', { hasText: 'feature/panel-test' }).waitFor()
+  assert.equal(await search.inputValue(), '')
+  await shot('narrow')
+  await click('抓取')
+  await ui.getByText('已更新远程分支').waitFor()
+  await click('设置')
+  await ui.locator('select').selectOption('15')
+  await click('保存')
+  await ui.getByText('15 分钟', { exact: false }).first().waitFor()
+  assert.equal(f.run('branch', '--show-current'), 'feature/panel-test')
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS · Codex theme priority, live variables, branch selection, menu, dialog, diff, Git actions, 3 widths',
+  )
+} catch (err) {
+  if (page) {
+    await page.screenshot({ path: join(out, 'error.png') })
+    console.log('Last UI:', (await page.frameLocator('iframe').locator('body').innerText()).slice(-550))
+  }
+  throw err
+} finally {
+  await browser?.close()
+  await m.close()
+  f.clean()
+}

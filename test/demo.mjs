@@ -1,0 +1,37 @@
+import { chromium } from 'playwright-core'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const chrome = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/chromium',
+].find((v) => v && existsSync(v))
+const browser = await chromium.launch({ headless: true, executablePath: chrome })
+try {
+  const tab = await browser.newPage({ viewport: { width: 1032, height: 784 }, colorScheme: 'dark' })
+  tab.setDefaultTimeout(4200)
+  tab.on('pageerror', (e) => console.error(e.message))
+  tab.on('console', (m) => {
+    if (m.type() === 'error') console.error(m.text().slice(0, 220))
+  })
+  await tab.goto(pathToFileURL(resolve(process.argv[2] || 'test-results/GitToolBox.html')).href)
+  const ui = tab.frameLocator('iframe')
+  await ui.locator('html[data-theme=dark]').waitFor({ state: 'attached' })
+  await tab.emulateMedia({ colorScheme: 'light' })
+  await ui.locator('html[data-theme=light]').waitFor({ state: 'attached' })
+  await ui.getByRole('button', { name: '收藏 main', exact: true }).click()
+  await ui.locator('[data-branch="refs/heads/main"]').click()
+  await ui.locator('.commit').first().waitFor()
+  await tab.screenshot({ path: 'test-results/demo-view.png' })
+  await tab.getByText('窄面板').click()
+  await tab.getByText('深色').click()
+  await ui.locator('html[data-theme=dark]').waitFor({ state: 'attached' })
+  await ui.locator('[data-branch="refs/heads/main"]').dblclick()
+  await ui.getByText('确认检出').click()
+  await ui.locator('.checkout strong', { hasText: 'main' }).waitFor()
+  console.log('PASS · standalone offline HTML, favorites, log, width, theme, simulated checkout')
+} finally {
+  await browser.close()
+}

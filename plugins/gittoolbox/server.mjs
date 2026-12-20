@@ -1,0 +1,176 @@
+import { readFileSync, existsSync } from 'node:fs'
+import { createInterface } from 'node:readline'
+import { randomUUID } from 'node:crypto'
+import { join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { Repository, rootOf } from './git.mjs'
+
+const version = '0.1.1'
+const uri = 'ui://gittoolbox/branches-' + version + '.html'
+const icon = {
+  src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
+  mimeType: 'image/svg+xml',
+}
+const resource = { uri, name: 'GitToolBox', mimeType: 'text/html;profile=mcp-app', icons: [icon] }
+const tools = [
+  {
+    name: 'open_gittoolbox',
+    title: 'GitToolBox',
+    description:
+      'Open the local GitToolBox branch panel in this Codex thread. Opening the panel does not change Git state.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    icons: [icon],
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    _meta: {
+      ui: { resourceUri: uri, visibility: ['app', 'model'] },
+      'openai/ui': { entrypoints: [{ type: 'thread' }] },
+    },
+  },
+  {
+    name: 'gittoolbox_panel',
+    title: 'GitToolBox 操作',
+    description: 'Private operations from the GitToolBox panel.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session: { type: 'string' },
+        op: { type: 'string' },
+        data: { type: 'object', additionalProperties: true },
+      },
+      required: ['session', 'op'],
+      additionalProperties: false,
+    },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+]
+const sessions = new Map()
+function codexHome() {
+  // The stdio host may omit CODEX_HOME when launching a cached plugin.
+  const folder = import.meta.dirname
+  const candidate = resolve(folder, '../../../../..')
+  if (folder.startsWith(join(candidate, 'plugins', 'cache'))) return candidate
+  return process.env.CODEX_HOME || join(homedir(), '.codex')
+}
+function workspace(meta, thread) {
+  for (const key of ['cwd', 'workspaceRoot', 'codex/cwd']) {
+    if (typeof meta[key] === 'string' && meta[key]) return meta[key]
+  }
+  // Some hosts only provide a thread id. Never load chat contents or list threads.
+  if (thread && /^[\da-f-]{32,40}$/i.test(thread)) {
+    const location = join(codexHome(), 'state_5.sqlite')
+    if (existsSync(location)) {
+      let db
+      try {
+        const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+        db = new DatabaseSync(location, { readOnly: true })
+        const row = db.prepare('SELECT cwd FROM threads WHERE id=? LIMIT 1').get(thread)
+        if (row?.cwd) return row.cwd
+      } catch {
+        /* manual selection is always available */
+      } finally {
+        db?.close()
+      }
+    }
+  }
+  return ''
+}
+const response = (value) => ({ content: [], _meta: { gittoolbox: value } })
+async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
+  const thread = meta.threadId || meta['codex/threadId'] || ''
+  if (name === 'open_gittoolbox') {
+    const session = randomUUID()
+    const suggested = workspace(meta, thread)
+    if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
+    sessions.set(session, { thread, suggested })
+    return {
+      content: [{ type: 'text', text: 'GitToolBox 已打开，请在面板中检查仓库和操作。' }],
+      _meta: { gittoolbox: { session } },
+    }
+  }
+  const slot = sessions.get(a.session)
+  if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
+    throw Error('会话失效，请重新打开 GitToolBox。')
+  const data = a.data || {}
+  if (a.op === 'open') {
+    const path = data.path || slot.suggested
+    if (!path) return response({ select: true })
+    const root = await rootOf(path)
+    const repo = new Repository(root)
+    const initial = await repo.state()
+    slot.repo = repo
+    return response(initial)
+  }
+  const r = slot.repo
+  if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  switch (a.op) {
+    case 'state':
+      return response(await r.state())
+    case 'fetch':
+      return response(await r.fetch())
+    case 'prepare':
+      return response(await r.prepare(data))
+    case 'apply':
+      return response(await r.apply(data.ticket))
+    case 'history':
+      return response(await r.history(data))
+    case 'compare':
+      return response(await r.compare(data))
+    case 'files':
+      return response(await r.files(data))
+    case 'file':
+      return response(await r.file(data))
+    default:
+      throw Error('未知操作。')
+  }
+}
+async function dispatch(method, p) {
+  switch (method) {
+    case 'initialize':
+      return {
+        protocolVersion: p.protocolVersion,
+        capabilities: { tools: {}, resources: {} },
+        serverInfo: { name: 'gittoolbox', version, icons: [icon] },
+      }
+    case 'ping':
+      return {}
+    case 'tools/list':
+      return { tools }
+    case 'resources/list':
+      return { resources: [resource] }
+    case 'resources/templates/list':
+      return { resourceTemplates: [] }
+    case 'resources/read': {
+      if (p.uri !== uri) throw Error('资源不存在。')
+      const text = readFileSync(new URL('panel.html', import.meta.url), 'utf8')
+      return {
+        contents: [
+          {
+            ...resource,
+            text,
+            _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } } },
+          },
+        ],
+      }
+    }
+    case 'tools/call':
+      try {
+        return await invoke(p)
+      } catch (e) {
+        return { isError: true, content: [{ type: 'text', text: e.message }] }
+      }
+    default:
+      throw Object.assign(Error('Unknown method'), { code: -32601 })
+  }
+}
+const send = (obj) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...obj }) + '\n')
+createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', async (line) => {
+  let id = null
+  try {
+    const packet = JSON.parse(line)
+    if (packet.id === undefined || !packet.method) return
+    id = packet.id
+    send({ id, result: await dispatch(packet.method, packet.params || {}) })
+  } catch (e) {
+    send({ id, error: { code: e.code === -32601 ? -32601 : -32603, message: e.message } })
+  }
+})

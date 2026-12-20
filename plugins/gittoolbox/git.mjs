@@ -1,0 +1,380 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { existsSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, basename } from 'node:path'
+import { createHash, randomUUID } from 'node:crypto'
+
+const exec = promisify(execFile)
+const env = {
+  ...process.env,
+  GIT_TERMINAL_PROMPT: '0',
+  GCM_INTERACTIVE: 'Never',
+  LC_ALL: 'C',
+  LANG: 'C',
+  GIT_PAGER: 'cat',
+  GIT_LITERAL_PATHSPECS: '1',
+}
+for (const key of [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_NAMESPACE',
+  'GIT_PREFIX',
+])
+  delete env[key]
+const display = (s) =>
+  s
+    .replace(/([a-z][a-z+.-]*:\/\/)[^/\s]+@/gi, '$1***@')
+    .trim()
+    .slice(0, 1500)
+export async function git(
+  cwd,
+  args,
+  { allow = [], write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
+) {
+  try {
+    const { stdout } = await exec(
+      'git',
+      [
+        '--no-pager',
+        ...(!write ? ['--no-optional-locks'] : []),
+        '-c',
+        'color.ui=false',
+        '-c',
+        'core.quotePath=false',
+        ...args,
+      ],
+      { cwd, env, windowsHide: true, shell: false, maxBuffer: limit, timeout, encoding: 'utf8' },
+    )
+    return stdout
+  } catch (e) {
+    if (allow.includes(e.code)) return ''
+    if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error('结果过大，请缩小范围后重试。')
+    if (e.killed) throw Error('操作超时，请检查网络或仓库状态后刷新。')
+    throw Error(display(e.stderr || e.message))
+  }
+}
+export async function rootOf(input) {
+  if (!input || !isAbsolute(input) || !existsSync(input)) throw Error('请输入本机 Git 项目的完整目录路径。')
+  let result
+  try {
+    result = (await git(realpathSync(input), ['rev-parse', '--show-toplevel'])).trimEnd()
+  } catch {
+    throw Error('该目录不是可用的 Git 工作区，请检查路径、权限和 Git 安装。')
+  }
+  if (!result) throw Error('需要包含工作区的 Git 仓库。')
+  return realpathSync(result)
+}
+const lines = (s) => s.split(/\r?\n/).filter(Boolean)
+const terms = (s) => s.split('\0').filter(Boolean)
+const oidPattern = /^[0-9a-f]{40,64}$/
+const stripRef = (s) => s.replace(/^refs\/(heads|remotes)\//, '')
+const refFormat = [
+  'refname',
+  'objectname',
+  'symref',
+  'upstream',
+  'upstream:track,nobracket',
+  'committerdate:unix',
+  'authorname',
+  'subject',
+  'worktreepath',
+]
+  .map((x) => '%(' + x + ')')
+  .join('%00')
+async function listRefs(cwd) {
+  const data = await git(cwd, [
+    'for-each-ref',
+    '--sort=refname',
+    '--format=' + refFormat,
+    'refs/heads/',
+    'refs/remotes/',
+  ])
+  return lines(data).flatMap((line) => {
+    const [ref, oid, sym, up, track, at, author, subject, occupied] = line.split('\0')
+    if (sym) return []
+    return [
+      {
+        ref,
+        oid,
+        name: stripRef(ref),
+        remote: ref.startsWith('refs/remotes/'),
+        up,
+        occupied,
+        subject,
+        author,
+        at: Number(at),
+        ahead: Number(track.match(/ahead (\d+)/)?.[1] || 0),
+        behind: Number(track.match(/behind (\d+)/)?.[1] || 0),
+        gone: track === 'gone',
+      },
+    ]
+  })
+}
+function parseChanges(raw) {
+  const parts = terms(raw),
+    out = []
+  for (let i = 0; i < parts.length; i++) {
+    const xy = parts[i].slice(0, 2),
+      path = parts[i].slice(3)
+    const from = /[RC]/.test(xy) ? parts[++i] : undefined
+    out.push({ path, xy, from })
+  }
+  return out
+}
+function recent(raw, current, refs) {
+  const known = new Set(refs.filter((r) => !r.remote).map((r) => r.name)),
+    seen = new Set()
+  for (const line of lines(raw)) {
+    const m = /^checkout: moving from (\S+) to (\S+)$/.exec(line)
+    if (m) for (const n of [m[2], m[1]]) if (n !== current && known.has(n)) seen.add(n)
+  }
+  return [...seen].slice(0, 5)
+}
+const fileList = (raw) =>
+  terms(raw).reduce((a, v, i, p) => {
+    if (i % 2 === 0) a.push({ xy: v, path: p[i + 1] })
+    return a
+  }, [])
+const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames']
+const summaryDiff = ['--name-status', '-z']
+const logFormat = '%H%x00%P%x00%an%x00%ct%x00%s%x00%D'
+const messages = {
+  MERGE_HEAD: '合并',
+  CHERRY_PICK_HEAD: '拣选提交',
+  REVERT_HEAD: '还原提交',
+  'rebase-merge': '变基',
+  'rebase-apply': '变基',
+  sequencer: '连续操作',
+  BISECT_LOG: '二分查找',
+  'index.lock': '其他 Git 操作',
+}
+const human = (s) => (s ? stripRef(s) : 'HEAD')
+function ensure(ok, msg) {
+  if (!ok) throw Error(msg)
+}
+export class Repository {
+  #ticket
+  #busy = false
+  constructor(root) {
+    this.root = root
+  }
+  run(...args) {
+    return git(this.root, ...args)
+  }
+  async state() {
+    const [refs, branch, head, directory, status, log, remotes] = await Promise.all([
+      listRefs(this.root),
+      this.run(['symbolic-ref', '-q', 'HEAD'], { allow: [1] }),
+      this.run(['rev-parse', '-q', '--verify', 'HEAD'], { allow: [1] }),
+      this.run(['rev-parse', '--absolute-git-dir']),
+      this.run(['status', '--porcelain=v1', '-z', '--untracked-files=normal']),
+      this.run(['reflog', '-n', '125', '--format=%gs', 'HEAD'], { allow: [128] }),
+      this.run(['remote']),
+    ])
+    const current = branch.trim(),
+      oid = head.trim(),
+      changes = parseChanges(status)
+    const operation = Object.entries(messages).find(([f]) => existsSync(join(directory.trimEnd(), f)))?.[1]
+    return {
+      root: this.root,
+      project: basename(this.root),
+      refs,
+      current,
+      oid,
+      label: current ? human(current) : oid.slice(0, 9) || '空仓库',
+      changes,
+      remotes: lines(remotes),
+      operation,
+      recent: recent(log, human(current), refs),
+      stamp: createHash('sha256').update([current, oid, status, operation].join('\0')).digest('hex'),
+    }
+  }
+  async fetch() {
+    return this.exclusive(async () => {
+      await this.run(['fetch', '--all', '--no-prune', '--no-recurse-submodules'], {
+        write: true,
+        timeout: 55000,
+      })
+      return { at: Date.now() }
+    })
+  }
+  async exclusive(fn) {
+    ensure(!this.#busy, '已有 Git 操作正在进行。')
+    this.#busy = true
+    try {
+      return await fn()
+    } finally {
+      this.#busy = false
+    }
+  }
+  async plan(input, state) {
+    const { ref, oid, action, stamp } = input
+    ensure(state.stamp === stamp, '工作区状态已改变，请刷新后重试。')
+    ensure(!state.operation, '请先完成正在进行的 Git 操作。')
+    ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), '请先处理冲突。')
+    const src = state.refs.find((r) => r.ref === ref)
+    ensure(src && src.oid === oid, '目标分支已更新，请刷新后重新选择。')
+    ensure(['create', 'switch'].includes(action), '不支持的操作。')
+    const local = state.refs.filter((r) => !r.remote)
+    const base = ['switch', '--no-overwrite-ignore', '--no-guess']
+    let name, args, track, existing
+    if (action === 'create') {
+      name = String(input.name ?? '').trim()
+      ensure(
+        name &&
+          !name.startsWith('-') &&
+          name !== 'HEAD' &&
+          !name.startsWith('@{') &&
+          !/[\x00-\x20\x7f]/.test(name),
+        '分支名称不合法。',
+      )
+      await this.run(['check-ref-format', 'refs/heads/' + name]).catch(() => {
+        throw Error('分支名称不符合 Git 规则。')
+      })
+      ensure(!local.some((r) => r.name === name), '本地已经有同名分支。')
+      args = [...base, '--no-track', '-c', name, src.oid]
+    } else if (src.remote) {
+      const remote = state.remotes
+        .filter((n) => src.name.startsWith(n + '/'))
+        .sort((a, b) => b.length - a.length)[0]
+      ensure(remote, '未找到远程配置，请刷新。')
+      name = src.name.slice(remote.length + 1)
+      ensure(name && !name.startsWith('-') && name !== 'HEAD', '请使用“新建分支”指定其他名称。')
+      const tracked = local.filter((r) => r.up === src.ref)
+      existing = tracked.find((r) => r.name === name)
+      if (!existing && tracked.length === 1) existing = tracked[0]
+      if (!existing) {
+        ensure(!tracked.length, '多个本地分支跟踪此远端，请直接选择本地分支。')
+        ensure(
+          !local.some((r) => r.name === name),
+          '本地同名分支跟踪关系不同，请选择本地分支或新建其他名称。',
+        )
+        track = src.ref
+        args = [...base, '--track', '-c', name, src.ref]
+      }
+    } else existing = src
+    if (existing) {
+      ensure(existing.ref !== state.current, '已在该分支上。')
+      ensure(!existing.occupied, '此分支已在其他工作树检出。')
+      ensure(!existing.name.startsWith('-'), '无法安全检出此名称。')
+      name = existing.name
+      args = [...base, name]
+    }
+    ensure(!existing || !existing.occupied, '目标已被其他工作树占用。')
+    return {
+      args,
+      name,
+      root: this.root,
+      from: state.label,
+      source: src.name,
+      targetOid: existing?.oid || src.oid,
+      track,
+      action,
+      existing: !!existing,
+      dirty: state.changes.length,
+    }
+  }
+  async prepare(input) {
+    const plan = await this.plan(input, await this.state())
+    const ticket = randomUUID()
+    this.#ticket = { ticket, input, plan, until: Date.now() + 90000 }
+    const { args, ...summary } = plan
+    return { ...summary, ticket }
+  }
+  async apply(ticket) {
+    return this.exclusive(async () => {
+      const saved = this.#ticket
+      ensure(saved && saved.ticket === ticket && saved.until > Date.now(), '确认已失效，请重新选择分支。')
+      this.#ticket = null
+      const plan = await this.plan(saved.input, await this.state())
+      ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), '目标已变化，请重新确认。')
+      await this.run(plan.args, { write: true })
+      return { name: plan.name }
+    })
+  }
+  async history({ ref, limit = 60, all = false }) {
+    const take = Math.max(1, Math.min(Number(limit) || 60, 1500))
+    let target = ['--branches', '--remotes', 'HEAD']
+    const id = (await this.run(['rev-parse', '-q', '--verify', 'HEAD'], { allow: [1] })).trim()
+    if (!id && !ref) return { list: [], more: false }
+    if (!id) target.pop()
+    if (!all) target = [ref ? (await this.resolve(ref)).oid : id]
+    const raw = await this.run([
+      'log',
+      '--topo-order',
+      '--decorate=short',
+      '-n',
+      String(take + 1),
+      '--format=' + logFormat,
+      ...target,
+      '--',
+    ])
+    const commits = lines(raw).map((line) => {
+      const [oid, parents, author, ts, subject, labels] = line.split('\0')
+      return { oid, parents: parents.split(' ').filter(Boolean), author, at: Number(ts), subject, labels }
+    })
+    return { list: commits.slice(0, take), more: commits.length > take }
+  }
+  async resolve(ref) {
+    const item = (await listRefs(this.root)).find((r) => r.ref === ref)
+    ensure(item, '分支不存在，请刷新。')
+    return item
+  }
+  async compare({ ref }) {
+    const src = await this.resolve(ref)
+    const head = (await this.run(['rev-parse', '--verify', 'HEAD'])).trim()
+    const pair = [head, src.oid]
+    const [raw, count] = await Promise.all([
+      this.run([...diffArgs, ...summaryDiff, ...pair, '--']),
+      this.run(['rev-list', '--left-right', '--count', pair.join('...'), '--']),
+    ])
+    const [left, right] = count.trim().split(/\s+/).map(Number)
+    return { files: fileList(raw), left, right, pair }
+  }
+  async files({ oid }) {
+    ensure(oidPattern.test(oid), '无效的提交。')
+    const parents = (await this.run(['show', '--no-patch', '--format=%P', oid, '--'])).trim().split(' ')
+    const pair = parents[0] ? [parents[0], oid] : [oid]
+    const raw = await this.run([...this.diffCommand(pair), ...summaryDiff, '--'])
+    return { files: fileList(raw), pair }
+  }
+  diffCommand(pair) {
+    ensure(
+      Array.isArray(pair) &&
+        [1, 2].includes(pair.length) &&
+        pair.every((v) => typeof v === 'string' && oidPattern.test(v)),
+      '无效的比较范围。',
+    )
+    return pair.length === 1
+      ? [
+          'diff-tree',
+          '--root',
+          '--no-commit-id',
+          '-r',
+          '--no-renames',
+          '--no-ext-diff',
+          '--no-textconv',
+          pair[0],
+        ]
+      : [...diffArgs, ...pair]
+  }
+  async file({ path, pair, blame = false, staged = false }) {
+    ensure(
+      typeof path === 'string' &&
+        path &&
+        !isAbsolute(path) &&
+        !path.split(/[\\/]/).includes('..') &&
+        !path.includes('\0'),
+      '路径无效。',
+    )
+    const base = pair ? this.diffCommand(pair) : [...diffArgs, ...(staged ? ['--cached'] : [])]
+    const args = blame
+      ? ['blame', '--date=short', pair?.at(-1) || 'HEAD', '--', path]
+      : [...base, '-p', '--', path]
+    const raw = await this.run(args, { limit: 6 * 1024 * 1024 })
+    return { text: raw.slice(0, 220000), shortened: raw.length > 220000 }
+  }
+}

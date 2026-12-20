@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">
+<title>GitToolBox · 离线演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:#e9edf3;color:#25354b;display:flex;flex-direction:column;font:13px 'Segoe UI','Microsoft YaHei UI',sans-serif;padding:0 12px 16px}
+body.dark{background:#15181d;color:#c0c8d5;color-scheme:dark}
+header,section{margin:0 auto;width:min(100%,1040px)}
+header{display:flex;gap:8px;align-items:center;min-height:58px}b{font-size:15px}span{color:inherit;opacity:.85;font-size:12px}
+button{font:inherit;color:inherit;border-radius:6px;border:1px solid #8497ad77;background:transparent;height:30px;padding:0 10px;cursor:pointer}button:hover{background:#8094aa25}
+i{flex:1}section{flex:1;min-height:0;border-radius:10px;overflow:hidden;box-shadow:0 2px 15px #071f3910;border:1px solid #8f9ba440}section.small{max-width:416px}
+iframe{height:100%;width:100%;border:0;display:block} @media(max-width:650px){body{padding:0}header{padding:8px;min-height:48px}b{font-size:13px}span{font-size:11px}.width{display:none}section{border-radius:0}button{font-size:12px;padding:0 6px}}
+</style>
+</head>
+<body>
+<header><b>GitToolBox</b><span>离线演示 · 仅操作样例</span><i></i><button class="width">窄面板</button><button id="theme">深色</button><button id="reset">重置</button></header>
+<section><iframe title="GitToolBox"></iframe></section>
+<script>
+const sample=/*SAMPLE*/
+const frame=document.querySelector('iframe')
+const send=o=>frame.contentWindow.postMessage({jsonrpc:'2.0',...o},'*')
+const state=sample.state
+const system=matchMedia('(prefers-color-scheme: dark)')
+let mode,pending
+function setMode(dark){
+ mode=dark?'dark':'light'
+ document.body.classList.toggle('dark',dark)
+ document.querySelector('#theme').textContent=dark?'浅色':'深色'
+ send({method:'ui/notifications/host-context-changed',params:{theme:mode}})
+}
+setMode(system.matches)
+system.addEventListener('change',e=>setMode(e.matches))
+document.querySelector('.width').onclick=e=>{
+ const slim=document.querySelector('section').classList.toggle('small')
+ e.target.textContent=slim?'宽面板':'窄面板'
+}
+document.querySelector('#theme').onclick=()=>setMode(mode!=='dark')
+document.querySelector('#reset').onclick=()=>location.reload()
+function simulate({op,data:d}){
+ const ref=state.refs.find(x=>x.ref===d.ref)
+ if(op==='open'&&d.path&&d.path!==state.root)throw Error('演示只使用内置仓库，不会访问你的文件。')
+ if(['open','state'].includes(op))return state
+ if(op==='fetch')return {at:Date.now()}
+ if(op==='history'){
+   const ids=new Set(ref?[ref.oid]:[])
+   const list=sample.log.filter(c=>{
+     if(!ref)return true
+     if(!ids.has(c.oid))return false
+     c.parents.forEach(id=>ids.add(id))
+     return true
+   })
+   return {list,more:false}
+ }
+ if(op==='compare')return sample.pairs[state.oid+'_'+ref.oid]
+ if(op==='files')return sample.files[d.oid]
+ if(op==='file')return sample.patches[[d.pair?.join('_')||'work',d.path,!!d.blame].join('|')]||{text:'样例没有提供此文件。'}
+ if(op==='prepare'){
+   const name=d.action==='create'?d.name:ref.name.replace(/^origin\//,'')
+   const dest=state.refs.find(r=>!r.remote&&r.name===name)
+   if(!name||name.startsWith('-')||name.includes(' ')||name.includes('..'))throw Error('无效的分支名称。')
+   if(dest&&d.action==='create')throw Error('本地已有此分支。')
+   if(dest?.ref===state.current)throw Error('已在该分支上。')
+   if(dest&&ref.remote&&dest.up!==ref.ref)throw Error('已有同名分支且跟踪关系不同。')
+   pending=dest||{...ref,ref:'refs/heads/'+name,name,up:ref.remote&&d.action==='switch'?ref.ref:'',remote:false,occupied:'',ahead:0,behind:0}
+   return {ticket:'demo',name,source:ref.name,from:state.label,action:d.action,root:state.root,dirty:state.changes.length,targetOid:pending.oid,track:!dest&&pending.up}
+ }
+ if(op==='apply'&&pending){
+   if(!state.refs.includes(pending))state.refs.push(pending)
+   for(const b of state.refs)b.occupied=''
+   pending.occupied=state.root
+   state.recent=[state.label,...state.recent.filter(s=>s!==pending.name&&s!==state.label)].slice(0,5)
+   state.current=pending.ref;state.label=pending.name;state.oid=pending.oid;pending=null
+   return {name:state.label}
+ }
+ throw Error('演示无法执行这项操作。')
+}
+addEventListener('message',e=>{
+ if(e.source!==frame.contentWindow)return
+ const {id,method,params}=e.data||{}
+ if(method==='ui/initialize')send({id,result:{protocolVersion:'2026-01-26',hostInfo:{name:'LocalDemo',version:'1'},hostCapabilities:{serverTools:{}},hostContext:{theme:mode,displayMode:'inline'}}})
+ else if(method==='ui/notifications/initialized'){
+   send({method:'ui/notifications/tool-input',params:{arguments:{}}})
+   send({method:'ui/notifications/tool-result',params:{content:[],_meta:{gittoolbox:{session:'sample'}}}})
+ }else if(method==='tools/call'){
+   try{send({id,result:{content:[],_meta:{gittoolbox:simulate(params.arguments)}}})}
+   catch(err){send({id,result:{isError:true,content:[{type:'text',text:err.message}]}})}
+ }else if(id!=null)send({id,result:{}})
+})
+frame.srcdoc=sample.html
+</script></body></html>
