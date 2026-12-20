@@ -1,0 +1,246 @@
+.flowWindow {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  width: min(540px, calc(100vw - 22px));
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.flowWindow i {
+  flex: 1;
+}
+.flowWindow .top {
+  background: var(--soft);
+  border-bottom: 1px solid var(--border);
+}
+.flowline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 12px;
+  flex: none;
+}
+.flowline strong {
+  white-space: nowrap;
+}
+.flowWindow .failure {
+  margin: 8px;
+  max-height: 22vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.flowWindow .pads {
+  padding: 8px 12px;
+}
+.flowWindow .minus {
+  color: var(--red);
+}
+.flowWindow input:not([type='checkbox']),
+.flowWindow select {
+  padding: 6px 8px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.flowWindow input:focus,
+.flowWindow select:focus {
+  border-color: var(--focus);
+}
+.flowMain {
+  min-height: 0;
+  overflow: auto;
+}
+.flowMain[hidden] {
+  display: none;
+}
+.syncForm,
+.flowPreview {
+  padding: 15px;
+  overflow-wrap: anywhere;
+}
+.syncForm label {
+  display: block;
+  margin: 12px 0;
+}
+.syncForm label select,
+.syncForm label input:not([type='checkbox']) {
+  margin-top: 5px;
+}
+.flowdir {
+  background: var(--selected);
+  padding: 10px 12px;
+  border-radius: 5px;
+}
+.flowPreview pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 32vh;
+  overflow: auto;
+  background: var(--soft);
+  font: 12px/1.6 var(--mono);
+  padding: 10px;
+}
+.flowPreview .buttons {
+  position: sticky;
+  bottom: -15px;
+  background: var(--surface);
+  padding-block: 12px;
+}
+.flow-stash,
+.flow-conflict {
+  width: min(1150px, calc(100vw - 22px));
+}
+.stashBody {
+  display: grid;
+  grid-template-columns: 32% 68%;
+  height: 70vh;
+  min-height: 270px;
+}
+.stashRow {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  white-space: normal;
+}
+.stashRow small {
+  color: var(--muted);
+}
+.stashRow.on {
+  background: var(--selected);
+}
+.stashContent {
+  border-left: 1px solid var(--border);
+}
+.stashContent .buttons {
+  padding: 9px 8px 0;
+  flex-wrap: wrap;
+}
+.stashContent .line input {
+  flex: 1;
+}
+.flowWindow .buttons button:not(.icon) {
+  padding: 5px 9px;
+}
+.conflictEntry {
+  width: 100%;
+  background: var(--soft);
+  color: var(--amber);
+  padding: 6px;
+}
+.merger {
+  display: grid;
+  grid-template-columns: 29% 42% 29%;
+  border-block: 1px solid var(--border);
+}
+.merger section {
+  min-width: 0;
+}
+.merger .flowline {
+  background: var(--soft);
+  font-size: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+.merger pre,
+.merger textarea {
+  margin: 0;
+  padding: 8px;
+  white-space: pre;
+  overflow: auto;
+  width: 100%;
+  height: 45vh;
+  font: 12px/1.6 var(--mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+}
+.merger textarea {
+  resize: vertical;
+  display: block;
+  background: var(--soft);
+}
+.mergeEditor {
+  border-inline: 1px solid var(--border);
+}
+.flow-activity .flowline {
+  border-bottom: 1px solid var(--border);
+}
+.checkout .sync button {
+  gap: 1px;
+}
+@media (max-width: 780px) {
+  .merger {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mergeEditor {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .merger pre {
+    height: 13vh;
+  }
+  .merger textarea {
+    height: 22vh;
+  }
+  .merger .flowline {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .merger .flowline strong {
+    white-space: normal;
+  }
+  .stashBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: 35% 65%;
+  }
+  .stashContent {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .flowWindow .buttons button:not(.icon) {
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 400px) {
+  .toolbar {
+    padding-inline: 5px;
+  }
+  .toolbar .icon {
+    width: 23px;
+  }
+  .toolbar .fetch {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .flowline {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}
+
+.blocknav {
+  flex-wrap: wrap;
+}
+.blocknav button:disabled {
+  opacity: 0.4;
+}
+.blocknav button:not(.link) {
+  padding: 2px 6px;
+}
+.flowPreview summary {
+  cursor: pointer;
+  color: var(--blue);
+}

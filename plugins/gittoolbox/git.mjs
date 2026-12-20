@@ -154,11 +154,11 @@ const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames']
 const summaryDiff = ['--name-status', '-z']
 const logFormat = '%H%x00%P%x00%an%x00%ct%x00%s%x00%D'
 const messages = {
+  'rebase-merge': '变基',
+  'rebase-apply': '变基',
   MERGE_HEAD: '合并',
   CHERRY_PICK_HEAD: '拣选提交',
   REVERT_HEAD: '还原提交',
-  'rebase-merge': '变基',
-  'rebase-apply': '变基',
   sequencer: '连续操作',
   BISECT_LOG: '二分查找',
   'index.lock': '其他 Git 操作',
@@ -198,6 +198,7 @@ export class Repository {
       oid,
       label: current ? human(current) : oid.slice(0, 9) || '空仓库',
       changes,
+      conflicts: changes.filter((f) => /U|AA|DD/.test(f.xy)).map((f) => f.path),
       remotes: lines(remotes),
       operation,
       recent: recent(log, human(current), refs),

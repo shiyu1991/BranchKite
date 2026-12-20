@@ -1,0 +1,127 @@
+import { randomUUID, createHash } from 'node:crypto'
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { syncPlan } from './sync.mjs'
+import { conflictFile, conflictPlan, resolveFile } from './conflicts.mjs'
+const pending = new WeakMap()
+function check(ok, msg) {
+  if (!ok) throw Error(msg)
+}
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+export async function stashList(repo) {
+  const raw = await repo.run(['stash', 'list', '--format=%H%x00%gd%x00%ct%x00%gs'])
+  return raw
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [oid, ref, at, title] = line.split('\0')
+      return { oid, ref, at: Number(at), title }
+    })
+}
+async function locate(repo, d) {
+  const all = await stashList(repo)
+  const item = all.find((x) => x.ref === d.ref && x.oid === d.oid)
+  check(item, '储藏列表已变化，请重新选择。')
+  return item
+}
+async function plan(repo, d, verify) {
+  const s = await repo.state()
+  check(s.stamp === d.stamp, '工作区状态已变化，请刷新后再试。')
+  const base = { stamp: s.stamp, root: s.root, branch: s.label, action: d.action }
+  if (['pull', 'push'].includes(d.action)) return { ...base, ...(await syncPlan(repo, s, d, verify)) }
+  if (['continue', 'abort', 'resolve', 'mark', 'ours', 'theirs'].includes(d.action))
+    return { ...base, ...(await conflictPlan(repo, s, d)) }
+  check(!s.operation && !s.conflicts.length && s.oid && s.current, '请先结束当前操作并检出本地分支。')
+  const item = await locate(repo, d)
+  const p = { ...base, ...item }
+  if (d.action === 'drop') {
+    p.summary = '永久删除 ' + item.ref + ' · ' + item.title
+    p.args = ['stash', 'drop', item.ref]
+  } else {
+    check(!s.changes.length, '先提交或储藏当前改动，再恢复。')
+    if (d.action === 'branch') {
+      const name = String(d.name || '').trim()
+      check(
+        name && !name.startsWith('-') && name !== 'HEAD' && !s.refs.some((r) => r.name === name),
+        '分支名称无效或已存在。',
+      )
+      await repo.run(['check-ref-format', 'refs/heads/' + name])
+      p.summary = '从储藏原始提交创建 ' + name + ' 并应用，保留储藏'
+      p.args = ['stash', 'branch', name, item.oid]
+    } else {
+      check(['apply', 'pop'].includes(d.action), '不支持的操作。')
+      p.summary = (d.action === 'pop' ? '恢复成功后移除 ' : '恢复并保留 ') + item.ref + ' · ' + item.title
+      p.args = ['stash', d.action, '--index', d.action === 'pop' ? item.ref : item.oid]
+    }
+  }
+  p.stat = (await repo.run(['stash', 'show', '--include-untracked', '--stat', item.oid])).slice(0, 6000)
+  return p
+}
+// Local-only poll. A changed tracked file may still have the same porcelain status.
+async function poll(repo, previous) {
+  const [status, refs] = await Promise.all([
+    repo.run(['status', '--porcelain=v2', '--branch', '--show-stash', '-z', '--untracked-files=all']),
+    repo.run([
+      'for-each-ref',
+      '--format=%(refname) %(objectname) %(upstream) %(worktreepath)',
+      'refs/heads',
+      'refs/remotes',
+      'refs/stash',
+    ]),
+  ])
+  const paths = status
+    .split('\0')
+    .filter((v) => /^[12u?] /.test(v))
+    .map((v) => v.split(' ').slice({ 1: 8, 2: 9, u: 10, '?': 1 }[v[0]]).join(' '))
+  const times = []
+  for (let i = 0; i < paths.length; i += 32)
+    times.push(
+      ...(await Promise.all(
+        paths.slice(i, i + 32).map(async (p) => {
+          const stat = await lstat(join(repo.root, p)).catch(() => null)
+          return [stat?.mtimeMs, stat?.size]
+        }),
+      )),
+    )
+  const key = sha(JSON.stringify([status, refs, times]))
+  return { key, state: key !== previous ? await repo.state() : null }
+}
+export async function flow(repo, op, d) {
+  if (op === 'poll') return poll(repo, d.key)
+  if (op === 'stashes') return { list: await stashList(repo) }
+  if (op === 'stashDiff') {
+    const item = await locate(repo, d)
+    const patch = await repo.run([
+      'stash',
+      'show',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--include-untracked',
+      '-p',
+      item.oid,
+    ])
+    return { text: patch.slice(0, 180000), shortened: patch.length > 180000 }
+  }
+  if (op === 'conflict') return conflictFile(repo, d.path)
+  return repo.exclusive(async () => {
+    if (op === 'prepare') {
+      const p = await plan(repo, d, false),
+        ticket = randomUUID()
+      pending.set(repo, { p, d, ticket, until: Date.now() + 90000 })
+      const { args, text, ...summary } = p
+      return { ...summary, ticket }
+    }
+    check(op === 'execute', '不支持的操作。')
+    const saved = pending.get(repo)
+    check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+    pending.delete(repo)
+    const p = await plan(repo, saved.d, true)
+    check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
+    if (['push', 'pull'].includes(p.action))
+      check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
+    if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
+    else await resolveFile(repo, p)
+    return { action: p.action }
+  })
+}

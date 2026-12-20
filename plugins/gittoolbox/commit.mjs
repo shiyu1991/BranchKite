@@ -209,7 +209,9 @@ async function execute(repo, plan, run) {
       'push',
       '--include-untracked',
       '-m',
-      'GitToolBox ' + plan.branch + ' ' + action,
+      action === 'stash' && plan.message
+        ? plan.message.slice(0, 240)
+        : 'GitToolBox ' + plan.branch + ' ' + action,
       '--',
       ...paths,
     ])

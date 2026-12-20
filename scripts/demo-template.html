@@ -47,6 +47,11 @@ const examples=[
  {branch:'',path:'D:/Demo/atlas-review',activeCount:0,chats:[],dirty:0}
 ].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||'查看历史版本'}})
 function simulate({op,data:d}){
+ if(op==='flow.poll')return {key:'demo'}
+ if(op==='flow.stashes')return {list:['调整侧栏搜索交互','暂存主题实验'].map((title,i)=>({title,oid:'example'+i,ref:'stash@{'+i+'}',at:Date.now()/1000-(i+1)*7200}))}
+ if(op==='flow.stashDiff')return {text:d.oid==='example0'?'@@ -1 +1 @@\n-export const limit = 30\n+export const limit = 50': '@@ -1 +1 @@\n-color: #124;\n+color: #367;'}
+ if(op==='flow.prepare')return {...d,root:state.root,summary:'离线预览 · 不执行真实 Git 操作',commits:d.action==='push'?sample.log[0].subject:''}
+ if(op==='flow.execute')throw Error('仅供预览，请在安装版执行。')
  if(op==='trees.list')return {items:examples,available:true}
  if(op.startsWith('trees.'))throw Error('离线演示不会打开真实会话或修改工作树，请在安装版操作。')
  const ref=state.refs.find(x=>x.ref===d.ref)

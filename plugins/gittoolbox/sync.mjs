@@ -1,0 +1,128 @@
+import { createHash } from 'node:crypto'
+const hash = (v) => createHash('sha256').update(v).digest('hex')
+function check(ok, msg) {
+  if (!ok) throw Error(msg)
+}
+const remoteInfo = async (repo, s, d) => {
+  const remote = d.remote,
+    branch = String(d.branch || '').trim()
+  check(s.current && s.oid && !s.operation, '请先检出本地分支并完成进行中的操作。')
+  check(s.remotes.includes(remote) && !remote.startsWith('-'), '请选择已配置的远程仓库。')
+  check(
+    branch && !branch.startsWith('-') && branch !== 'HEAD' && !branch.startsWith('refs/'),
+    '请填写远程分支的短名称。',
+  )
+  const dest = 'refs/heads/' + branch
+  await repo.run(['check-ref-format', dest]).catch(() => {
+    throw Error('无效的远程分支名。')
+  })
+  const urls = async (push) =>
+    (await repo.run(['remote', 'get-url', ...(push ? ['--push'] : []), '--all', remote])).trim().split('\n')
+  const fetchURLs = await urls(false)
+  const push = d.action === 'push'
+  if (push)
+    check(
+      JSON.stringify(fetchURLs) === JSON.stringify(await urls(true)) && fetchURLs.length === 1,
+      '推送和抓取地址不同或有多个地址，请在终端核对目标。',
+    )
+  const remoteOid = (await repo.run(['ls-remote', '--heads', remote, dest])).trim().split(/\s+/)[0]
+  check(remoteOid || push, '远程分支不存在，请刷新。')
+  return { remote, dest, branch, push, remoteOid, urlHash: hash(JSON.stringify(fetchURLs)) }
+}
+export async function syncPlan(repo, s, d, verify) {
+  const { remote, dest, branch, push, remoteOid, urlHash } = await remoteInfo(repo, s, d)
+  const label = remote + '/' + branch,
+    source = s.label
+  if (remoteOid && !verify) {
+    await repo.run(
+      ['fetch', '--no-tags', '--no-prune', '--no-recurse-submodules', '--no-write-fetch-head', remote, dest],
+      { write: true, timeout: 30000 },
+    )
+  }
+  let ahead = 0,
+    behind = 0
+  if (remoteOid) {
+    const counts = await repo.run(['rev-list', '--left-right', '--count', s.oid + '...' + remoteOid, '--'])
+    ;[ahead, behind] = counts.trim().split(/\s+/).map(Number)
+  }
+  const action = d.action,
+    mode = d.mode || 'ff'
+  const p = { source, label, remoteOid, urlHash, action, ahead, behind, oid: s.oid }
+  let range
+  if (push) {
+    check(!behind, '远程有未整合的提交，已阻止推送。请先拉取并检查。')
+    check(!remoteOid || ahead || d.track, '远程已经同步。')
+    p.summary =
+      '推送 ' +
+      source +
+      ' → ' +
+      label +
+      (remoteOid ? '' : '（新建远程分支）') +
+      (d.track ? '，同时设置上游' : '')
+    p.args = [
+      '-c',
+      'remote.' + remote + '.mirror=false',
+      'push',
+      '--no-follow-tags',
+      '--recurse-submodules=no',
+      ...(d.track ? ['--set-upstream'] : []),
+      remote,
+      s.current + ':' + dest,
+    ]
+    range = remoteOid ? [remoteOid + '..' + s.oid] : [s.oid, '--not', '--remotes=' + remote]
+  } else {
+    check(!s.changes.length, '请先提交或储藏本地改动再拉取。')
+    check(behind, '当前分支已包含目标的全部提交。')
+    check(['ff', 'merge', 'rebase'].includes(mode), '不支持的拉取策略。')
+    check(!ahead || mode !== 'ff', '历史已分叉。请明确选择合并或变基。')
+    check(
+      !(mode === 'rebase' && ahead && ['main', 'master'].includes(source)),
+      '不允许改写主分支，请选择合并。',
+    )
+    p.summary =
+      '拉取 ' +
+      label +
+      ' → ' +
+      source +
+      ' · ' +
+      { ff: '仅快进', merge: '合并', rebase: '变基，可能改写本地提交' }[mode]
+    p.args =
+      mode === 'rebase'
+        ? ['rebase', '--no-autostash', '--no-update-refs', remoteOid]
+        : [
+            'merge',
+            mode === 'ff' ? '--ff-only' : '--ff',
+            '--no-edit',
+            '--no-autostash',
+            '--no-overwrite-ignore',
+            remoteOid,
+          ]
+    range = [s.oid + '..' + remoteOid]
+  }
+  p.commits = (await repo.run(['log', '-100', '--format=%h %s', ...range, '--'])).trim()
+  p.stat = remoteOid
+    ? (
+        await repo.run([
+          'diff',
+          '--no-ext-diff',
+          '--no-textconv',
+          '--stat',
+          push ? remoteOid + '..' + s.oid : s.oid + '...' + remoteOid,
+          '--',
+        ])
+      )
+        .trim()
+        .slice(0, 8000)
+    : '新分支将发布本地提交及其可达历史。'
+  if (remoteOid) {
+    const patch = await repo.run([
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      push ? remoteOid + '..' + s.oid : s.oid + '...' + remoteOid,
+      '--',
+    ])
+    p.patch = patch.slice(0, 120000) + (patch.length > 120000 ? '\n…已截断' : '')
+  }
+  return p
+}

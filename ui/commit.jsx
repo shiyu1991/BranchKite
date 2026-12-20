@@ -192,7 +192,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
   const items = files.map((f) => chosen.get(f.path)).filter(Boolean)
   const blocked = !!busy || !!repo.operation || !repo.current
   const head = repo.refs.find((r) => r.ref === repo.current)
-  const canPush = head?.up?.startsWith('refs/remotes/') && !head.gone && !head.behind && !amend
+  const canPush = repo.remotes.length > 0 && !head?.behind && !amend
   const partial = items.some((i) => i.lines)
   function draft(value) {
     write(value)
@@ -413,6 +413,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
           <textarea
             aria-label="提交说明"
             placeholder="提交说明"
+            title="储藏所选文件时也可用作储藏说明"
             value={msg}
             onInput={(e) => draft(e.target.value)}
             onKeyDown={(e) => {
@@ -459,7 +460,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
               {amend ? '修正提交' : '提交'}
             </button>
             <button
-              title={canPush ? '提交后单独确认推送' : '需有效上游且不落后，修正提交后不能直接推送'}
+              title={canPush ? '提交后单独确认推送' : '需要远程且不落后，修正提交后不能直接推送'}
               disabled={disabled || !canPush}
               onClick={() => prepare('commit', true)}
             >
@@ -488,7 +489,7 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
               {plan.old?.slice(0, 8)}
             </div>
             <div class="path">{plan.root}</div>
-            {plan.action === 'commit' && <p class="commitmsg">{plan.message}</p>}
+            {['commit', 'stash'].includes(plan.action) && <p class="commitmsg">{plan.message}</p>}
             {plan.action === 'ai' && (
               <p>将下列路径发送至当前会话，请 Codex 只读审阅文件差异并在对话中回复，不会自动提交。</p>
             )}
@@ -511,8 +512,8 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
             )}
             {plan.send && (
               <p>
-                下一步将单独确认推送到 {head?.up?.replace('refs/remotes/', '')}，包括此前领先的{' '}
-                {head?.ahead || 0} 个提交。
+                下一步将单独确认推送到 {head?.up?.replace('refs/remotes/', '') || '所选远程分支'}
+                ，包括此前领先的 {head?.ahead || 0} 个提交。
               </p>
             )}
             <div class="buttons right">

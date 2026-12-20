@@ -130,6 +130,10 @@ try {
     'codex://threads/' + threadId,
   )
   console.log('PASS · real Codex thread mapped to primary worktree and verified deep link')
+  const syncState = await query('flow.poll', {})
+  assert.equal(syncState.state.refs.length, 133)
+  assert.deepEqual((await query('flow.stashes', {})).list, [])
+  console.log('PASS · local refresh and stash listing via Codex')
   const history = await query('log', { ref: 'HEAD', query: '收藏' })
   assert.equal(history.list.length, 1)
   const detail = await query('details', { oid: history.list[0].oid })

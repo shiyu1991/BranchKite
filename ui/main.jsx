@@ -1,3 +1,5 @@
+import { Flow, useLocalRefresh } from './flow.jsx'
+import { CloudUpload, Archive, Terminal, ArrowDown, ArrowUp } from 'lucide-preact'
 import { Trees } from './trees.jsx'
 import { LogPanel } from './log.jsx'
 import { CommitPane } from './commit.jsx'
@@ -204,6 +206,12 @@ function Modal({ state: x, close, submit, busy }) {
   )
 }
 function Panel() {
+  const [flow, panel] = useState(''),
+    [events, record] = useState([])
+  const event = (label, ok, at) =>
+    record((xs) =>
+      [{ label, ok, ms: Date.now() - at, time: new Date().toLocaleTimeString('zh-CN') }, ...xs].slice(0, 60),
+    )
   const [treeStart, startTree] = useState(null)
   const [chatRoot, setChatRoot] = useState('')
   const [logScope, scope] = useState('')
@@ -231,6 +239,7 @@ function Panel() {
   const row = repo?.refs.find((r) => r.ref === selected) || head || repo?.refs[0]
   live.current = { repo, dialog, menu, busy, tab, screen, quick }
   const call = (op, data = {}) => rpc(op, { root: live.current.repo?.root, ...data })
+  useLocalRefresh({ repo, call, live, gate, fetching, update, setLog, notify })
   function settings(p) {
     preferences(p)
     try {
@@ -263,7 +272,14 @@ function Panel() {
     working(label)
     popup(null)
     try {
-      await fn()
+      const start = Date.now()
+      try {
+        await fn()
+        event(label, true, start)
+      } catch (e) {
+        event(label, false, start)
+        throw e
+      }
     } catch (e) {
       const reason = e.message || String(e)
       if (onerror) onerror(reason)
@@ -310,7 +326,9 @@ function Panel() {
     setSyncing(true)
     last.current = Date.now()
     try {
+      const started = Date.now()
       const result = await call('fetch', { auto })
+      event(auto ? '自动抓取' : '抓取远程', true, started)
       if (live.current.repo?.root !== root) return
       time(result.at)
       last.current = Date.now()
@@ -385,6 +403,7 @@ function Panel() {
         !v.dialog &&
         !v.screen &&
         !v.menu &&
+        !document.querySelector('[role=dialog]') &&
         !v.busy &&
         !repo.operation &&
         Date.now() - last.current >= prefs.interval * 60000
@@ -576,6 +595,20 @@ function Panel() {
                 <CloudDownload size={16} />
                 抓取
               </button>
+              <Icon
+                title="拉取"
+                icon={ArrowDown}
+                disabled={!!busy || syncing}
+                onClick={() => panel('pull')}
+              />
+              <Icon
+                title="推送"
+                icon={CloudUpload}
+                disabled={!!busy || syncing}
+                onClick={() => panel('push')}
+              />
+              <Icon title="储藏管理" icon={Archive} onClick={() => panel('stash')} />
+              <Icon title="操作记录" icon={Terminal} onClick={() => panel('activity')} />
               <Icon title="刷新本地状态" icon={RefreshCw} disabled={!!busy} onClick={refresh} />
               <Icon
                 title="设置"
@@ -611,17 +644,30 @@ function Panel() {
                 <ChevronDown size={14} />
               </button>
               {head?.up && !head.gone && repo.refs.some((r) => r.ref === head.up) ? (
-                <button
-                  title="比较已抓取的上游"
-                  onClick={() =>
-                    act(
-                      'compare',
-                      repo.refs.find((r) => r.ref === head.up),
-                    )
-                  }
-                >
-                  <Sync row={head} detail />
-                </button>
+                <div class="sync">
+                  <button
+                    title="待推送提交"
+                    class="up"
+                    onClick={() => {
+                      scope('out')
+                      chooseTab('log')
+                    }}
+                  >
+                    <ArrowUp size={13} />
+                    {head.ahead}
+                  </button>
+                  <button
+                    title="待拉取提交"
+                    class="down"
+                    onClick={() => {
+                      scope('in')
+                      chooseTab('log')
+                    }}
+                  >
+                    <ArrowDown size={13} />
+                    {head.behind}
+                  </button>
+                </div>
               ) : (
                 <Sync row={head} detail />
               )}
@@ -639,6 +685,14 @@ function Panel() {
                 )}
               </button>
             </div>
+            {!!(
+              repo.conflicts?.length || ['合并', '变基', '拣选提交', '还原提交'].includes(repo.operation)
+            ) && (
+              <button class="conflictEntry" onClick={() => panel('conflict')}>
+                <TriangleAlert size={14} />
+                {repo.operation || '冲突'} · {repo.conflicts?.length || 0} 个冲突文件 · 处理
+              </button>
+            )}
             <nav>
               {[
                 ['branches', '分支', repo.refs.length],
@@ -703,6 +757,10 @@ function Panel() {
                     r = s.refs.find((x) => x.ref === s.current)
                   if (!r || r.oid !== oid || s.current !== repo.current)
                     throw Error('提交已保存，但分支已变化，请重新检查后推送。')
+                  if (!r.up || r.gone) {
+                    panel('push')
+                    return
+                  }
                   const p = await call('prepare', { ref: r.ref, oid, stamp: s.stamp, action: 'push' })
                   modal({ ...p, kind: 'confirm', cancel: true })
                 }}
@@ -774,6 +832,14 @@ function Panel() {
           <h2>GitToolBox</h2>
           <p>{busy || '选择项目'}</p>
         </div>
+      )}
+      {flow && repo && (
+        <Flow
+          mode={flow}
+          setMode={panel}
+          {...{ repo, call, task, reload, notify, events }}
+          busy={!!busy || syncing}
+        />
       )}
       {quick && (
         <Quick
