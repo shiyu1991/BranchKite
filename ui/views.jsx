@@ -1,3 +1,4 @@
+import { RichDiff } from './diff.jsx'
 import { useMemo, useState, useEffect, useRef } from 'preact/hooks'
 import {
   GitBranch,
@@ -388,19 +389,37 @@ export function Details({ row, repo, onAction, busy }) {
 
 const colors = ['var(--blue)', 'var(--green)', 'var(--purple)', 'var(--amber)', 'var(--teal)', 'var(--pink)']
 export function layout(list) {
-  const lanes = []
+  const lanes = [],
+    palette = new Map()
+  let color = 0
   return list.map((c) => {
-    const tip = !lanes.includes(c.oid)
-    if (tip) lanes.push(c.oid)
+    const tip = !palette.has(c.oid)
+    if (tip) {
+      lanes.push(c.oid)
+      palette.set(c.oid, color++ % colors.length)
+    }
     const col = lanes.indexOf(c.oid),
-      before = lanes.slice()
+      before = lanes.slice(),
+      paint = palette.get(c.oid)
     lanes.splice(col, 1)
     let insert = col
-    for (const p of c.parents) if (!lanes.includes(p)) lanes.splice(insert++, 0, p)
-    const edges = before.flatMap((id, i) =>
-      (i === col ? c.parents : [id]).map((dest) => [i, lanes.indexOf(dest)]),
-    )
-    return { col, edges, tip, root: !c.parents.length, count: Math.max(before.length, lanes.length) }
+    for (const [i, p] of c.parents.entries())
+      if (!palette.has(p)) {
+        lanes.splice(insert++, 0, p)
+        palette.set(p, i === 0 ? paint : color++ % colors.length)
+      }
+    const positions = new Map(lanes.map((id, i) => [id, i]))
+    const edges = before
+      .slice(0, 10)
+      .flatMap((id, i) =>
+        (i === col ? c.parents : [id]).map((dest, n) => [
+          i,
+          positions.get(dest),
+          n ? palette.get(dest) : palette.get(id),
+        ]),
+      )
+    palette.delete(c.oid)
+    return { col, paint, edges, tip, root: !c.parents.length, count: Math.max(before.length, lanes.length) }
   })
 }
 export function Graph({ node, width }) {
@@ -415,9 +434,9 @@ export function Graph({ node, width }) {
       class="graph"
     >
       {node.root && !node.tip && (
-        <path d={'M' + x(node.col) + ' 0V27'} stroke={colors[node.col % 6]} strokeWidth="1.7" />
+        <path d={'M' + x(node.col) + ' 0V27'} stroke={colors[node.paint]} strokeWidth="1.7" />
       )}
-      {node.edges.map(([a, b]) => (
+      {node.edges.map(([a, b, paint]) => (
         <path
           d={
             'M' +
@@ -431,7 +450,7 @@ export function Graph({ node, width }) {
             ' 54'
           }
           fill="none"
-          stroke={colors[a % 6]}
+          stroke={colors[paint]}
           strokeWidth="1.7"
         />
       ))}
@@ -441,7 +460,7 @@ export function Graph({ node, width }) {
         r="4"
         stroke="var(--surface)"
         strokeWidth="1.5"
-        fill={colors[node.col % 6]}
+        fill={colors[node.paint]}
       />
     </svg>
   )
@@ -538,7 +557,7 @@ export function Files({ model, show, back }) {
     </section>
   )
 }
-export function Patch({ model, back, blame }) {
+export function Patch({ model, back, blame, call }) {
   return (
     <section class="flexcol">
       <div class="subhead">
@@ -553,31 +572,35 @@ export function Patch({ model, back, blame }) {
           </button>
         )}
       </div>
-      <div class="patch scroll">
-        {model.text ? (
-          model.text.split('\n').map((line, i) => (
-            <div
-              key={i}
-              class={
-                model.blame
-                  ? ''
-                  : line.startsWith('+')
-                    ? 'add'
-                    : line.startsWith('-')
-                      ? 'del'
-                      : line.startsWith('@@')
-                        ? 'hunk'
-                        : ''
-              }
-            >
-              {line || ' '}
-            </div>
-          ))
-        ) : (
-          <div class="empty">暂无文本差异</div>
-        )}
-        {model.shortened && <div class="warn">内容过长，仅显示前一部分。</div>}
-      </div>
+      {!model.blame ? (
+        <RichDiff model={model} call={call} />
+      ) : (
+        <div class="patch scroll">
+          {model.text ? (
+            model.text.split('\n').map((line, i) => (
+              <div
+                key={i}
+                class={
+                  model.blame
+                    ? ''
+                    : line.startsWith('+')
+                      ? 'add'
+                      : line.startsWith('-')
+                        ? 'del'
+                        : line.startsWith('@@')
+                          ? 'hunk'
+                          : ''
+                }
+              >
+                {line || ' '}
+              </div>
+            ))
+          ) : (
+            <div class="empty">暂无文本差异</div>
+          )}
+          {model.shortened && <div class="warn">内容过长，仅显示前一部分。</div>}
+        </div>
+      )}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { Studio, Diagnostics } from './studio.jsx'
 import { Delta } from './navigation.jsx'
 import { Cloud, History as RecoveryIcon } from 'lucide-preact'
 import { Flow, useLocalRefresh } from './flow.jsx'
@@ -44,7 +45,7 @@ const titles = {
   confirm: '确认切换',
   error: '操作没有完成',
 }
-function Modal({ state: x, close, submit, busy }) {
+function Modal({ state: x, close, submit, busy, call }) {
   const field = useRef(),
     box = useRef(),
     hero = x.kind === 'confirm'
@@ -113,6 +114,7 @@ function Modal({ state: x, close, submit, busy }) {
               </select>
             </label>
             <p class="faint">仅在此面板可见时运行。抓取所有配置的远程，不拉取或合并代码。</p>
+            <Diagnostics call={call} />
             <div class="path">{x.root}</div>
           </>
         )}
@@ -208,6 +210,7 @@ function Modal({ state: x, close, submit, busy }) {
   )
 }
 function Panel() {
+  const [studio, launch] = useState(null)
   const [flow, panel] = useState(''),
     [events, record] = useState([])
   const event = (label, ok, at) =>
@@ -740,6 +743,7 @@ function Panel() {
           <div class="body">
             {screen?.type === 'patch' ? (
               <Patch
+                call={call}
                 model={screen}
                 back={() => setScreen(screen.parent)}
                 blame={() => showFile(screen.file, screen.staged, !screen.blame, screen.parent)}
@@ -760,6 +764,7 @@ function Panel() {
               />
             ) : tab === 'changes' ? (
               <CommitPane
+                launch={launch}
                 key={repo.root + '|' + repo.current}
                 repo={repo}
                 call={call}
@@ -782,6 +787,7 @@ function Panel() {
               />
             ) : tab === 'log' ? (
               <LogPanel
+                launch={launch}
                 key={repo.root + '|' + logScope}
                 {...{ repo, call, prefs, context, act, busy, notify }}
                 initial={logScope}
@@ -856,6 +862,7 @@ function Panel() {
       )}
       {flow && repo && (
         <Flow
+          launch={launch}
           mode={flow}
           act={(a, r) => {
             panel('')
@@ -880,7 +887,12 @@ function Panel() {
         />
       )}
       {menu && <BranchMenu repo={repo} menu={menu} stars={prefs.stars} act={act} close={() => popup(null)} />}
-      {dialog && <Modal key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />}
+      {studio && repo && (
+        <Studio initial={studio} close={() => launch(null)} {...{ repo, call, reload, notify }} />
+      )}
+      {dialog && (
+        <Modal call={call} key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />
+      )}
     </main>
   )
 }

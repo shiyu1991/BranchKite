@@ -1,6 +1,6 @@
 {
   "name": "gittoolbox-local",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/flow.test.mjs test/worktrees.test.mjs test/log.test.mjs test/commit.test.mjs test/branches.test.mjs test/git.test.mjs test/mcp.test.mjs",
+    "test": "node --test test/studio.test.mjs test/flow.test.mjs test/worktrees.test.mjs test/log.test.mjs test/commit.test.mjs test/branches.test.mjs test/git.test.mjs test/mcp.test.mjs",
     "test:ui": "node test/host.mjs"
   },
   "devDependencies": {

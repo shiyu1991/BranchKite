@@ -48,6 +48,14 @@ const examples=[
  {branch:'',path:'D:/Demo/atlas-review',activeCount:0,chats:[],dirty:0}
 ].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||'查看历史版本'}})
 function simulate({op,data:d}){
+ if(op==='diagnose')return {version:'0.8.0',manifest:'0.8.0',git:'Git 示例',node:'示例',cli:'离线演示',identity:true,remotes:1}
+ if(op==='studio.tags')return {tags:[]}
+ if(op==='studio.compare')return {from:d.from,to:d.to,working:state.oid,files:[{path:'theme.css',xy:'M'}]}
+ if(op==='studio.preview')return {text:sample.patches['work|theme.css|false'].text,paths:['theme.css']}
+ if(op==='studio.review')return {rows:[{issue:'示例 · 核对配色',path:'theme.css',severity:'低',line:1,fix:'检查对比度'}]}
+ if(op==='organize.list')return {list:sample.log.slice(0,3).reverse()}
+ if(op==='organize.preview')return {...d,branch:state.label,steps:d.steps.map(s=>({...s,subject:sample.log.find(x=>x.oid===s.oid)?.subject}))}
+ if(op==='organize.execute')throw Error('离线演示不会改写历史。')
  if(op==='lists'){if(d.groups)lists={...lists,rev:lists.rev+1,groups:d.groups};return lists}
  if(op==='flow.local')return {}
  if(op==='flow.summary')return {plus:1,minus:1,untracked:1,binary:0,files:[{path:'theme.css',a:1,b:1}]}

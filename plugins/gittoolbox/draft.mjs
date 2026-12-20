@@ -21,12 +21,16 @@ export async function generateDraft(p, style, invoke = invokeCLI) {
     throw Error('没有收到有效草稿，请重新生成。')
   return { message }
 }
-async function invokeCLI(prompt) {
+export function cliPath() {
+  return (
+    [process.env.GTB_CODEX_EXE, process.env.CODEX_EXE].find((x) => x && isAbsolute(x)) ||
+    (process.platform === 'win32' ? 'codex.exe' : 'codex')
+  )
+}
+export async function invokeCLI(prompt) {
   const cwd = await mkdtemp(join(tmpdir(), 'gtb-draft-'))
   try {
-    const cli =
-      [process.env.GTB_CODEX_EXE, process.env.CODEX_EXE].find((x) => x && isAbsolute(x)) ||
-      (process.platform === 'win32' ? 'codex.exe' : 'codex')
+    const cli = cliPath()
     const args = [
       'exec',
       '--ephemeral',

@@ -437,7 +437,7 @@ function ConflictPane(props) {
     </div>
   )
 }
-export function Flow({ act, mode, setMode, repo, call, task, reload, notify, busy, events }) {
+export function Flow({ launch, act, mode, setMode, repo, call, task, reload, notify, busy, events }) {
   const [plan, preview] = useState(null),
     [error, fail] = useState(''),
     [confirm, ack] = useState(false)
@@ -542,6 +542,17 @@ export function Flow({ act, mode, setMode, repo, call, task, reload, notify, bus
                 <b>提交范围 · 最多列出 100 条</b>
                 <pre>{plan.commits}</pre>
               </>
+            )}
+            {plan.action === 'push' && plan.remoteOid && plan.ahead > 0 && (
+              <button
+                class="link"
+                onClick={() => {
+                  setMode('')
+                  launch({ type: 'review', from: plan.remoteOid, to: plan.oid })
+                }}
+              >
+                AI 审查待推送差异
+              </button>
             )}
             {plan.stat && <pre>{plan.stat}</pre>}
             {plan.patch && (

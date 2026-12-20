@@ -1,3 +1,4 @@
+import { ArrowLeftRight, ListOrdered, Sparkles } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   ChevronDown,
@@ -19,6 +20,7 @@ import {
   FolderClock,
 } from 'lucide-preact'
 import { BranchTree, Icon, layout, Graph, Patch, when } from './views.jsx'
+const browsing = new Map()
 const empty = { author: '', path: '', from: '', to: '', follow: false, query: '' }
 const short = (s) => s.replace(/^refs\/(heads|remotes)\//, '')
 const date = (ts) => new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false })
@@ -78,7 +80,8 @@ function FileDiff({ call, file, info, close }) {
     <div class="logpatch flexcol" role="dialog" aria-label="文件差异">
       {result && !result.error ? (
         <Patch
-          model={{ ...result, path: file.path, canBlame: !file.xy.includes('D'), blame }}
+          call={call}
+          model={{ ...result, pair: info.pair, path: file.path, canBlame: !file.xy.includes('D'), blame }}
           back={close}
           blame={() => toggle(!blame)}
         />
@@ -196,22 +199,53 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
   )
 }
 
-export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, busy, notify, command }) {
+export function LogPanel({
+  launch,
+  repo,
+  call,
+  initial,
+  prefs,
+  setPrefs,
+  context,
+  act,
+  busy,
+  notify,
+  command,
+}) {
+  const memoKey = JSON.stringify([repo.root, initial || ''])
+  const remember = useRef(browsing.get(memoKey) || {})
+  const resume = useRef(remember.current.scroll || 0)
+  const [marked, mark] = useState([]),
+    [multi, toggleMulti] = useState(false)
+  const [windowRows, windowSet] = useState({ start: 0, end: 90, height: 36 })
+  const rowHeight = useRef(36)
+  const start = windowRows.start
+  function scrollWindow() {
+    const el = box.current
+    if (!el) return
+    const h = el.querySelector('.lrow')?.offsetHeight || 36
+    rowHeight.current = h
+    const first = Math.max(0, Math.floor(el.scrollTop / h) - 12)
+    const last = Math.ceil((el.scrollTop + el.clientHeight) / h) + 12
+    windowSet((v) =>
+      v.start === first && v.end === last && v.height === h ? v : { start: first, end: last, height: h },
+    )
+  }
   const [scope, setScope] = useState(initial || ''),
-    [filters, set] = useState(empty),
+    [filters, set] = useState(remember.current.filters || empty),
     [advanced, advancedSet] = useState(false)
   const [rows, update] = useState([]),
     [more, hasMore] = useState(false),
     [loading, wait] = useState(true),
     [error, fail] = useState('')
-  const [id, select] = useState(''),
+  const [id, select] = useState(remember.current.id || ''),
     [page, go] = useState('list'),
     [diff, patch] = useState(null),
     [popup, menu] = useState(null)
   const [showLeft, left] = useState(true),
     [showRight, right] = useState(true),
-    [lw, resizeLeft] = useState(245),
-    [rw, resizeRight] = useState(295)
+    [lw, resizeLeft] = useState(prefs.logLeft || 245),
+    [rw, resizeRight] = useState(prefs.logRight || 295)
   const [width, measure] = useState(innerWidth),
     [review, audit] = useState(''),
     [retry, refresh] = useState(0)
@@ -229,10 +263,38 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
     : scope === 'HEAD'
       ? 'HEAD · ' + repo.label
       : short(scope) || '所有分支'
+  const refKey = useMemo(() => repo.refs.map((x) => x.ref + ' ' + x.oid).join('\n'), [repo.refs])
   const filtered = Object.values(filters).some(Boolean)
   const graph = useMemo(() => (filtered ? [] : layout(rows)), [rows, filtered])
   const gw = useMemo(() => Math.min(108, Math.max(1, ...graph.map((n) => n.count)) * 12 + 9), [graph])
   const current = rows.find((r) => r.oid === id) || rows[0]
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const observer = new ResizeObserver(scrollWindow)
+    observer.observe(el)
+    scrollWindow()
+    return () => observer.disconnect()
+  }, [rows, width, page])
+  useEffect(() => {
+    if (lw === (prefs.logLeft || 245) && rw === (prefs.logRight || 295)) return
+    const timer = setTimeout(() => setPrefs({ ...prefs, logLeft: lw, logRight: rw }), 300)
+    return () => clearTimeout(timer)
+  }, [lw, rw, prefs])
+  function chooseRow(e, c, i) {
+    if (!multi && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      mark([])
+      inspect(c)
+      return
+    }
+    const anchor = rows.findIndex((x) => x.oid === (marked[0]?.oid || current?.oid))
+    if (e.shiftKey && anchor >= 0) mark(rows.slice(Math.min(anchor, i), Math.max(anchor, i) + 1))
+    else {
+      const base = !multi && !marked.length && current && current !== c ? [current] : marked
+      mark(base.includes(c) ? base.filter((x) => x !== c) : [...base, c])
+    }
+    select(c.oid)
+  }
   const health = useLoad(
     () => (review ? call('health') : Promise.resolve(null)),
     [review, repo.oid, repo.refs],
@@ -264,7 +326,8 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
         range,
         ...filters,
         skip: append ? rows.length : 0,
-        limit: 80,
+        limit:
+          !append && resume.current ? Math.min(200, Math.max(80, Math.ceil(resume.current / 36) + 30)) : 80,
       })
       if (n !== epoch.current) return
       update(append ? [...rows, ...data.list] : data.list)
@@ -300,6 +363,8 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
   useEffect(() => {
     epoch.current++
     wait(true)
+    mark([])
+    windowSet({ start: 0, end: 90, height: rowHeight.current })
     update([])
     hasMore(false)
     fail('')
@@ -311,7 +376,7 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
       clearTimeout(h)
       epoch.current++
     }
-  }, [scope, filters, repo.oid, repo.refs, retry])
+  }, [scope, filters, repo.oid, refKey, retry])
   function scopeTo(s) {
     setScope(s)
     select('')
@@ -347,7 +412,7 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
     menu({
       row: r,
       left: Math.max(4, Math.min(innerWidth - 202, e.clientX)),
-      top: Math.max(4, Math.min(innerHeight - 206, e.clientY)),
+      top: Math.max(4, Math.min(innerHeight - 300, e.clientY)),
     })
   }
   function navigate(path, author) {
@@ -440,6 +505,62 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
             />
           )}
         </div>
+        <div class="historyActions">
+          <button
+            title="任意版本比较"
+            onClick={() =>
+              launch({
+                type: 'compare',
+                from: marked.at(-1)?.oid || current?.oid || 'HEAD',
+                to: marked.length > 1 ? marked[0].oid : 'WORK',
+              })
+            }
+          >
+            <ArrowLeftRight size={14} />
+            比较
+          </button>
+          <button title="整理本地提交" onClick={() => launch({ type: 'organize' })}>
+            <ListOrdered size={14} />
+            整理
+          </button>
+          <button
+            disabled={!current}
+            title="AI 审查当前提交"
+            onClick={() => launch({ type: 'review', oid: current.oid })}
+          >
+            <Sparkles size={14} />
+            审查
+          </button>
+          <i />
+          <button
+            class="link"
+            onClick={() => {
+              mark([])
+              toggleMulti(!multi)
+            }}
+          >
+            {multi ? '退出多选' : '多选'}
+          </button>
+        </div>
+        {marked.length > 0 && (
+          <div class="historyActions">
+            <span>已选 {marked.length}</span>
+            <i />
+            {marked.length > 1 && (
+              <button onClick={() => launch({ type: 'compare', from: marked.at(-1).oid, to: marked[0].oid })}>
+                比较两端
+              </button>
+            )}
+            <button
+              onClick={() =>
+                launch({ type: 'organize', batch: rows.filter((r) => marked.includes(r)).reverse() })
+              }
+            >
+              批量拣选
+            </button>
+            <Icon icon={X} title="清除多选" onClick={() => mark([])} />
+          </div>
+        )}
         <div class="logsearch">
           <label class="search">
             <Search size={14} />
@@ -493,42 +614,63 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
             )}
           </div>
         )}
-        <div class="scroll logrows" ref={box} onScroll={() => menu(null)}>
-          {rows.map((c, i) => (
-            <button
-              data-oid={c.oid}
-              key={c.oid}
-              class={'lrow ' + (current === c ? 'on' : '')}
-              onClick={() => inspect(c)}
-              onContextMenu={(e) => menuAt(e, c)}
-              title={c.subject + '\n' + c.author + ' · ' + date(c.at) + '\n' + c.oid}
-              onKeyDown={(e) => {
-                if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
-                  e.preventDefault()
-                  const n = i + (e.key === 'ArrowUp' ? -1 : 1)
-                  if (rows[n]) {
-                    select(rows[n].oid)
-                    box.current.querySelectorAll('.lrow')[n]?.focus()
-                  }
+        <div
+          class="scroll logrows"
+          ref={box}
+          onScroll={() => {
+            menu(null)
+            scrollWindow()
+            remember.current.scroll = box.current.scrollTop
+          }}
+        >
+          <div style={{ height: start * windowRows.height }} />
+          {rows.slice(start, windowRows.end).map((c, j) => {
+            const i = start + j
+            return (
+              <button
+                data-oid={c.oid}
+                key={c.oid}
+                class={
+                  'lrow ' +
+                  (current === c ? 'on ' : '') +
+                  (marked.includes(c) ? 'marked ' : '') +
+                  (c.mine ? 'mine' : '')
                 }
-              }}
-            >
-              {filtered ? (
-                <GitCommitHorizontal size={16} class="muted" />
-              ) : (
-                <Graph node={graph[i]} width={gw} />
-              )}
-              <span class="lsubject clip">{c.subject || '（无标题）'}</span>
-              {c.labels && (
-                <span class="ref clip" title={c.labels}>
-                  {c.labels.replace('HEAD -> ', '')}
+                onClick={(e) => chooseRow(e, c, i)}
+                onContextMenu={(e) => menuAt(e, c)}
+                title={c.subject + '\n' + c.author + ' · ' + date(c.at) + '\n' + c.oid}
+                onKeyDown={(e) => {
+                  if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+                    e.preventDefault()
+                    const n = i + (e.key === 'ArrowUp' ? -1 : 1)
+                    if (rows[n]) {
+                      select(rows[n].oid)
+                      box.current.querySelectorAll('.lrow')[n - start]?.focus()
+                    }
+                  }
+                }}
+              >
+                {filtered ? (
+                  <GitCommitHorizontal size={16} class="muted" />
+                ) : (
+                  <Graph node={graph[i]} width={gw} />
+                )}
+                <span class="lsubject clip">
+                  {multi || marked.includes(c) ? (marked.includes(c) ? '☑ ' : '☐ ') : ''}
+                  {c.subject || '（无标题）'}
                 </span>
-              )}
-              <span class="lhash mono">{c.oid.slice(0, 7)}</span>
-              <span class="lauthor clip">{c.author}</span>
-              <span class="ltime">{when(c.at)}</span>
-            </button>
-          ))}
+                {c.labels && (
+                  <span class={'ref clip ' + (c.labels.includes('tag: ') ? 'tagged' : '')} title={c.labels}>
+                    {c.labels.replace('HEAD -> ', '')}
+                  </span>
+                )}
+                <span class="lhash mono">{c.oid.slice(0, 7)}</span>
+                <span class="lauthor clip">{c.author}</span>
+                <span class="ltime">{when(c.at)}</span>
+              </button>
+            )
+          })}
+          <div style={{ height: Math.max(0, rows.length - windowRows.end) * windowRows.height }} />
           {loading ? (
             <div class="empty">正在加载日志…</div>
           ) : error ? (
@@ -582,13 +724,24 @@ export function LogPanel({ repo, call, initial, prefs, setPrefs, context, act, b
             ['查看变更', FileText, () => inspect(popup.row)],
             ['复制提交哈希', Copy, () => copy(popup.row.oid)],
             ['按作者筛选', Filter, () => navigate('', popup.row.author)],
+            [
+              '与工作区比较',
+              ArrowLeftRight,
+              () => launch({ type: 'compare', from: popup.row.oid, to: 'WORK' }),
+            ],
+            [
+              '与 HEAD 比较',
+              ArrowLeftRight,
+              () => launch({ type: 'compare', from: popup.row.oid, to: 'HEAD' }),
+            ],
+            ['AI 审查此提交', Sparkles, () => launch({ type: 'review', oid: popup.row.oid })],
             ['拣选到当前分支', GitFork, () => command('cherryPick', popup.row)],
             ['还原此提交', RotateCcw, () => command('revert', popup.row)],
           ].map(([label, I, fn], i) => (
             <button
               role="menuitem"
               disabled={
-                i >= 3 &&
+                i >= 6 &&
                 (busy ||
                   !!repo.operation ||
                   repo.changes.length > 0 ||

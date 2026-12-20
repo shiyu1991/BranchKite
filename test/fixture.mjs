@@ -67,5 +67,13 @@ export function fixture(large = false) {
     if (resolve(dir).startsWith(base + sep + '验证 仓库-'))
       rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
   }
-  return { dir, cwd, change, run, clean, first }
+  function seedHistory(count) {
+    let stream = ''
+    for (let i = 0; i < count; i++) {
+      const subject = 'virtual-row-' + i
+      stream += 'commit refs/heads/long-history\ncommitter Test <test@example.invalid> '+(1700000000+i)+' +0000\ndata '+subject.length+'\n'+subject+'\n\n'
+    }
+    cmd(['fast-import','--quiet'], stream)
+  }
+  return { dir, cwd, change, run, clean, first, seedHistory }
 }

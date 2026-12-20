@@ -53,10 +53,21 @@ export async function queryLog(repo, d) {
   const hash = /^[0-9a-f]{4,64}$/i.test(q)
   if (q && !hash) args.push('--grep=' + q)
   if (!hash) args.push('--skip=' + skip, '-n', String(take + 1))
-  const raw = await repo.run([...args, ...target, '--', ...(path ? [path] : [])])
+  const [raw, me] = await Promise.all([
+    repo.run([...args, ...target, '--', ...(path ? [path] : [])]),
+    repo.run(['config', '--get', 'user.name'], { allow: [1] }),
+  ])
   const rows = lines(raw).map((l) => {
     const [oid, parents, author, at, subject, labels] = l.split('\0')
-    return { oid, parents: parents.split(' ').filter(Boolean), author, at: Number(at), subject, labels }
+    return {
+      oid,
+      parents: parents.split(' ').filter(Boolean),
+      author,
+      mine: !!author && author === me.trim(),
+      at: Number(at),
+      subject,
+      labels,
+    }
   })
   const result = hash
     ? rows

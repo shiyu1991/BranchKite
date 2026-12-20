@@ -36,7 +36,7 @@ const display = (s) =>
 export async function git(
   cwd,
   args,
-  { allow = [], index, write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
+  { allow = [], index, sequence, write = false, timeout = 25000, limit = 64 * 1024 * 1024 } = {},
 ) {
   try {
     const { stdout } = await exec(
@@ -52,7 +52,18 @@ export async function git(
       ],
       {
         cwd,
-        env: index ? { ...env, GIT_INDEX_FILE: index } : env,
+        env: sequence
+          ? {
+              ...env,
+              GTB_NODE: process.execPath.replaceAll('\\', '/'),
+              GTB_HELPER: join(import.meta.dirname, 'sequence.mjs').replaceAll('\\', '/'),
+              GTB_SEQUENCE: Buffer.from(JSON.stringify(sequence)).toString('base64'),
+              GIT_SEQUENCE_EDITOR: '"$GTB_NODE" "$GTB_HELPER" todo',
+              GIT_EDITOR: '"$GTB_NODE" "$GTB_HELPER" message',
+            }
+          : index
+            ? { ...env, GIT_INDEX_FILE: index }
+            : env,
         windowsHide: true,
         shell: false,
         maxBuffer: limit,
@@ -169,6 +180,7 @@ function ensure(ok, msg) {
   if (!ok) throw Error(msg)
 }
 export class Repository {
+  #patches = new Map()
   #ticket
   #busy = false
   constructor(root) {
@@ -377,7 +389,7 @@ export class Repository {
         ]
       : [...diffArgs, ...pair]
   }
-  async file({ path, pair, working, blame = false, staged = false }) {
+  async file({ path, pair, working, blame = false, staged = false, space = '', context = 3 }) {
     ensure(
       typeof path === 'string' &&
         path &&
@@ -392,10 +404,22 @@ export class Repository {
       : pair
         ? this.diffCommand(pair)
         : [...diffArgs, ...(staged ? ['--cached'] : [])]
+    ensure(['', 'eol', 'all'].includes(space) && [0, 3, 10, 100000].includes(context), '差异选项无效。')
+    const options = [
+      '-U' + context,
+      ...(space === 'all' ? ['-w'] : space === 'eol' ? ['--ignore-cr-at-eol'] : []),
+    ]
     const args = blame
       ? ['blame', '--date=short', pair?.at(-1) || 'HEAD', '--', path]
-      : [...base, '-p', '--', path]
+      : [...base, '-p', ...options, '--', path]
+    const key = pair && !working && !blame ? JSON.stringify(args) : null
+    if (key && this.#patches.has(key)) return this.#patches.get(key)
     const raw = await this.run(args, { limit: 6 * 1024 * 1024 })
-    return { text: raw.slice(0, 220000), shortened: raw.length > 220000 }
+    const result = { text: raw.slice(0, 220000), shortened: raw.length > 220000 }
+    if (key) {
+      if (this.#patches.size >= 20) this.#patches.delete(this.#patches.keys().next().value)
+      this.#patches.set(key, result)
+    }
+    return result
   }
 }

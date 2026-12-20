@@ -168,7 +168,7 @@ function Diff({ preview, item, choose }) {
     </>
   )
 }
-export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
+export function CommitPane({ launch, repo, call, task, busy, reload, notify, push }) {
   const [style, setStyle] = useState('auto'),
     [history, setHistory] = useState([])
   const [chosen, set] = useState(new Map()),
@@ -402,6 +402,12 @@ export function CommitPane({ repo, call, task, busy, reload, notify, push }) {
             icon={RefreshCw}
             disabled={busy}
             onClick={() => task('正在刷新…', () => reload())}
+          />
+          <Icon
+            icon={Sparkles}
+            title="AI 审查所选差异"
+            disabled={!items.length || blocked || amend}
+            onClick={() => launch({ type: 'review', items, staged: stage, stamp: repo.stamp })}
           />
           {actions.map(([id, icon, label, off]) => (
             <Icon key={id} title={label} icon={icon} disabled={blocked || off} onClick={() => prepare(id)} />
