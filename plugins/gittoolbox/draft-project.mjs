@@ -1,15 +1,16 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { lstatSync, realpathSync } from 'node:fs'
-import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
 const run = promisify(execFile)
 const markerPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 
-// Compile the bundled read-only adapter in a fresh directory. Never run a cached
-// executable from a repository or try to change desktop accessibility settings.
+// Reuse only this process's own build, never an executable found on disk.
+// Every window check still runs in a fresh temporary directory.
+let build
 async function readWindow(marker) {
   if (process.platform !== 'win32') return ''
   const fw = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319')
@@ -17,19 +18,26 @@ async function readWindow(marker) {
   const exe = join(temp, 'ProjectContext.exe')
   try {
     const opts = { cwd: temp, windowsHide: true, timeout: 4000, maxBuffer: 8192, encoding: 'utf8' }
-    const libs = ['WindowsBase', 'UIAutomationClient', 'UIAutomationTypes']
-    await run(
-      join(fw, 'csc.exe'),
-      [
-        '/nologo',
-        '/codepage:65001',
-        '/target:exe',
-        '/out:' + exe,
-        ...libs.map((lib) => '/reference:' + join(fw, 'WPF', lib + '.dll')),
-        join(import.meta.dirname, 'ProjectContext.cs'),
-      ],
-      opts,
-    )
+    const file = join(import.meta.dirname, 'ProjectContext.cs')
+    const source = await readFile(file)
+    if (build?.source.equals(source)) {
+      await writeFile(exe, build.bytes, { flag: 'wx' })
+    } else {
+      const libs = ['WindowsBase', 'UIAutomationClient', 'UIAutomationTypes']
+      await run(
+        join(fw, 'csc.exe'),
+        [
+          '/nologo',
+          '/codepage:65001',
+          '/target:exe',
+          '/out:' + exe,
+          ...libs.map((lib) => '/reference:' + join(fw, 'WPF', lib + '.dll')),
+          file,
+        ],
+        opts,
+      )
+      build = { source, bytes: await readFile(exe) }
+    }
     const { stdout } = await run(exe, [marker], opts)
     return stdout.trim()
   } finally {

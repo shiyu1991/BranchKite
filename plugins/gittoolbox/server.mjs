@@ -19,7 +19,7 @@ import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 
-const version = '1.1.3'
+const version = '1.1.4'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -98,6 +98,40 @@ function workspace(meta, thread) {
   return ''
 }
 const response = (value) => ({ content: [], _meta: { gittoolbox: value } })
+const verifyProject = new Set([
+  'project.check', 'fetch', 'apply', 'trees.apply', 'commit.apply', 'flow.prepare', 'flow.execute',
+  'tasks.execute', 'tasks.tick', 'team.execute', 'organize.execute', 'projects.pin', 'projects.unpin',
+  'updates.install', 'updates.download', 'commit.draftGenerate', 'studio.review',
+])
+
+async function openRepository(slot, meta, data, epoch) {
+  // Rebinding detaches the previous Repository, including all its confirmation tickets.
+  // A slow lookup for an old project must never replace a later selection.
+  if (epoch !== slot.epoch) {
+    slot.epoch = epoch
+    slot.repo = null
+  }
+  const opening = Symbol()
+  slot.opening = opening
+  const observed = workspace(meta, slot.thread)
+  const context = workspace(data.context)
+  const automatic = data.contextChanged ? context : observed || slot.suggested || context
+  let path = data.path || automatic
+  const detect = !path && !data.contextChanged && slot.marker && data.marker === slot.marker
+  if (detect) path = await draftRoot(codexHome(), slot.marker)
+  if (slot.opening !== opening || !path) return response({ select: true })
+  const root = await rootOf(path)
+  if (detect && root !== path) return response({ select: true })
+  const repo = new Repository(root)
+  const initial = await repo.state()
+  if (slot.opening !== opening) throw Error('项目已切换，请重新识别。')
+  slot.repo = repo
+  slot.observed = observed
+  slot.watchWindow = !!detect
+  if (!data.path) slot.suggested = automatic
+  return response(detect ? { ...initial, watchWindow: true } : initial)
+}
+
 async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   const thread = meta.threadId || meta['codex/threadId'] || meta.thread_id || ''
   if (name === 'open_gittoolbox') {
@@ -106,7 +140,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     // This public window marker is never the private session key.
     const marker = !suggested && process.platform === 'win32' ? randomUUID() : undefined
     if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
-    sessions.set(session, { thread, suggested, marker })
+    sessions.set(session, { thread, suggested, marker, epoch: 0 })
     return {
       content: [{ type: 'text', text: 'GitToolBox 已打开，请在面板中检查仓库和操作。' }],
       _meta: { gittoolbox: { session, marker } },
@@ -116,20 +150,22 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
     throw Error('会话失效，请重新打开 GitToolBox。')
   const data = a.data || {}
-  if (a.op === 'open') {
-    let path = data.path || workspace(meta, thread) || slot.suggested || workspace(data.context)
-    const detect = !path && slot.marker && data.marker === slot.marker
-    if (detect) path = await draftRoot(codexHome(), slot.marker)
-    if (!path) return response({ select: true })
-    const root = await rootOf(path)
-    if (detect && root !== path) return response({ select: true })
-    const repo = new Repository(root)
-    const initial = await repo.state()
-    slot.repo = repo
-    return response(initial)
-  }
+  const epoch = data.epoch ?? 0
+  if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error('旧项目请求已失效。')
+  if (a.op === 'open') return openRepository(slot, meta, data, epoch)
   const r = slot.repo
-  if (!r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (epoch !== slot.epoch || !r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (verifyProject.has(a.op) || (a.op === 'lists' && data.groups !== undefined)) {
+    const observed = workspace(meta, thread)
+    const confirmed = !slot.watchWindow || (await draftRoot(codexHome(), slot.marker)) === r.root
+    if (slot.repo !== r) throw Error('工作区已切换，请重新选择项目。')
+    if (!confirmed || observed !== slot.observed) {
+      slot.repo = null
+      slot.suggested = observed
+      return response({ reopen: true })
+    }
+    if (a.op === 'project.check') return response({ ok: true })
+  }
   if (a.op.startsWith('updates.'))
     return response(await updates(r, process.env.CODEX_HOME || codexHome(), a.op.slice(8), data))
   if (a.op.startsWith('tasks.'))

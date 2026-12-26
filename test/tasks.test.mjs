@@ -143,9 +143,13 @@ test('从隔离标签安装包校验下载与过期保护', async (t) => {
   f.run('tag', '-a', 'v1.0.0', '-m', 'annotated')
   f.run('push', 'origin', 'v1.0.0')
   const mirror = f.run('remote', 'get-url', 'origin')
+  let root = f.cwd
+  f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'gittoolbox', version: '1.0.1' }))
   const service = {
-    cli: async () =>
-      JSON.stringify({ marketplaces: [{ name: 'gittoolbox-local', root: join(f.dir, 'old') }] }),
+    cli: async (cmd, op, path) => {
+      if (cmd === 'marketplace' && op === 'add') root = path
+      return JSON.stringify({ marketplaces: [{ name: 'gittoolbox-local', root }] })
+    },
     git: async (...args) =>
       execFileSync(
         'git',
@@ -154,12 +158,21 @@ test('从隔离标签安装包校验下载与过期保护', async (t) => {
       ),
   }
   const api = (op, d = {}) => updates(f.repo, f.dir, op, d, service)
-  const release = (await api('check')).releases[0]
+  assert.deepEqual(await api('local'), { current: 'v1.0.1', local: ['v1.0.1'] })
+  const check = await api('check')
+  assert.equal(check.current, 'v1.0.1')
+  const release = check.releases[0]
   assert.equal(release.version, 'v1.0.0')
   await api('download', release)
   const preview = await api('preview', release)
   f.change('../gittoolbox-releases/v1.0.0/plugins/gittoolbox/panel.html', 'changed')
   await assert.rejects(api('install', preview), /变化/)
+  f.change('../gittoolbox-releases/v1.0.0/plugins/gittoolbox/panel.html', 'test')
+  await api('install', await api('preview', release))
+  assert.deepEqual(await api('local'), { current: 'v1.0.0', local: ['v1.0.1', 'v1.0.0'] })
+  await api('install', await api('preview', { version: 'v1.0.1' }))
+  assert.equal(root, f.cwd)
+  assert.equal((await api('local')).current, 'v1.0.1')
 })
 
 test('压缩只暂存，拣选只引入指定提交', async (t) => {

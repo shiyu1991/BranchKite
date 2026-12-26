@@ -65,7 +65,7 @@ async function plan(repo, d, verify) {
 }
 // Local-only poll. A changed tracked file may still have the same porcelain status.
 async function poll(repo, previous) {
-  const [status, refs] = await Promise.all([
+  const [status, refs, operation, remoteConfig] = await Promise.all([
     repo.run(['status', '--porcelain=v2', '--branch', '--show-stash', '-z', '--untracked-files=all']),
     repo.run([
       'for-each-ref',
@@ -74,6 +74,8 @@ async function poll(repo, previous) {
       'refs/remotes',
       'refs/stash',
     ]),
+    repo.operation(),
+    repo.run(['config', '--null', '--get-regexp', '^remote[.]'], { allow: [1] }),
   ])
   const paths = status
     .split('\0')
@@ -89,7 +91,7 @@ async function poll(repo, previous) {
         }),
       )),
     )
-  const key = sha(JSON.stringify([status, refs, times]))
+  const key = sha(JSON.stringify([status, refs, times, operation, remoteConfig]))
   return { key, state: key !== previous ? await repo.state() : null }
 }
 export async function flow(repo, op, d) {
@@ -131,7 +133,7 @@ export async function flow(repo, op, d) {
       check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
       if (['push', 'pull'].includes(p.action))
         check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
-      if (p.action === 'pull') await backup(repo, p.branch, p.oid)
+      if (p.action === 'pull') await backup(repo, p.source, p.oid)
       if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
       else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })
       else await resolveFile(repo, p)

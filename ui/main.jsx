@@ -29,7 +29,7 @@ import {
   Star,
   LoaderCircle,
 } from 'lucide-preact'
-import { connect, rpc } from './bridge.js'
+import { connect } from './bridge.js'
 import { Icon, BranchTree, Details, HistoryList, Files, Patch, Sync, toggle } from './views.jsx'
 
 const emptyPrefs = { stars: [], flat: false, interval: 5 }
@@ -212,7 +212,8 @@ function Modal({ state: x, close, submit, busy, call }) {
     </div>
   )
 }
-function Panel() {
+function Panel({ connection }) {
+  const { marker: probe, rpc } = connection
   const [issue, setIssue] = useState(null)
   const [hub, setHub] = useState(null),
     [landing, jump] = useState(null)
@@ -229,7 +230,7 @@ function Panel() {
     )
   const [treeStart, startTree] = useState(null)
   const [unbound, setUnbound] = useState(false)
-  const probe = useRef()
+  const [watchWindow, setWatchWindow] = useState(false)
   const [chatRoot, setChatRoot] = useState('')
   const [logScope, scope] = useState('')
   const [quick, setQuick] = useState(false)
@@ -310,11 +311,12 @@ function Panel() {
     }
   }
   function open(path) {
-    const marker = !path && !document.hidden ? probe.current : undefined
+    const marker = !path && !document.hidden ? probe : undefined
     return task(
       marker ? '正在识别当前项目…' : '读取本地仓库…',
       async () => {
         const r = await rpc('open', { path, marker })
+        setWatchWindow(!!r.watchWindow)
         if (r.select) return setUnbound(true)
         setUnbound(false)
         modal(null)
@@ -391,16 +393,33 @@ function Panel() {
       resize(innerWidth >= 760)
     }
     addEventListener('resize', size)
-    const fail = (error) => {
-      working('')
-      modal({ kind: 'error', error: String(error), cancel: false })
-    }
-    connect((marker) => {
-      probe.current = marker
-      open()
-    }, fail).catch((e) => fail(e.message))
+    open()
     return () => removeEventListener('resize', size)
   }, [])
+  useEffect(() => {
+    if (!unbound && !watchWindow) return
+    let running = false
+    async function check() {
+      if (running || document.hidden || gate.current || live.current.dialog?.kind === 'project') return
+      running = true
+      try {
+        if (watchWindow && repo) await call('project.check')
+        else if (probe) await open()
+      } catch {
+        // A changed binding remounts the panel and invalidates outstanding calls.
+      } finally {
+        running = false
+      }
+    }
+    document.addEventListener('visibilitychange', check)
+    if (watchWindow) window.addEventListener('focus', check)
+    const timer = watchWindow && setInterval(check, 15000)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+      if (timer) clearInterval(timer)
+    }
+  }, [unbound, watchWindow, repo?.root])
   useEffect(() => {
     function key(e) {
       if (e.key === 'Escape') {
@@ -605,7 +624,7 @@ function Panel() {
           <header>
             <div class="toolbar">
               <button
-                class="project"
+                class={watchWindow ? 'project gtb-probe-' + probe : 'project'}
                 title={repo.root + '\n选择其他仓库'}
                 disabled={!!busy}
                 onClick={() => project()}
@@ -897,7 +916,7 @@ function Panel() {
         </>
       ) : dialog?.kind !== 'project' ? (
         <div class="welcome">
-          <img class={probe.current ? 'gtb-probe-' + probe.current : undefined} alt="GitToolBox" src={__MARK__} />
+          <img class={probe ? 'gtb-probe-' + probe : undefined} alt="GitToolBox" src={__MARK__} />
           {unbound ? (
             <>
               <h2>未获取到当前项目目录</h2>
@@ -954,4 +973,23 @@ function Panel() {
     </main>
   )
 }
-render(<Panel />, document.getElementById('app'))
+function Host() {
+  const [connection, setConnection] = useState()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    connect((next) => {
+      setError('')
+      setConnection(next)
+    }, setError).catch((e) => setError(e.message))
+  }, [])
+  // Drop all per-project state together, including any open confirmation and timers.
+  if (connection && !error) return <Panel key={connection.id} connection={connection} />
+  return (
+    <div class="welcome">
+      <img alt="GitToolBox" src={__MARK__} />
+      <p>{error || '连接 GitToolBox…'}</p>
+      {error && <button class="primary" onClick={() => location.reload()}>重试</button>}
+    </div>
+  )
+}
+render(<Host />, document.getElementById('app'))

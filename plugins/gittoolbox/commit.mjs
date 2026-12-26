@@ -23,6 +23,9 @@ const ensure = (ok, msg) => {
   if (!ok) throw Error(msg)
 }
 const maxText = 180000
+// A copy has no deletion at its source. A rename owns the deletion, never
+// the contents of a new file that happens to occupy the old name.
+const filePaths = (f) => (f.from && f.xy.includes('R') ? [f.from, f.path] : [f.path])
 function entry(state, path) {
   const f = state.changes.find((c) => c.path === path)
   ensure(f && !path.endsWith('/'), '文件状态已变化或包含嵌套仓库，请刷新。')
@@ -42,7 +45,7 @@ async function temp(repo, fn) {
 }
 const init = (run, s) => run(['read-tree', ...(s.oid ? [s.oid] : ['--empty'])])
 async function preview(repo, state, f, staged) {
-  const paths = f.from ? [f.from, f.path] : [f.path]
+  const paths = filePaths(f)
   if (f.recreated && !staged) {
     const text = await temp(repo, async (run) => {
       await init(run, state)
@@ -137,7 +140,12 @@ async function build(repo, s, d, run, patch) {
   }
   ensure(Array.isArray(items) && (items.length || (d.amend && action === 'commit')), '请勾选要处理的文件。')
   const selected = items.map((item) => entry(s, item.path))
-  const paths = [...new Set(selected.flatMap((f) => (f.from ? [f.from, f.path] : [f.path])))]
+  const chosen = new Set(selected.map((f) => f.path))
+  ensure(
+    !s.changes.some((f) => f.from && f.xy.includes('R') && chosen.has(f.from) && !chosen.has(f.path)),
+    '原路径已被重新创建，请先处理对应的重命名，或同时选择两个文件。',
+  )
+  const paths = [...new Set(selected.flatMap(filePaths))]
   ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, '文件列表过长，请分批操作。')
   ensure(new Set(items.map((i) => i.path)).size === items.length, '请勿重复选择文件。')
   if (action === 'stage')
@@ -150,24 +158,26 @@ async function build(repo, s, d, run, patch) {
     ensure(message && message.length < 12000 && !message.includes('\0'), '请填写有效的提交说明。')
     ensure(!d.amend || s.oid, '没有可修正的提交。')
   }
-  ensure(!selected.some((f) => f.xy === 'AD'), '请先取消暂存新增后又删除的文件。')
+  const deletedAdd = selected.some((f) => f.xy === 'AD')
+  ensure(!deletedAdd || action === 'unstage', '请先取消暂存新增后又删除的文件。')
   const staged = !!d.staged && action === 'commit'
   const partial = items.filter((i) => i.lines)
   ensure(!partial.length || (!staged && ['commit', 'stage'].includes(action)), '此操作仅支持完整文件。')
   await init(run, s)
-  const full = selected
-    .filter((_, i) => !items[i].lines)
-    .flatMap((f) => (f.from ? [f.from, f.path] : [f.path]))
+  const full = selected.filter((_, i) => !items[i].lines)
   if (full.length) {
     if (staged || action === 'unstage') {
       ensure(
         selected.every((f) => ![' ', '?'].includes(f.xy[0])),
         '请只勾选已暂存的文件。',
       )
-      await run(['restore', '--staged', '--source=' + indexTree, '--', ...full])
+      await run(['restore', '--staged', '--source=' + indexTree, '--', ...paths])
     } else {
-      ensure(!selected.some((f) => f.xy === ' D' && f.from), '请先处理重命名文件。')
-      await run(['add', '-A', '--', ...full])
+      const picked = new Set(full.map((f) => f.path))
+      const remove = full.filter((f) => f.from && f.xy.includes('R') && !picked.has(f.from))
+      if (remove.length)
+        await run(['update-index', '--force-remove', '--', ...remove.map((f) => f.from)])
+      await run(['add', '-A', '--', ...picked])
     }
   }
   for (const item of partial) {
@@ -204,7 +214,9 @@ async function build(repo, s, d, run, patch) {
   const summary = {
     commit: d.amend ? '修正上次提交，原提交编号会改变' : '创建本地提交',
     stage: '暂存所选改动',
-    unstage: '取消暂存，保留工作区文件',
+    unstage: deletedAdd
+      ? '取消暂存。部分新增文件已在工作区删除，取消后将移除暂存版本，不会恢复工作区文件。'
+      : '取消暂存，保留工作区文件',
     stash: '储藏所选文件并从工作区移出',
     restore: '撤销所选文件的改动，先保存到 Git 储藏',
   }[action]

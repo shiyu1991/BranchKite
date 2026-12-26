@@ -77,48 +77,60 @@ export async function switchMarket(cli, old, target) {
     throw Error('安装失败，已回退到之前版本。')
   }
 }
+async function marketVersion(root) {
+  const file = join(root, 'plugins', 'gittoolbox', 'plugin.json')
+  const manifest = JSON.parse(await readFile(file, 'utf8'))
+  const version = 'v' + manifest.version
+  check(manifest.name === 'gittoolbox' && valid(version), 'GitToolBox 市场的插件清单无效。')
+  return version
+}
 async function available(home, cli) {
   const data = JSON.parse(await cli('marketplace', 'list', '--json'))
   const root = data.marketplaces.find((x) => x.name === market)?.root
   check(root, '当前没有本地 GitToolBox 市场。')
   const folder = join(home, 'gittoolbox-releases')
-  const previous = await readFile(join(folder, 'previous.json'), 'utf8')
+  const records = await readFile(join(folder, 'previous.json'), 'utf8')
     .then(JSON.parse)
     .catch(() => [])
-  const map = new Map()
-  for (const dir of new Set([
-    dirname(root),
-    folder,
-    ...(Array.isArray(previous) ? previous : []).filter((x) => typeof x === 'string'),
-  ])) {
+  const previous = Array.isArray(records) ? records : []
+  const current = await marketVersion(root)
+  const map = new Map([[current, { path: root }]])
+  // Legacy entries hold parent directories. Source installations need their exact path.
+  const dirs = new Set([dirname(root), folder])
+  for (const item of previous) {
+    if (typeof item === 'string') dirs.add(item)
+    else if (typeof item?.path === 'string' && valid(item.version) && !map.has(item.version)) {
+      if ((await marketVersion(item.path).catch(() => null)) === item.version)
+        map.set(item.version, { path: item.path })
+    }
+  }
+  for (const dir of dirs) {
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
       if (!entry.isDirectory() || !valid(entry.name)) continue
       const path = join(dir, entry.name)
-      try {
-        const manifest = JSON.parse(
-          await readFile(join(path, 'plugins', 'gittoolbox', 'plugin.json'), 'utf8'),
-        )
-        if (manifest.name === 'gittoolbox' && 'v' + manifest.version === entry.name && !map.has(entry.name))
-          map.set(entry.name, { path })
-      } catch {}
+      if (!map.has(entry.name) && (await marketVersion(path).catch(() => null)) === entry.name)
+        map.set(entry.name, { path })
     }
   }
-  return { root, folder, map }
+  return { root, folder, map, current, previous }
 }
 export async function updates(repo, home, op, d, service = tools(home)) {
   const { git, cli } = service
-  const { root, folder, map } = await available(home, cli)
+  const { root, folder, map, current, previous } = await available(home, cli)
   const local = [...map.keys()].sort(newest)
-  if (op === 'local') return { local, current: basename(root) }
+  if (op === 'local') return { local, current }
   if (op === 'install')
     return withWriter(home, async () => {
       const p = pending.get(repo)
-      check(p && d.ticket === p.ticket && p.until > Date.now() && p.root === root, '确认已过期。')
+      check(p && d.ticket === p.ticket && p.until > Date.now() && p.root === root &&
+        p.current === current && map.get(p.version)?.path === p.path, '确认已过期。')
       pending.delete(repo)
       check((await validate(p.path, p.version)) === p.digest, '安装文件已经变化。')
       await mkdir(folder, { recursive: true })
-      if (dirname(root) !== folder)
-        await writeFile(join(folder, 'previous.json'), JSON.stringify([dirname(root)]))
+      if (dirname(root) !== folder || basename(root) !== current) {
+        const saved = [{ path: root, version: current }, ...previous.filter((item) => item?.path !== root)]
+        await writeFile(join(folder, 'previous.json'), JSON.stringify(saved))
+      }
       await switchMarket(cli, root, p.path)
       return { ok: true }
     })
@@ -127,7 +139,7 @@ export async function updates(repo, home, op, d, service = tools(home)) {
     check(item && item.path !== root, '请选择另一个已下载的版本。')
     const digest = await validate(item.path, d.version)
     const ticket = randomUUID()
-    pending.set(repo, { ...item, digest, ticket, version: d.version, root, until: Date.now() + 90000 })
+    pending.set(repo, { ...item, digest, ticket, version: d.version, root, current, until: Date.now() + 90000 })
     return {
       ticket,
       summary: '切换插件市场到 ' + item.path + '，重新安装后请重启 Codex。\n包指纹 ' + digest,
@@ -154,7 +166,7 @@ export async function updates(repo, home, op, d, service = tools(home)) {
     })
     .filter((x) => valid(x.version) && /^[0-9a-f]{40}$/.test(x.oid))
     .sort((a, b) => newest(a.version, b.version))
-  if (op === 'check') return { local, releases, current: basename(root) }
+  if (op === 'check') return { local, releases, current }
   const release = releases.find((x) => x.version === d.version && x.oid === d.oid)
   check(op === 'download' && release && !map.has(d.version), '版本已下载或标签发生变化，请重新检查。')
   await mkdir(folder, { recursive: true })

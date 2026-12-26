@@ -74,6 +74,35 @@ test('空白页只认当前上下文，不能泄露或自动打开其他项目',
   assert.deepEqual(await open({ projectId: randomUUID() }), { select: true })
   assert.equal((await open({}, { path: f.cwd })).root, f.cwd)
 })
+test('复用面板时旧请求、旧票据和已过期的宿主目录不能继续写入', async (t) => {
+  const f = fixture()
+  const other = join(f.dir, 'other')
+  f.run('worktree', 'add', other, 'main')
+  const m = await launch(f)
+  t.after(async () => {
+    await m.close()
+    f.clean()
+  })
+  const call = (op, data, meta = m.meta) =>
+    m.call('gittoolbox_panel', { session: m.session, op, data }, meta)
+  const original = (await call('open', { epoch: 1 }))._meta.gittoolbox
+  const item = original.refs.find(x => x.name === 'develop')
+  const request = { epoch: 1, root: original.root, action: 'switch', stamp: original.stamp, ref: item.ref, oid: item.oid }
+  const { ticket } = (await call('prepare', request))._meta.gittoolbox
+  const changed = { ...m.meta, cwd: other }
+  const refused = await call('apply', { ...request, ticket }, changed)
+  assert.equal(refused._meta?.gittoolbox?.reopen, true)
+  assert.equal(f.run('branch', '--show-current'), 'feature/search')
+  const next = await call('open', { epoch: 2, contextChanged: true, context: { cwd: other } })
+  assert.equal(next._meta.gittoolbox.root, other)
+  assert.ok((await call('open', { epoch: 1 })).isError)
+  assert.ok((await call('apply', { ...request, ticket })).isError)
+  await call('open', { epoch: 3, contextChanged: true, context: { cwd: f.cwd } })
+  assert.ok((await call('apply', { ...request, epoch: 3, ticket })).isError)
+  const missing = await call('open', { epoch: 4, contextChanged: true, context: {} })
+  assert.deepEqual(missing._meta.gittoolbox, { select: true })
+  assert.ok((await call('state', { root: f.cwd, epoch: 4 })).isError)
+})
 test('MCP 面板协议与权限边界', async (t) => {
   const f = fixture(),
     m = await launch(f)

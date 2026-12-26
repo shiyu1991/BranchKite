@@ -192,6 +192,7 @@ function ensure(ok, msg) {
   if (!ok) throw Error(msg)
 }
 export class Repository {
+  #gitDir
   #patches = new Map()
   #ticket
   #busy = false
@@ -262,12 +263,17 @@ export class Repository {
     ensure(rows.length >= take || code === 0, display(error) || '日志查询中断或超时。')
     return rows.join('\n')
   }
+  async operation(refresh = false) {
+    if (refresh || !this.#gitDir)
+      this.#gitDir = (await this.run(['rev-parse', '--absolute-git-dir'])).trimEnd()
+    return Object.entries(messages).find(([file]) => existsSync(join(this.#gitDir, file)))?.[1]
+  }
   async state() {
-    const [refs, branch, head, directory, status, log, remotes] = await Promise.all([
+    const [refs, branch, head, operation, status, log, remotes] = await Promise.all([
       listRefs(this.root),
       this.run(['symbolic-ref', '-q', 'HEAD'], { allow: [1] }),
       this.run(['rev-parse', '-q', '--verify', 'HEAD'], { allow: [1] }),
-      this.run(['rev-parse', '--absolute-git-dir']),
+      this.operation(true),
       this.run(['status', '--porcelain=v1', '-z', '--untracked-files=all']),
       this.run(['reflog', '-n', '125', '--format=%gs', 'HEAD'], { allow: [128] }),
       this.run(['remote']),
@@ -275,7 +281,6 @@ export class Repository {
     const current = branch.trim(),
       oid = head.trim(),
       changes = parseChanges(status)
-    const operation = Object.entries(messages).find(([f]) => existsSync(join(directory.trimEnd(), f)))?.[1]
     return {
       root: this.root,
       project: basename(this.root),

@@ -3,8 +3,53 @@ import assert from 'node:assert/strict'
 import { fixture } from './fixture.mjs'
 import { Repository } from '../plugins/gittoolbox/git.mjs'
 import { commitTool } from '../plugins/gittoolbox/commit.mjs'
-import { chmodSync, writeFileSync, mkdirSync } from 'node:fs'
+import { chmodSync, writeFileSync, mkdirSync, unlinkSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+test('改名后重建原路径，单选改名不得带入重建的文件', async (t) => {
+  const f = fixture(), repo = new Repository(f.cwd)
+  t.after(f.clean)
+  f.run('mv', 'theme.css', 'layout.css')
+  f.change('theme.css', 'unselected\n')
+  const prepare = async (action, paths) => commitTool(repo, 'prepare', {
+    action, items: paths.map(path => ({ path })), message: 'rename', stamp: (await repo.state()).stamp,
+  })
+  await assert.rejects(prepare('commit', ['theme.css']), /重命名/)
+  for (const action of ['stage', 'commit']) {
+    const plan = await prepare(action, ['layout.css'])
+    assert.doesNotMatch(plan.text, /unselected/)
+    await commitTool(repo, 'apply', { ticket: plan.ticket })
+    assert.equal(f.run('ls-files', 'theme.css'), '')
+    assert.equal(readFileSync(join(f.cwd, 'theme.css'), 'utf8'), 'unselected\n')
+  }
+  assert.equal(f.run('status', '--short'), '?? theme.css')
+  assert.equal(f.run('ls-tree', '--name-only', 'HEAD', '--', 'theme.css'), '')
+  assert.equal(f.run('show', 'HEAD:layout.css'), f.run('show', 'HEAD^:theme.css'))
+  f.run('mv', 'layout.css', 'new.css')
+  f.change('layout.css', 'explicitly selected\n')
+  const plan = await prepare('commit', ['layout.css', 'new.css'])
+  await commitTool(repo, 'apply', { ticket: plan.ticket })
+  assert.equal(f.run('show', 'HEAD:layout.css'), 'explicitly selected')
+})
+
+test('新增后删除的 AD 文件可以取消暂存，工作区不复建文件', async (t) => {
+  const f = fixture(), repo = new Repository(f.cwd)
+  t.after(f.clean)
+  for (const orphan of [false, true]) {
+    if (orphan) f.run('switch', '--orphan', 'orphan')
+    f.change('ad.txt', 'only in index\n')
+    f.run('add', 'ad.txt')
+    unlinkSync(join(f.cwd, 'ad.txt'))
+    const state = await repo.state()
+    assert.equal(state.changes[0].xy, 'AD')
+    const data = { items: [{ path: 'ad.txt' }], stamp: state.stamp }
+    const plan = await commitTool(repo, 'prepare', { ...data, action: 'unstage' })
+    assert.match(plan.summary, /删除/)
+    assert.match(plan.text, /only in index/)
+    await commitTool(repo, 'apply', { ticket: plan.ticket })
+    assert.equal(f.run('status', '--short'), '')
+  }
+})
 
 test('提交管理使用隔离的工作树和本地远程', async (t) => {
   const f = fixture(),

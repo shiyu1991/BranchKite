@@ -1,17 +1,53 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.1.3'
+export const version = '1.1.4'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
-let session
+const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
+function projectContext(host = {}) {
+  return Object.fromEntries(projectKeys.filter((k) => host[k] != null).map((k) => [k, host[k]]))
+}
+
 export async function connect(ready, fail) {
   const theme = followHostTheme()
-  app.onhostcontextchanged = theme
+  let session, marker, context, contextChanged = false, epoch = 0
+  function bind() {
+    const id = ++epoch
+    const current = () => {
+      if (id !== epoch) throw Error('项目已切换，旧请求已失效。')
+    }
+    const rpc = async (op, data = {}) => {
+      current()
+      const payload = op === 'open' ? { ...data, context, contextChanged } : data
+      const value = await request(session, op, { ...payload, epoch: id })
+      current()
+      if (value.reopen) {
+        context = {}
+        contextChanged = false
+        bind()
+        throw Error('项目已切换，正在重新识别。')
+      }
+      return value
+    }
+    ready({ id, marker, rpc })
+  }
+  app.onhostcontextchanged = (patch) => {
+    theme(patch)
+    if (!projectKeys.some((k) => Object.hasOwn(patch, k))) return
+    // A project-only notification must not inherit the previous project's cwd.
+    const next = projectContext(patch)
+    if (context && projectKeys.every((k) => context[k] === next[k])) return
+    context = next
+    contextChanged = true
+    if (session) bind()
+  }
   app.ontoolresult = async (result) => {
     const key = result._meta?.gittoolbox?.session
     if (!key) return
     session = key
-    ready(result._meta.gittoolbox.marker)
+    marker = result._meta.gittoolbox.marker
+    context ??= projectContext(app.getHostContext())
+    bind()
   }
   app.ontoolcancelled = () => fail('打开面板的操作已取消。')
   await app.connect()
@@ -20,12 +56,7 @@ export async function connect(ready, fail) {
     if (!session) fail('没有收到会话信息，请从侧边面板重新打开 GitToolBox。')
   }, 9000)
 }
-export async function rpc(op, data = {}) {
-  if (op === 'open' && !data.path) {
-    const host = app.getHostContext() ?? {}
-    const { cwd, workspaceRoot, projectId } = host
-    data = { ...data, context: { cwd, workspaceRoot, projectId } }
-  }
+async function request(session, op, data) {
   const result = await app.callServerTool(
     { name: 'gittoolbox_panel', arguments: { session, op, data } },
     { timeout: op === 'team.execute' || op.startsWith('updates.') || op === 'team.search' ? 120000 : 65000 },

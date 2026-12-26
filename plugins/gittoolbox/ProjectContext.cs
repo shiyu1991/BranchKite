@@ -78,7 +78,12 @@ internal static class ProjectContext
         if (args.Length != 1 || !Guid.TryParseExact(args[0], "D", out markerId)) return 1;
         try
         {
-            var marker = Equal(AutomationElement.ClassNameProperty, "gtb-probe-" + markerId);
+            // During loading the marker is on the logo. Once loaded, use the
+            // project button itself, since UIA can flatten its child image.
+            var token = "gtb-probe-" + markerId;
+            var marker = new OrCondition(
+                Equal(AutomationElement.ClassNameProperty, token),
+                Equal(AutomationElement.ClassNameProperty, "project " + token));
             for (int i = 0; i < 4; ++i)
             {
                 if (i > 0) Thread.Sleep(160);

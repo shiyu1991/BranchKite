@@ -15,7 +15,7 @@ const setup = (t) => {
   return { ...f, r, api, prepare, execute, perform }
 }
 test('首次发布、上游、快进、分叉和变基', async (t) => {
-  const { run, change, prepare, perform, execute } = setup(t)
+  const { run, change, prepare, perform, execute, api } = setup(t)
   const remote = { remote: 'origin', branch: 'topic/new', track: true }
   run('switch', '-c', 'topic/base')
   const p = await prepare('push', remote)
@@ -30,7 +30,11 @@ test('首次发布、上游、快进、分叉和变基', async (t) => {
   run('push', 'origin', 'HEAD:topic/new')
   run('switch', 'topic/base')
   await assert.rejects(prepare('push', remote), /远程/)
+  const beforePull = run('rev-parse', 'HEAD')
   await perform('pull', remote)
+  const recovery = (await api('recovery')).list.find(x => x.name)
+  assert.equal(recovery.name, 'topic/base')
+  assert.equal(recovery.oid, beforePull)
   assert.equal(run('show', 'HEAD:r.md'), 'r')
   run('switch', 'other')
   change('r.md', 'r2')
@@ -106,6 +110,30 @@ test('储藏列表、差异、序号过期、Apply、Pop、分支和删除', asy
   await perform('drop', first)
   assert.equal((await api('stashes')).list.length, 0)
 })
+test('自动刷新检测远程配置和未改变文件的合并操作', async (t) => {
+  const { api, run, remote } = setup(t)
+  const first = await api('poll')
+  run('remote', 'add', 'extra', remote)
+  const added = await api('poll', first)
+  assert.ok(added.state?.remotes.includes('extra'))
+  run('remote', 'set-url', 'extra', remote + '.new')
+  const changed = await api('poll', added)
+  assert.ok(changed.state)
+  run('remote', 'remove', 'extra')
+  assert.deepEqual((await api('poll', changed)).state.remotes, ['origin'])
+  run('switch', '-c', 'empty-merge', 'main')
+  run('commit', '--allow-empty', '-m', 'empty')
+  run('switch', 'feature/search')
+  const old = await api('poll')
+  run('merge', '--no-ff', '--no-commit', 'empty-merge')
+  const merging = await api('poll', old)
+  assert.equal(merging.state?.operation, '合并')
+  assert.equal((await api('poll', merging)).state, null)
+  run('merge', '--abort')
+  const done = await api('poll', merging)
+  assert.ok(done.state && !done.state.operation)
+})
+
 test('自动刷新识别外部修改、二次编辑和切分支', async (t) => {
   const { api, change, run } = setup(t)
   const { key } = await api('poll')

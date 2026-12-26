@@ -125,8 +125,16 @@ try {
         }
       }`)
       assert.deepEqual((await probe(crypto.randomUUID()))._meta.gittoolbox, { select: true })
-      assert.equal((await probe(marker))._meta.gittoolbox.root, fixtureRepo.cwd)
-      console.log('PASS · simulated Windows selector opens the registered root without a chat')
+      const opened = (await probe(marker))._meta.gittoolbox
+      assert.equal(opened.root, fixtureRepo.cwd)
+      assert.equal(opened.watchWindow, true)
+      const verify = () => blankCall('gittoolbox_panel', {
+        session, op: 'project.check', data: { root: opened.root },
+      })
+      assert.ok((await verify())._meta.gittoolbox.ok)
+      writeFileSync(adapter, 'class ProjectContext { static void Main() { System.Console.Write("other"); } }')
+      assert.ok((await verify())._meta.gittoolbox.reopen)
+      console.log('PASS · Windows selector opens a registered root and invalidates it when selection changes')
     } finally {
       writeFileSync(adapter, original)
     }
@@ -202,10 +210,12 @@ try {
   console.log('PASS · team inventory in installed package')
   assert.ok((await query('tasks.board', {})).items.some((x) => x.here))
   assert.ok((await query('projects.pin', {})).items.length)
-  assert.ok((await query('updates.local', {})).current)
+  const versions = await query('updates.local', {})
+  assert.equal(versions.current, 'v1.1.4')
+  assert.ok(versions.local.includes(versions.current))
   console.log('PASS · task overview, pinned projects and local version detection')
   const diagnosis = await query('diagnose', {})
-  assert.equal(diagnosis.version, '1.1.3')
+  assert.equal(diagnosis.version, '1.1.4')
   assert.equal(diagnosis.manifest, diagnosis.version)
   assert.ok((await query('studio.compare', { from: 'refs/heads/main', to: 'HEAD' })).files.length)
   assert.ok((await query('organize.list', {})).list.length)
