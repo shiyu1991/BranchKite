@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { secret, sensitive } from './safety.mjs'
 import { enforce } from './policy.mjs'
 import { generateDraft } from './draft.mjs'
@@ -28,7 +29,7 @@ const maxText = 180000
 const filePaths = (f) => (f.from && f.xy.includes('R') ? [f.from, f.path] : [f.path])
 function entry(state, path) {
   const f = state.changes.find((c) => c.path === path)
-  ensure(f && !path.endsWith('/'), '文件状态已变化或包含嵌套仓库，请刷新。')
+  ensure(f && !path.endsWith('/'), tr('文件状态已变化或包含嵌套仓库，请刷新。'))
   return f
 }
 async function temp(repo, fn) {
@@ -88,7 +89,7 @@ export function selectLines(raw, ids) {
           /^[+-]/.test(lines[i]) &&
           i > lines.findIndex((l) => l.startsWith('@@ ')),
       ),
-    '选区失效。',
+    tr('选区失效。'),
   )
   const start = lines.findIndex((l) => l.startsWith('@@ '))
   const result = lines.slice(0, start).filter((l) => !l.startsWith('index '))
@@ -123,53 +124,53 @@ export function selectLines(raw, ids) {
 }
 async function build(repo, s, d, run, patch) {
   const { items, action } = d
-  ensure(['commit', 'stage', 'unstage', 'stash', 'restore', 'applyStash'].includes(action), '未知操作。')
+  ensure(['commit', 'stage', 'unstage', 'stash', 'restore', 'applyStash'].includes(action), tr('未知操作。'))
   ensure(
     s.current && !s.operation && !s.changes.some((x) => /U|AA|DD/.test(x.xy)),
-    '请先检出本地分支并完成正在进行的 Git 操作。',
+    tr('请先检出本地分支并完成正在进行的 Git 操作。'),
   )
-  ensure(s.stamp === d.stamp, '分支或文件列表已变化，请刷新。')
-  ensure(!d.amend || action === 'commit', '修正参数无效。')
+  ensure(s.stamp === d.stamp, tr('分支或文件列表已变化，请刷新。'))
+  ensure(!d.amend || action === 'commit', tr('修正参数无效。'))
   const indexTree = (await repo.run(['write-tree'])).trim()
   const message = String(d.message || '').trim()
   const base = { action, root: s.root, branch: s.label, stamp: s.stamp, indexTree }
   if (action === 'applyStash') {
-    ensure(!s.changes.length, '应用储藏前请先清理工作区。')
+    ensure(!s.changes.length, tr('应用储藏前请先清理工作区。'))
     const stash = (await repo.run(['rev-parse', '--verify', 'refs/stash'])).trim()
-    return { ...base, stash, summary: '恢复最近的储藏并保留备份 · ' + stash.slice(0, 8) }
+    return { ...base, stash, summary: tr('恢复最近的储藏并保留备份 · ') + stash.slice(0, 8) }
   }
-  ensure(Array.isArray(items) && (items.length || (d.amend && action === 'commit')), '请勾选要处理的文件。')
+  ensure(Array.isArray(items) && (items.length || (d.amend && action === 'commit')), tr('请勾选要处理的文件。'))
   const selected = items.map((item) => entry(s, item.path))
   const chosen = new Set(selected.map((f) => f.path))
   ensure(
     !s.changes.some((f) => f.from && f.xy.includes('R') && chosen.has(f.from) && !chosen.has(f.path)),
-    '原路径已被重新创建，请先处理对应的重命名，或同时选择两个文件。',
+    tr('原路径已被重新创建，请先处理对应的重命名，或同时选择两个文件。'),
   )
   const paths = [...new Set(selected.flatMap(filePaths))]
-  ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, '文件列表过长，请分批操作。')
-  ensure(new Set(items.map((i) => i.path)).size === items.length, '请勿重复选择文件。')
+  ensure(!paths.some((p) => p.includes('\0')) && paths.join(' ').length < 24000, tr('文件列表过长，请分批操作。'))
+  ensure(new Set(items.map((i) => i.path)).size === items.length, tr('请勿重复选择文件。'))
   if (action === 'stage')
     ensure(
       !selected.some((f) => ![' ', '?'].includes(f.xy[0]) && f.xy[1] !== ' '),
-      '该文件有未暂存与已暂存的不同版本，请先提交或取消暂存。',
+      tr('该文件有未暂存与已暂存的不同版本，请先提交或取消暂存。'),
     )
   if (action === 'commit') {
     if (!d.previewOnly) await enforce(repo, s.label, message)
-    ensure(message && message.length < 12000 && !message.includes('\0'), '请填写有效的提交说明。')
-    ensure(!d.amend || s.oid, '没有可修正的提交。')
+    ensure(message && message.length < 12000 && !message.includes('\0'), tr('请填写有效的提交说明。'))
+    ensure(!d.amend || s.oid, tr('没有可修正的提交。'))
   }
   const deletedAdd = selected.some((f) => f.xy === 'AD')
-  ensure(!deletedAdd || action === 'unstage', '请先取消暂存新增后又删除的文件。')
+  ensure(!deletedAdd || action === 'unstage', tr('请先取消暂存新增后又删除的文件。'))
   const staged = !!d.staged && action === 'commit'
   const partial = items.filter((i) => i.lines)
-  ensure(!partial.length || (!staged && ['commit', 'stage'].includes(action)), '此操作仅支持完整文件。')
+  ensure(!partial.length || (!staged && ['commit', 'stage'].includes(action)), tr('此操作仅支持完整文件。'))
   await init(run, s)
   const full = selected.filter((_, i) => !items[i].lines)
   if (full.length) {
     if (staged || action === 'unstage') {
       ensure(
         selected.every((f) => ![' ', '?'].includes(f.xy[0])),
-        '请只勾选已暂存的文件。',
+        tr('请只勾选已暂存的文件。'),
       )
       await run(['restore', '--staged', '--source=' + indexTree, '--', ...paths])
     } else {
@@ -182,7 +183,7 @@ async function build(repo, s, d, run, patch) {
   }
   for (const item of partial) {
     const p = await preview(repo, s, entry(s, item.path), false)
-    ensure(p.partial && p.hash === item.hash, '代码已变化，请重新选择代码块。')
+    ensure(p.partial && p.hash === item.hash, tr('代码已变化，请重新选择代码块。'))
     await writeFile(patch, selectLines(p.text, item.lines))
     await run(['apply', '--cached', '--recount', '--whitespace=nowarn', patch])
   }
@@ -191,34 +192,34 @@ async function build(repo, s, d, run, patch) {
   const patchText = await run([...diff, '--cached', '--patch'])
   const risks = paths.filter((p) => sensitive.test(p))
   if (patchText.split('\n').some((line) => line.startsWith('+') && secret(line)))
-    risks.push('新增内容疑似包含访问密钥')
+    risks.push(tr('新增内容疑似包含访问密钥'))
   if (action === 'commit') {
-    ensure(d.amend || raw.trim(), '所选内容没有有效改动。')
+    ensure(d.amend || raw.trim(), tr('所选内容没有有效改动。'))
     if (!staged)
       ensure(
         !selected.some((f) => f.xy[0] !== ' ' && f.xy[0] !== '?' && f.xy[1] !== ' '),
-        '包含部分暂存文件，请选“仅暂存内容”或先整理暂存区。',
+        tr('包含部分暂存文件，请选“仅暂存内容”或先整理暂存区。'),
       )
   }
   if (['stash', 'restore'].includes(action)) {
-    ensure(s.oid, '首次提交后才能储藏。')
+    ensure(s.oid, tr('首次提交后才能储藏。'))
     ensure(
       !s.changes.some((f) => ![' ', '?'].includes(f.xy[0]) && !paths.includes(f.path)),
-      '存在未选中的暂存文件，请先提交或取消暂存后再储藏。',
+      tr('存在未选中的暂存文件，请先提交或取消暂存后再储藏。'),
     )
     ensure(
       !selected.some((f) => f.from || f.xy === 'AD' || f.recreated),
-      '请先处理重命名或新增后删除的文件。',
+      tr('请先处理重命名或新增后删除的文件。'),
     )
   }
   const summary = {
-    commit: d.amend ? '修正上次提交，原提交编号会改变' : '创建本地提交',
-    stage: '暂存所选改动',
+    commit: d.amend ? tr('修正上次提交，原提交编号会改变') : tr('创建本地提交'),
+    stage: tr('暂存所选改动'),
     unstage: deletedAdd
-      ? '取消暂存。部分新增文件已在工作区删除，取消后将移除暂存版本，不会恢复工作区文件。'
-      : '取消暂存，保留工作区文件',
-    stash: '储藏所选文件并从工作区移出',
-    restore: '撤销所选文件的改动，先保存到 Git 储藏',
+      ? tr('取消暂存。部分新增文件已在工作区删除，取消后将移除暂存版本，不会恢复工作区文件。')
+      : tr('取消暂存，保留工作区文件'),
+    stash: tr('储藏所选文件并从工作区移出'),
+    restore: tr('撤销所选文件的改动，先保存到 Git 储藏'),
   }[action]
   return {
     ...base,
@@ -253,8 +254,8 @@ async function execute(repo, plan, run) {
       ...paths,
     ])
     const now = (await repo.run(['rev-parse', '--verify', 'refs/stash'])).trim()
-    ensure(now !== existing, '储藏未生成，请检查工作区。')
-    return { notice: '已保存到储藏 ' + now.slice(0, 8) }
+    ensure(now !== existing, tr('储藏未生成，请检查工作区。'))
+    return { notice: tr('已保存到储藏 ') + now.slice(0, 8) }
   } else if (action === 'unstage') {
     if (plan.old) await git(['restore', '--staged', '--source=' + plan.old, '--', ...paths])
     else await git(['rm', '--cached', '-q', '--', ...paths])
@@ -264,16 +265,16 @@ async function execute(repo, plan, run) {
     await run(['commit', ...(plan.amend ? ['--amend'] : []), '-m', plan.message], { timeout: 55000 })
     const oid = (await repo.run(['rev-parse', 'HEAD'])).trim()
     try {
-      ensure((await repo.run(['rev-parse', 'HEAD^{tree}'])).trim() === tree, '钩子修改了提交内容')
-      ensure((await repo.run(['write-tree'])).trim() === plan.indexTree, '暂存区被其他操作修改')
+      ensure((await repo.run(['rev-parse', 'HEAD^{tree}'])).trim() === tree, tr('钩子修改了提交内容'))
+      ensure((await repo.run(['write-tree'])).trim() === plan.indexTree, tr('暂存区被其他操作修改'))
       if (!plan.staged && paths.length) await git(['reset', '--quiet', oid, '--', ...paths])
     } catch (e) {
-      throw Error('已提交 ' + oid.slice(0, 8) + '，请检查暂存区，勿重复提交。' + e.message)
+      throw Error(tr('已提交 ') + oid.slice(0, 8) + tr('，请检查暂存区，勿重复提交。') + e.message)
     }
-    return { oid, notice: '已提交 ' + oid.slice(0, 8) }
+    return { oid, notice: tr('已提交 ') + oid.slice(0, 8) }
   }
   return {
-    notice: action === 'applyStash' ? '已恢复储藏，备份仍保留' : action === 'stage' ? '已暂存' : '已取消暂存',
+    notice: action === 'applyStash' ? tr('已恢复储藏，备份仍保留') : action === 'stage' ? tr('已暂存') : tr('已取消暂存'),
   }
 }
 export async function commitTool(repo, op, data) {
@@ -281,7 +282,7 @@ export async function commitTool(repo, op, data) {
     const saved = drafts.get(repo)
     const send = op === 'draftGenerate'
     if (send) {
-      ensure(saved && saved.ticket === data.ticket && Date.now() < saved.until, '草稿预览已失效。')
+      ensure(saved && saved.ticket === data.ticket && Date.now() < saved.until, tr('草稿预览已失效。'))
       drafts.delete(repo)
     }
     const input = send
@@ -295,8 +296,8 @@ export async function commitTool(repo, op, data) {
           previewOnly: true,
         }
     const p = await temp(repo, async (run, patch) => build(repo, await repo.state(), input, run, patch))
-    ensure(!p.shortened && p.text.length <= 48000, '选中内容过大，请减少文件或代码块。')
-    ensure(!p.risks.length && !secret(p.text), '差异包含疑似敏感内容，已停止 AI 起草。')
+    ensure(!p.shortened && p.text.length <= 48000, tr('选中内容过大，请减少文件或代码块。'))
+    ensure(!p.risks.length && !secret(p.text), tr('差异包含疑似敏感内容，已停止 AI 起草。'))
     p.examples = p.old
       ? (await repo.run(['log', '-5', '--format=%s', p.old]))
           .trim()
@@ -305,12 +306,12 @@ export async function commitTool(repo, op, data) {
           .map((v) => v.slice(0, 120))
       : []
     if (send) {
-      ensure(JSON.stringify(saved.p) === JSON.stringify(p), '内容已变化，请重新预览。')
+      ensure(JSON.stringify(saved.p) === JSON.stringify(p), tr('内容已变化，请重新预览。'))
       return generateDraft(p, data.style)
     }
     const ticket = randomUUID()
     drafts.set(repo, { ticket, p, input, until: Date.now() + 90000 })
-    return { ...p, action: 'ai', summary: '审阅 AI 起草内容', ticket }
+    return { ...p, action: 'ai', summary: tr('审阅 AI 起草内容'), ticket }
   }
   if (op === 'last') return { message: (await repo.run(['log', '-1', '--format=%B'])).trim() }
   if (op === 'file') {
@@ -324,15 +325,15 @@ export async function commitTool(repo, op, data) {
     pending.set(repo, { key, data, p, until: Date.now() + 90000 })
     return { ...p, ticket: key }
   }
-  ensure(op === 'apply', '未知操作。')
+  ensure(op === 'apply', tr('未知操作。'))
   return repo.exclusive(async () => {
     const saved = pending.get(repo)
-    ensure(saved && saved.key === data.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+    ensure(saved && saved.key === data.ticket && saved.until > Date.now(), tr('确认已失效，请重新预览。'))
     pending.delete(repo)
     return temp(repo, async (run, patch) => {
       const check = await build(repo, await repo.state(), saved.data, run, patch)
-      ensure(JSON.stringify(check) === JSON.stringify(saved.p), '内容或暂存区已更新，请重新预览。')
-      ensure(!check.risks?.length || data.ack === true, '请先核实敏感内容。')
+      ensure(JSON.stringify(check) === JSON.stringify(saved.p), tr('内容或暂存区已更新，请重新预览。'))
+      ensure(!check.risks?.length || data.ack === true, tr('请先核实敏感内容。'))
       return execute(repo, check, run)
     })
   })

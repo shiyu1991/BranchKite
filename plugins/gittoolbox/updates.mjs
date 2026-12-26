@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { withWriter } from './safety.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -29,16 +30,16 @@ function tools(home) {
 async function validate(root, version) {
   const dir = join(root, 'plugins', 'gittoolbox')
   for (const p of [root, join(root, '.agents'), join(root, '.agents', 'plugins'), join(root, 'plugins'), dir])
-    check((await lstat(p)).isDirectory(), '不是有效的更新目录。')
+    check((await lstat(p)).isDirectory(), tr('不是有效的更新目录。'))
   const config = JSON.parse(await readFile(join(dir, 'plugin.json'), 'utf8'))
-  check('v' + config.version === version && config.name === 'gittoolbox', '目录与插件版本不匹配。')
+  check('v' + config.version === version && config.name === 'gittoolbox', tr('目录与插件版本不匹配。'))
   const digest = createHash('sha256')
   async function visit(path) {
     const st = await lstat(path)
-    check(!st.isSymbolicLink(), '更新包不能包含符号链接。')
+    check(!st.isSymbolicLink(), tr('更新包不能包含符号链接。'))
     if (st.isDirectory()) for (const name of (await readdir(path)).sort()) await visit(join(path, name))
     else {
-      check(st.isFile() && st.size <= 8000000, '更新文件不是普通文件或过大。')
+      check(st.isFile() && st.size <= 8000000, tr('更新文件不是普通文件或过大。'))
       digest.update(JSON.stringify([path.slice(root.length), st.size])).update(await readFile(path))
     }
   }
@@ -52,10 +53,10 @@ async function validate(root, version) {
       configMarket.plugins?.length === 1 &&
       configMarket.plugins[0].name === 'gittoolbox' &&
       configMarket.plugins[0].source?.path === './plugins/gittoolbox',
-    '市场入口不匹配。',
+    tr('市场入口不匹配。'),
   )
   for (const name of ['server.mjs', 'panel.html', 'mcp.json'])
-    check((await lstat(join(dir, name))).isFile(), '缺少安装文件')
+    check((await lstat(join(dir, name))).isFile(), tr('缺少安装文件'))
   return digest.digest('hex')
 }
 export async function switchMarket(cli, old, target) {
@@ -72,22 +73,22 @@ export async function switchMarket(cli, old, target) {
       await cli('marketplace', 'remove', market).catch(() => {})
       await add(old)
     } catch {
-      throw Error('安装失败且自动回退未完成，请用保留目录重新安装：' + old)
+      throw Error(tr('安装失败且自动回退未完成，请用保留目录重新安装：') + old)
     }
-    throw Error('安装失败，已回退到之前版本。')
+    throw Error(tr('安装失败，已回退到之前版本。'))
   }
 }
 async function marketVersion(root) {
   const file = join(root, 'plugins', 'gittoolbox', 'plugin.json')
   const manifest = JSON.parse(await readFile(file, 'utf8'))
   const version = 'v' + manifest.version
-  check(manifest.name === 'gittoolbox' && valid(version), 'BranchKite 市场的插件清单无效。')
+  check(manifest.name === 'gittoolbox' && valid(version), tr('BranchKite 市场的插件清单无效。'))
   return version
 }
 async function available(home, cli) {
   const data = JSON.parse(await cli('marketplace', 'list', '--json'))
   const root = data.marketplaces.find((x) => x.name === market)?.root
-  check(root, '当前没有本地 BranchKite 市场。')
+  check(root, tr('当前没有本地 BranchKite 市场。'))
   const folder = join(home, 'gittoolbox-releases')
   const records = await readFile(join(folder, 'previous.json'), 'utf8')
     .then(JSON.parse)
@@ -123,9 +124,9 @@ export async function updates(repo, home, op, d, service = tools(home)) {
     return withWriter(home, async () => {
       const p = pending.get(repo)
       check(p && d.ticket === p.ticket && p.until > Date.now() && p.root === root &&
-        p.current === current && map.get(p.version)?.path === p.path, '确认已过期。')
+        p.current === current && map.get(p.version)?.path === p.path, tr('确认已过期。'))
       pending.delete(repo)
-      check((await validate(p.path, p.version)) === p.digest, '安装文件已经变化。')
+      check((await validate(p.path, p.version)) === p.digest, tr('安装文件已经变化。'))
       await mkdir(folder, { recursive: true })
       if (dirname(root) !== folder || basename(root) !== current) {
         const saved = [{ path: root, version: current }, ...previous.filter((item) => item?.path !== root)]
@@ -136,13 +137,13 @@ export async function updates(repo, home, op, d, service = tools(home)) {
     })
   if (op === 'preview') {
     const item = map.get(d.version)
-    check(item && item.path !== root, '请选择另一个已下载的版本。')
+    check(item && item.path !== root, tr('请选择另一个已下载的版本。'))
     const digest = await validate(item.path, d.version)
     const ticket = randomUUID()
     pending.set(repo, { ...item, digest, ticket, version: d.version, root, current, until: Date.now() + 90000 })
     return {
       ticket,
-      summary: '切换插件市场到 ' + item.path + '，重新安装后请重启 Codex。\n包指纹 ' + digest,
+      summary: tr('切换插件市场到 ') + item.path + tr('，重新安装后请重启 Codex。\n包指纹 ') + digest,
     }
   }
   const raw = await git('ls-remote', '--tags', origin, 'refs/tags/v*')
@@ -168,14 +169,14 @@ export async function updates(repo, home, op, d, service = tools(home)) {
     .sort((a, b) => newest(a.version, b.version))
   if (op === 'check') return { local, releases, current }
   const release = releases.find((x) => x.version === d.version && x.oid === d.oid)
-  check(op === 'download' && release && !map.has(d.version), '版本已下载或标签发生变化，请重新检查。')
+  check(op === 'download' && release && !map.has(d.version), tr('版本已下载或标签发生变化，请重新检查。'))
   await mkdir(folder, { recursive: true })
   const stage = await mkdtemp(join(folder, 'download-'))
   try {
     const cache = join(stage, 'source')
     await git('clone', '--quiet', '--no-checkout', '--depth=1', '--branch', release.version, origin, cache)
     const oid = (await git('-C', cache, 'rev-parse', 'HEAD')).trim()
-    check(oid === release.oid, '下载提交与标签不符。')
+    check(oid === release.oid, tr('下载提交与标签不符。'))
     const packageRoot = join(stage, 'release')
     const entries = (
       await git('-C', cache, 'ls-tree', '-r', '-z', oid, '--', '.agents/plugins', 'plugins/gittoolbox')
@@ -184,7 +185,7 @@ export async function updates(repo, home, op, d, service = tools(home)) {
       .filter(Boolean)
     for (const item of entries) {
       const match = /^100(?:644|755) blob ([\da-f]+)\t([a-zA-Z0-9_.\/-]+)$/.exec(item)
-      check(match && !match[2].split('/').includes('..'), '不支持的包内容。')
+      check(match && !match[2].split('/').includes('..'), tr('不支持的包内容。'))
       const path = join(packageRoot, match[2])
       await mkdir(dirname(path), { recursive: true })
       await writeFile(path, await git('-C', cache, 'cat-file', 'blob', match[1]), { flag: 'wx' })

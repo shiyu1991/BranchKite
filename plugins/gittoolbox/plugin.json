@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gittoolbox",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "description": "BranchKite brings Git branches, commit history and worktrees into the Codex side panel.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "BranchKite",
-        "shortDescription": "任务与会话、工作树预演、开发快照、多仓库和 GitHub / GitLab 协作。",
-        "longDescription": "为 Codex 本地项目提供独立的 Git 分支面板。支持三栏日志、历史筛选、文件追溯、拣选与还原、选择性提交和推送预览。",
+        "shortDescription": "Git branches, history and worktrees · 分支、提交历史与工作树",
+        "longDescription": "Manage Git projects in Codex. Browse history and diffs, select lines to commit, preview pushes and collaborate on GitHub or GitLab. 在 Codex 管理项目、浏览历史和差异、按行提交、预览推送，并通过 GitHub 或 GitLab 协作。",
         "category": "Developer Tools",
         "capabilities": [
           "Interactive",
@@ -16,7 +16,8 @@
           "Write"
         ],
         "defaultPrompt": [
-          "打开 BranchKite"
+          "打开 BranchKite",
+          "Open BranchKite"
         ],
         "brandColor": "#1568D4",
         "composerIcon": "./mark.svg",

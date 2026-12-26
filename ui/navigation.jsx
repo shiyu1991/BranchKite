@@ -1,3 +1,4 @@
+import { tr, locale } from './i18n.js'
 import { useState, useEffect } from 'preact/hooks'
 import { RefreshCw, GitBranch, Cloud, History } from 'lucide-preact'
 import { Icon, when } from './views.jsx'
@@ -50,34 +51,34 @@ export function BranchBrowser({ repo, call, busy, prepare, act }) {
   return (
     <>
       <div class="flowline">
-        <select aria-label="远程仓库" value={remote} onChange={(e) => select(e.target.value)}>
-          <option value="">本地分支</option>
+        <select aria-label={tr("远程仓库")} value={remote} onChange={(e) => select(e.target.value)}>
+          <option value="">{tr('本地分支')}</option>
           {repo.remotes.map((r) => (
             <option value={r}>{r}</option>
           ))}
         </select>
-        <select aria-label="排列分支" value={sort} onChange={(e) => order(e.target.value)}>
-          <option value="name">分支名称</option>
-          <option value="at">最近提交</option>
-          <option value="author">提交作者</option>
+        <select aria-label={tr("排列分支")} value={sort} onChange={(e) => order(e.target.value)}>
+          <option value="name">{tr('分支名称')}</option>
+          <option value="at">{tr('最近提交')}</option>
+          <option value="author">{tr('提交作者')}</option>
         </select>
-        {remote && <Icon title="重新查询服务器" icon={RefreshCw} onClick={() => bump(rev + 1)} />}
+        {remote && <Icon title={tr("重新查询服务器")} icon={RefreshCw} onClick={() => bump(rev + 1)} />}
       </div>
       <div class="flowline">
-        <input placeholder="分支、作者或提交编号" value={q} onInput={(e) => search(e.target.value)} />
+        <input placeholder={tr("分支、作者或提交编号")} value={q} onInput={(e) => search(e.target.value)} />
       </div>
       <div class="flowline muted">
         {remote ? (
           <label>
-            <input type="checkbox" checked={only} onChange={() => filter(!only)} /> 仅未抓取或有更新
+            <input type="checkbox" checked={only} onChange={() => filter(!only)} />{tr(' 仅未抓取或有更新')}
           </label>
         ) : (
-          '本地分支'
+          tr('本地分支')
         )}
         <i />
-        {items.length} 项
+        {items.length}{tr(' 项')}
       </div>
-      {remote && !data && <p class="pads">正在查询服务器…</p>}
+      {remote && !data && <p class="pads">{tr('正在查询服务器…')}</p>}
       {data?.error && <div class="failure">{data.error}</div>}
       {items.slice(0, limit).map(({ ref, oid, name, saved, latest }) => {
         const IconType = remote ? Cloud : GitBranch
@@ -93,30 +94,30 @@ export function BranchBrowser({ repo, call, busy, prepare, act }) {
                   ? [
                       saved.author,
                       when(saved.at),
-                      saved.occupied ? (ref === repo.current ? '当前' : '工作树占用') : '',
+                      saved.occupied ? (ref === repo.current ? tr('当前') : tr('工作树占用')) : '',
                       saved.up ? '↑' + saved.ahead + ' ↓' + saved.behind : '',
                     ]
                       .filter(Boolean)
                       .join(' · ')
                   : saved
-                    ? '服务器已变化'
-                    : '未抓取'}
+                    ? tr('服务器已变化')
+                    : tr('未抓取')}
               </small>
             </div>
             {remote && !latest && (
               <button class="link" disabled={busy} onClick={() => prepare('download', params)}>
-                抓取
+                {tr('抓取')}
               </button>
             )}
             {remote && !locals.has(name) && (
               <button class="link" disabled={busy} onClick={() => prepare('downloadSwitch', params)}>
-                {latest ? '检出' : '抓取并检出'}
+                {latest ? tr('检出') : tr('抓取并检出')}
               </button>
             )}
-            {remote && locals.has(name) && <small class="muted">已有本地</small>}
+            {remote && locals.has(name) && <small class="muted">{tr('已有本地')}</small>}
             {!remote && ref !== repo.current && !saved.occupied && (
               <button class="link" disabled={busy} onClick={() => act('switch', saved)}>
-                检出
+                {tr('检出')}
               </button>
             )}
           </div>
@@ -124,7 +125,7 @@ export function BranchBrowser({ repo, call, busy, prepare, act }) {
       })}
       {items.length > limit && (
         <button class="link pads" onClick={() => more(limit + 100)}>
-          显示更多
+          {tr('显示更多')}
         </button>
       )}
     </>
@@ -138,17 +139,17 @@ export function Recovery({ repo, call, busy, prepare }) {
   return (
     <>
       <div class="flowline">
-        <input placeholder="搜索恢复点或 HEAD 日志" value={q} onInput={(e) => search(e.target.value)} />
+        <input placeholder={tr("搜索恢复点或 HEAD 日志")} value={q} onInput={(e) => search(e.target.value)} />
       </div>
       <div class="flowline">
-        <span class="muted">撤销后保留暂存内容</span>
+        <span class="muted">{tr('撤销后保留暂存内容')}</span>
         <i />
         <button disabled={busy} class="link" onClick={() => prepare('undo')}>
-          撤销上次提交…
+          {tr('撤销上次提交…')}
         </button>
       </div>
       {!data ? (
-        <p class="pads">读取中…</p>
+        <p class="pads">{tr('读取中…')}</p>
       ) : data.error ? (
         <p class="failure">{data.error}</p>
       ) : (
@@ -159,9 +160,9 @@ export function Recovery({ repo, call, busy, prepare }) {
               <div class="navrow">
                 <History size={14} />
                 <div class="navdesc">
-                  <b>{x.name ? '恢复点 · ' + x.name : x.title}</b>
+                  <b>{x.name ? tr('恢复点 · ') + x.name : x.title}</b>
                   <small>
-                    {x.oid.slice(0, 9)} · {x.name ? new Date(x.at).toLocaleString() + ' · ' + x.title : x.ref}
+                    {x.oid.slice(0, 9)} · {x.name ? new Date(x.at).toLocaleString(locale()) + ' · ' + x.title : x.ref}
                   </small>
                 </div>
                 <button
@@ -172,18 +173,18 @@ export function Recovery({ repo, call, busy, prepare }) {
                     write(x.name || 'restore/' + x.oid.slice(0, 8))
                   }}
                 >
-                  恢复为分支
+                  {tr('恢复为分支')}
                 </button>
               </div>
               {item === x && (
                 <div class="flowline">
-                  <input value={name} placeholder="新分支名称" onInput={(e) => write(e.target.value)} />
+                  <input value={name} placeholder={tr("新分支名称")} onInput={(e) => write(e.target.value)} />
                   <button
                     class="link"
                     disabled={busy || !name.trim()}
                     onClick={() => prepare('recover', { oid: x.oid, name: name.trim() })}
                   >
-                    预览恢复
+                    {tr('预览恢复')}
                   </button>
                 </div>
               )}
@@ -209,7 +210,7 @@ export function Delta({ repo, call, open }) {
   )
   if (!data || data.error || data.unavailable) return null
   return (
-    <button class="delta" aria-label="查看已跟踪文件行数统计" title="查看已跟踪文件行数统计" onClick={open}>
+    <button class="delta" aria-label={tr("查看已跟踪文件行数统计")} title={tr("查看已跟踪文件行数统计")} onClick={open}>
       <span class="good">+{data.plus}</span>
       <span class="minus">−{data.minus}</span>
     </button>
@@ -230,13 +231,13 @@ export function Stats({ repo, call }) {
     [repo],
   )
   return !data ? (
-    <p class="pads">计算中…</p>
+    <p class="pads">{tr('计算中…')}</p>
   ) : data.error ? (
     <p class="failure">{data.error}</p>
   ) : (
     <>
       <div class="flowline">
-        工作区与 HEAD · {data.binary} 个二进制文件 · 未计入 {data.untracked} 个未跟踪文件
+        {tr('工作区与 HEAD · ')}{data.binary}{tr(' 个二进制文件 · 未计入 ')}{data.untracked}{tr(' 个未跟踪文件')}
       </div>
       {data.files?.map((x) => (
         <div class="navrow">

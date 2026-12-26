@@ -1,4 +1,6 @@
+import { tr } from './i18n.js'
 import { useMemo, useState, useEffect, useRef } from 'preact/hooks'
+import { DiffColumns } from './columns.jsx'
 
 // Bound token alignment cost for generated and minified lines.
 function highlight(a, b) {
@@ -127,39 +129,40 @@ export function RichDiff({ model, call }) {
     <>
       <div class="dtools">
         <button class="link" onClick={() => split(!side)}>
-          {side ? '统一视图' : '并排视图'}
+          {side ? tr('统一视图') : tr('并排视图')}
         </button>
         {call && (
           <>
-            <select aria-label="空白处理" value={space} onChange={(e) => ignore(e.target.value)}>
-              <option value="">全部差异</option>
-              <option value="eol">忽略 CRLF</option>
-              <option value="all">忽略空白</option>
+            <select aria-label={tr("空白处理")} value={space} onChange={(e) => ignore(e.target.value)}>
+              <option value="">{tr('全部差异')}</option>
+              <option value="eol">{tr('忽略 CRLF')}</option>
+              <option value="all">{tr('忽略空白')}</option>
             </select>
-            <select aria-label="差异上下文" value={context} onChange={(e) => expand(+e.target.value)}>
+            <select aria-label={tr("差异上下文")} value={context} onChange={(e) => expand(+e.target.value)}>
               {[0, 3, 10, 100000].map((x) => (
-                <option value={x}>{x === 100000 ? '全部上下文' : x + ' 行上下文'}</option>
+                <option value={x}>{x === 100000 ? tr('全部上下文') : x + tr(' 行上下文')}</option>
               ))}
             </select>
           </>
         )}
         <i />
-        <button disabled={!hunks} aria-label="上一处差异" onClick={() => move(-1)}>
+        <button disabled={!hunks} aria-label={tr("上一处差异")} onClick={() => move(-1)}>
           ↑
         </button>
         <small>
           {active}/{hunks}
         </small>
-        <button disabled={!hunks} aria-label="下一处差异" onClick={() => move(1)}>
+        <button disabled={!hunks} aria-label={tr("下一处差异")} onClick={() => move(1)}>
           ↓
         </button>
       </div>
+      <DiffColumns split={side && !!rows.length}>
       <div class="patch scroll proPatch" ref={box}>
         {!result
-          ? '读取中…'
+          ? tr('读取中…')
           : result.error ||
             (!rows.length
-              ? '暂无文本差异'
+              ? tr('暂无文本差异')
               : rows.map((r) =>
                   r.header ? (
                     <div class={r.hunk ? 'hunk' : 'meta'} data-hunk={r.hunk}>
@@ -179,8 +182,9 @@ export function RichDiff({ model, call }) {
                     <Cell number={r.a} other={r.b} value={r.left} />
                   ),
                 ))}
-        {result?.shortened && <div class="warn">内容过长，仅显示部分差异。</div>}
+        {result?.shortened && <div class="warn">{tr('内容过长，仅显示部分差异。')}</div>}
       </div>
+      </DiffColumns>
     </>
   )
 }

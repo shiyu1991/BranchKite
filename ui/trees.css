@@ -9,8 +9,8 @@
   flex: 1;
 }
 .wtList {
-  flex: 0 0 clamp(295px, 38%, 480px);
-  border-right: 1px solid var(--border);
+  flex: 0 0 clamp(220px, var(--treeLeft, 245px), 55%);
+  background: var(--soft);
 }
 .wtbar,
 .wtline,
@@ -27,13 +27,9 @@
   border-bottom: 1px solid var(--border);
 }
 .wtNew {
-  padding: 5px 10px;
-  background: var(--button);
-  color: var(--button-text);
-  font-weight: 550;
-}
-.wtNew:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--button) 90%, var(--button-text));
+  color: var(--blue);
+  padding: 4px 6px;
+  font-weight: 500;
 }
 .wtSearch {
   padding: 9px;
@@ -50,7 +46,7 @@
   align-items: stretch;
   gap: 5px;
   text-align: left;
-  padding: 11px 13px;
+  padding: 8px 10px;
   border-radius: 0;
   border-bottom: 1px solid var(--border);
 }
@@ -70,16 +66,33 @@
 .wtFoot {
   padding: 12px 14px;
 }
-.wtInfo .buttons,
 .wtSubject {
   margin: 10px 0;
 }
 .wtInfo .wtSubject {
   overflow-wrap: anywhere;
 }
-.wtInfo .buttons button {
-  flex: 1;
+.wtActions {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 0;
 }
+.wtCurrent {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 4px;
+  padding-left: 9px;
+  border-left: 1px solid var(--border);
+}
+.wtCurrent svg {
+  color: var(--green);
+}
+.wtInfo .path { min-width: 0; }
+.wtList .search { margin-right: 0; }
+.wtList .wtSearch select { max-width: 40%; }
 .wtHint {
   color: var(--amber);
   background: var(--soft);
@@ -138,6 +151,7 @@
   }
 }
 @media (max-width: 730px) {
+  .wt > .paneDivider { display: none; }
   .wtList {
     flex: 1;
     border: 0;
@@ -173,6 +187,4 @@
   background: var(--soft);
   font-size: 12px;
 }
-.wtInfo .buttons button.icon {
-  flex: 0 0 24px;
-}
+.wtActions .icon { width: 24px; }

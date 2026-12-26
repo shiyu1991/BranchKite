@@ -3,6 +3,32 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { Repository, rootOf } from '../plugins/gittoolbox/git.mjs'
 import { fixture } from './fixture.mjs'
+import { queryLog } from '../plugins/gittoolbox/log.mjs'
+
+test('提交人筛选按仓库身份匹配，支持同名、跨页和分支范围', async (t) => {
+  const f = fixture()
+  t.after(f.clean)
+  const repo = new Repository(f.cwd)
+  const original = f.run('rev-parse', 'HEAD')
+  f.run('commit', '--allow-empty', '--author=林晓 <second+dev@example.invalid>', '-m', '同名')
+  f.run('commit', '--allow-empty', '--author=Leo <leo@example.invalid>', '-m', '其他作者')
+  const mine = await repo.history({ all: true, mine: true, limit: 1 })
+  assert.equal(mine.list[0].oid, original)
+  assert.equal(mine.more, true)
+  assert.equal((await repo.history({ all: true, author: 'SECOND+dev' })).list[0].subject, '同名')
+  const authors = await repo.authors({ all: true })
+  assert.deepEqual(authors.map((a) => a.count).sort(), [1, 1, 6])
+  assert.equal((await repo.authors({ ref: 'refs/heads/main' })).length, 1)
+  const selected = authors.filter((a) => a.count === 1)
+  for (const query of [(d) => repo.history({ all: !d.ref, ...d }), (d) => queryLog(repo, d)]) {
+    assert.deepEqual((await query({ authors: selected })).list.map((c) => c.subject), ['其他作者', '同名'])
+    assert.equal((await query({ mine: true })).list.length, 6)
+    assert.equal((await query({ ref: 'refs/heads/main', author: 'Leo' })).list.length, 0)
+    assert.equal((await query({ author: '--all' })).list.length, 0)
+  }
+  f.run('config', '--unset', 'user.email')
+  await assert.rejects(repo.history({ all: true, mine: true }), /邮箱/)
+})
 const req = (s, ref, action = 'switch', name = '') => ({
   ref,
   action,

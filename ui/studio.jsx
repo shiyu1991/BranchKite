@@ -1,3 +1,4 @@
+import { quantity, tr, locale } from './i18n.js'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import { X, ArrowLeft, ArrowUp, ArrowDown, RefreshCw, ArrowLeftRight, Sparkles } from 'lucide-preact'
 import { Icon, Patch } from './views.jsx'
@@ -21,32 +22,32 @@ function useQuery(fn, deps) {
   return out
 }
 export function Diagnostics({ call }) {
-  const [ai, setAI] = useState(''),
+  const [ai, setAI] = useState({}),
     [asked, ask] = useState(false)
   const [tick, refresh] = useState(0)
-  const d = useQuery(() => call('diagnose'), [tick])
+  const d = useQuery(() => call('diagnose'), [tick, locale()])
   return (
     <div class="checks">
       <div class="line">
         <strong>BranchKite v{version}</strong>
         <i />
-        <Icon icon={RefreshCw} title="重新自检" onClick={() => refresh(tick + 1)} />
+        <Icon icon={RefreshCw} title={tr("重新自检")} onClick={() => refresh(tick + 1)} />
       </div>
       {!d ? (
-        '正在自检…'
+        tr('正在自检…')
       ) : d.error ? (
         <p class="warn">{d.error}</p>
       ) : (
         <>
           {[
-            ['MCP 服务', '已连接 · ' + d.version],
-            ['插件清单', d.manifest],
-            ['最新本地缓存', d.cached || '开发目录'],
-            ['运行环境', d.git + ' · Node ' + d.node],
-            ['Git 作者', d.identity ? '已配置' : '请配置用户名和邮箱'],
-            ['远程仓库', d.remotes + ' 个'],
-            ['Codex CLI', d.cli || '未检测到'],
-            ['CLI 登录', d.login ? '已登录' : '未确认，请检查登录状态'],
+            [tr('MCP 服务'), tr('已连接 · ') + d.version],
+            [tr('插件清单'), d.manifest],
+            [tr('最新本地缓存'), d.cached || tr('开发目录')],
+            [tr('运行环境'), d.git + ' · Node ' + d.node],
+            [tr('Git 作者'), d.identity ? tr('已配置') : tr('请配置用户名和邮箱')],
+            [tr('远程仓库数量'), d.remotes],
+            ['Codex CLI', d.cli || tr('未检测到')],
+            [tr('CLI 登录'), d.login ? tr('已登录') : tr('未确认，请检查登录状态')],
           ].map(([k, v]) => (
             <div class="checkrow">
               <span>{k}</span>
@@ -57,27 +58,28 @@ export function Diagnostics({ call }) {
             <button
               type="button"
               class="link"
-              disabled={ai === '测试中…'}
+              disabled={ai.status === '测试中…'}
+              title={tr("通过本机 Codex CLI 发送固定测试词，不使用当前聊天记录")}
               onClick={async () => {
                 if (!asked) {
                   ask(true)
                   return
                 }
                 ask(false)
-                setAI('测试中…')
+                setAI({ status: '测试中…' })
                 try {
-                  setAI((await call('testAI', { confirm: true })).ok ? '连通正常' : '回复不符合预期')
+                  setAI({ status: (await call('testAI', { confirm: true })).ok ? '连通正常' : '回复不符合预期' })
                 } catch (e) {
-                  setAI(e.message)
+                  setAI({ error: e.message })
                 }
               }}
             >
-              {asked ? '确认发送固定测试词（消耗额度）' : '测试 AI 连接'}
+              {asked ? tr('确认发送固定测试词（消耗额度）') : tr('测试 Codex CLI 连接')}
             </button>
-            <small>{ai}</small>
+            <small>{ai.error || tr(ai.status)}</small>
           </div>
           {[d.manifest, d.version, d.cached].some((v) => v && v !== version) && (
-            <p class="warn">版本不一致，建议重新打开面板或重启 Codex。</p>
+            <p class="warn">{tr('版本不一致，建议重新打开面板或重启 Codex。')}</p>
           )}
         </>
       )}
@@ -109,8 +111,8 @@ function Comparison({ repo, call, initial, review }) {
       />
     ) : (
       <div class="flowline">
-        <Icon title="返回" icon={ArrowLeft} onClick={() => open(null)} />
-        {content?.error || '加载差异…'}
+        <Icon title={tr("返回")} icon={ArrowLeft} onClick={() => open(null)} />
+        {content?.error || tr('加载差异…')}
       </div>
     )
   const refs = ['HEAD', ...repo.refs.map((x) => x.ref), ...(list?.tags || [])]
@@ -119,7 +121,7 @@ function Comparison({ repo, call, initial, review }) {
       {title}
       <input
         list={work ? 'rightRefs' : 'leftRefs'}
-        placeholder="分支、标签或提交哈希"
+        placeholder={tr("分支、标签或提交哈希")}
         value={val}
         onInput={(e) => {
           set(e.target.value)
@@ -128,7 +130,7 @@ function Comparison({ repo, call, initial, review }) {
         onFocus={(e) => e.target.select()}
       />
       <datalist id={work ? 'rightRefs' : 'leftRefs'}>
-        {work && <option value="WORK">工作区</option>}
+        {work && <option value="WORK">{tr('工作区')}</option>}
         {refs.map((ref) => (
           <option value={ref}>{ref.replace(/^refs\/(heads|remotes|tags)\//, '')}</option>
         ))}
@@ -143,10 +145,10 @@ function Comparison({ repo, call, initial, review }) {
   return (
     <div class="studioBody scroll">
       <div class="rangeFields">
-        {field(from, left, '基准版本', false)}
+        {field(from, left, tr('基准版本'), false)}
         <Icon
           icon={ArrowLeftRight}
-          title="交换版本"
+          title={tr("交换版本")}
           disabled={to === 'WORK'}
           onClick={() => {
             left(to)
@@ -154,7 +156,7 @@ function Comparison({ repo, call, initial, review }) {
             compare(null)
           }}
         />
-        {field(to, right, '目标版本 · WORK 表示工作区', true)}
+        {field(to, right, tr('目标版本 · WORK 表示工作区'), true)}
       </div>
       {list?.error && <p class="warn">{list.error}</p>}
       <div class="flowline buttons">
@@ -168,7 +170,7 @@ function Comparison({ repo, call, initial, review }) {
               compare(null)
             }}
           />{' '}
-          从合并基点比较
+          {tr('从合并基点比较')}
         </label>
         <i />
         <button
@@ -183,12 +185,12 @@ function Comparison({ repo, call, initial, review }) {
             })
           }}
         >
-          比较版本
+          {tr('比较版本')}
         </button>
       </div>
       {query &&
         (!result ? (
-          <p>读取版本…</p>
+          <p>{tr('读取版本…')}</p>
         ) : result.error ? (
           <p class="failure">{result.error}</p>
         ) : (
@@ -196,11 +198,11 @@ function Comparison({ repo, call, initial, review }) {
             {result.meta?.map((x, i) => (
               <div class="commitRef">
                 <span class="mono">
-                  {i ? '目标' : '基准'} · {x.oid.slice(0, 8)}
+                  {i ? tr('目标') : tr('基准')} · {x.oid.slice(0, 8)}
                 </span>
                 <b>{x.subject}</b>
                 <small>
-                  {x.author} · {new Date(x.at * 1000).toLocaleString()}
+                  {x.author} · {new Date(x.at * 1000).toLocaleString(locale())}
                 </small>
               </div>
             ))}
@@ -208,7 +210,7 @@ function Comparison({ repo, call, initial, review }) {
               <strong>
                 {result.from.slice(0, 9)} → {result.to.slice(0, 9)}
               </strong>
-              <span>{result.files.length} 个文件</span>
+              <span>{quantity(result.files.length, ' 个文件')}</span>
               <i />
               <button
                 class="link"
@@ -216,16 +218,16 @@ function Comparison({ repo, call, initial, review }) {
                 onClick={() => review({ from: result.from, to: result.to })}
               >
                 <Sparkles size={14} />
-                AI 审查
+                {tr('AI 审查')}
               </button>
             </div>
             <p class="muted">
               {result.working
-                ? '工作区包含暂存和未暂存的已跟踪内容，未跟踪文件请从提交页审查。'
-                : '原始两端独有提交 · 基准 ' + result.counts[0] + ' / 目标 ' + result.counts[1]}
+                ? tr('工作区包含暂存和未暂存的已跟踪内容，未跟踪文件请从提交页审查。')
+                : tr('原始两端独有提交 · 基准 ') + result.counts[0] + tr(' / 目标 ') + result.counts[1]}
             </p>
             {files.length > 8 || search ? (
-              <input placeholder="筛选文件路径" value={search} onInput={(e) => filter(e.target.value)} />
+              <input placeholder={tr("筛选文件路径")} value={search} onInput={(e) => filter(e.target.value)} />
             ) : null}
             {files.map((x) => (
               <button class="pathRow" onClick={() => open(x)}>
@@ -233,7 +235,7 @@ function Comparison({ repo, call, initial, review }) {
                 {x.path}
               </button>
             ))}
-            {!result.files.length && <p class="empty">没有文件差异</p>}
+            {!result.files.length && <p class="empty">{tr('没有文件差异')}</p>}
           </>
         ))}
     </div>
@@ -262,22 +264,22 @@ function Review({ call, initial, repo, lock, busy }) {
   return (
     <div class="studioBody scroll">
       {!p ? (
-        <p>提取审查范围…</p>
+        <p>{tr('提取审查范围…')}</p>
       ) : p.error ? (
         <p class="failure">{p.error}</p>
       ) : (
         <>
           <div class="scopeBox">
-            <b>{p.paths.length} 个文件</b>
-            <span>{p.text.length} 字符</span>
+            <b>{quantity(p.paths.length, ' 个文件')}</b>
+            <span>{p.text.length}{tr(' 字符')}</span>
             <i />
-            {busy ? '请稍候…' : results ? '审查完成' : '待确认'}
+            {busy ? tr('请稍候…') : results ? tr('审查完成') : tr('待确认')}
           </div>
-          {sent && <p class="good">已发送到当前会话。</p>}
+          {sent && <p class="good">{tr('已发送到当前会话。')}</p>}
           {error && <p class="failure">{error}</p>}
           {!results ? (
             <>
-              <p>确认后通过本机 Codex CLI 将以下差异和上下文发送给模型，使用账号额度。请先检查敏感内容。</p>
+              <p>{tr('确认后通过本机 Codex CLI 将以下差异和上下文发送给模型，使用账号额度。请先检查敏感内容。')}</p>
               <pre class="reviewText">{p.text}</pre>
               <div class="buttons right">
                 <button
@@ -287,7 +289,7 @@ function Review({ call, initial, repo, lock, busy }) {
                     refresh(retry + 1)
                   }}
                 >
-                  重新预览
+                  {tr('重新预览')}
                 </button>
                 <button
                   class="primary"
@@ -296,17 +298,17 @@ function Review({ call, initial, repo, lock, busy }) {
                     run(async () => set((await call('studio.review', { ticket: p.ticket })).rows))
                   }
                 >
-                  确认 AI 审查
+                  {tr('确认 AI 审查')}
                 </button>
               </div>
             </>
           ) : (
             <>
-              {!results.length && <p>模型未报告具体缺陷，仍需人工检查。</p>}
+              {!results.length && <p>{tr('模型未报告具体缺陷，仍需人工检查。')}</p>}
               {results.map((x) => (
                 <div class="finding">
                   <strong class={x.severity === '高' ? 'minus' : 'warn'}>
-                    {x.severity} · {x.path} L{x.line}
+                    {tr(x.severity)} · {x.path} L{x.line}
                   </strong>
                   <p>{x.issue}</p>
                   <p class="muted">{x.fix}</p>
@@ -324,15 +326,15 @@ function Review({ call, initial, repo, lock, busy }) {
                         })
                       }}
                     >
-                      定位差异
+                      {tr('定位差异')}
                     </button>
-                    <button onClick={() => select(x)}>请求修复…</button>
+                    <button onClick={() => select(x)}>{tr('请求修复…')}</button>
                   </div>
                   {ask === x && (
                     <div class="buttons">
-                      <p>将此问题和路径发到当前会话，请 Codex 核实后修复。</p>
+                      <p>{tr('将此问题和路径发到当前会话，请 Codex 核实后修复。')}</p>
                       <button disabled={busy} onClick={() => select(null)}>
-                        取消
+                        {tr('取消')}
                       </button>
                       <button
                         disabled={busy}
@@ -344,7 +346,7 @@ function Review({ call, initial, repo, lock, busy }) {
                           })
                         }
                       >
-                        确认发送
+                        {tr('确认发送')}
                       </button>
                     </div>
                   )}
@@ -358,7 +360,7 @@ function Review({ call, initial, repo, lock, busy }) {
                   refresh(retry + 1)
                 }}
               >
-                重新审查
+                {tr('重新审查')}
               </button>
             </>
           )}
@@ -407,7 +409,7 @@ function Organize({ repo, call, initial, busy, lock, reload, close, notify }) {
         } finally {
           await reload()
         }
-        notify('操作完成，原提交已保存至恢复点')
+        notify(tr('操作完成，原提交已保存至恢复点'))
         close()
       }
     } catch (e) {
@@ -421,16 +423,16 @@ function Organize({ repo, call, initial, busy, lock, reload, close, notify }) {
     <div class="studioBody scroll">
       <p>
         {batch
-          ? '按下列顺序拣选到 ' + repo.label
-          : '从旧到新显示最多 30 个连续本地提交。拖动或点击箭头调整顺序，操作前会创建恢复点。'}
+          ? tr('按下列顺序拣选到 ') + repo.label
+          : tr('从旧到新显示最多 30 个连续本地提交。拖动或点击箭头调整顺序，操作前会创建恢复点。')}
       </p>
       {error && <p class="failure">{error}</p>}
       {!source ? (
-        '加载中…'
+        tr('加载中…')
       ) : source.error ? (
         <p class="failure">{source.error}</p>
       ) : !steps.length ? (
-        <p class="empty">没有可整理的本地提交</p>
+        <p class="empty">{tr('没有可整理的本地提交')}</p>
       ) : (
         <>
           {!plan && !batch && steps.length > 1 && (
@@ -441,7 +443,7 @@ function Organize({ repo, call, initial, busy, lock, reload, close, notify }) {
                 write(steps[0].subject)
               }}
             >
-              合并全部并修改说明
+              {tr('合并全部并修改说明')}
             </button>
           )}
           {(plan?.steps || steps).map((x, i) => (
@@ -463,31 +465,31 @@ function Organize({ repo, call, initial, busy, lock, reload, close, notify }) {
                 <>
                   {!batch && (
                     <select
-                      aria-label={'操作 ' + x.oid.slice(0, 7)}
+                      aria-label={tr('操作 ') + x.oid.slice(0, 7)}
                       value={x.mode}
                       onChange={(e) => set(steps.map((r) => (r === x ? { ...r, mode: e.target.value } : r)))}
                     >
                       {Object.entries(labels).map(([k, v]) => (
-                        <option value={k}>{v}</option>
+                        <option value={k}>{tr(v)}</option>
                       ))}
                     </select>
                   )}
-                  <Icon title="上移" icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
+                  <Icon title={tr("上移")} icon={ArrowUp} disabled={!i} onClick={() => move(i, i - 1)} />
                   <Icon
-                    title="下移"
+                    title={tr("下移")}
                     icon={ArrowDown}
                     disabled={i === steps.length - 1}
                     onClick={() => move(i, i + 1)}
                   />
                 </>
               ) : (
-                <b>{labels[x.mode] || '拣选'}</b>
+                <b>{tr(labels[x.mode]) || tr('拣选')}</b>
               )}
             </div>
           ))}
           {!batch && steps.some((x) => x.mode === 'reword') && (
             <textarea
-              placeholder="新的完整提交说明"
+              placeholder={tr("新的完整提交说明")}
               value={message}
               readOnly={!!plan}
               onInput={(e) => write(e.target.value)}
@@ -496,17 +498,17 @@ function Organize({ repo, call, initial, busy, lock, reload, close, notify }) {
           {plan && (
             <label class="riskCheck">
               <input type="checkbox" checked={ok} onChange={() => ack(!ok)} />
-              已核对 {plan.branch}、提交顺序和工作树。{!batch && '确认这些提交未发布，允许改写历史。'}
+              {tr('已核对 ')}{plan.branch}{tr('、提交顺序和工作树。')}{!batch && tr('确认这些提交未发布，允许改写历史。')}
             </label>
           )}
           <div class="buttons right">
             {plan && (
               <button disabled={busy} onClick={() => preview(null)}>
-                返回编辑
+                {tr('返回编辑')}
               </button>
             )}
             <button disabled={busy || (!!plan && !ok)} class="primary" onClick={submit}>
-              {plan ? '确认执行' : '预览操作'}
+              {plan ? tr('确认执行') : tr('预览操作')}
             </button>
           </div>
         </>
@@ -535,21 +537,21 @@ export function Studio({ initial, close, ...props }) {
     return () => document.removeEventListener('keydown', key, true)
   }, [review, busy])
   const title = {
-    compare: '版本比较',
-    review: 'AI 代码审查',
-    organize: initial.batch ? '批量拣选' : '整理提交',
+    compare: tr('版本比较'),
+    review: tr('AI 代码审查'),
+    organize: initial.batch ? tr('批量拣选') : tr('整理提交'),
   }[mode]
   return (
     <div class="mask studioMask">
       <section class="flowWindow studio" role="dialog" aria-label={title}>
         <div class="flowline top">
-          {review && <Icon icon={ArrowLeft} title="返回比较" onClick={back} />}
+          {review && <Icon icon={ArrowLeft} title={tr("返回比较")} onClick={back} />}
           <strong>{title}</strong>
           <span class="muted clip" title={props.repo.root}>
             {props.repo.label}
           </span>
           <i />
-          <Icon icon={X} title="关闭" disabled={busy} onClick={close} />
+          <Icon icon={X} title={tr("关闭")} disabled={busy} onClick={close} />
         </div>
         {initial.type === 'compare' && (
           <div class="studioCompare flexcol" hidden={!!review}>

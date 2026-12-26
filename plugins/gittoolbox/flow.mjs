@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { backup } from './navigator.mjs'
 import { enforce } from './policy.mjs'
 import { navigationPlan, navigate, recovery, discover, summary } from './navigator.mjs'
@@ -24,12 +25,12 @@ export async function stashList(repo) {
 async function locate(repo, d) {
   const all = await stashList(repo)
   const item = all.find((x) => x.ref === d.ref && x.oid === d.oid)
-  check(item, '储藏列表已变化，请重新选择。')
+  check(item, tr('储藏列表已变化，请重新选择。'))
   return item
 }
 async function plan(repo, d, verify) {
   const s = await repo.state()
-  check(s.stamp === d.stamp, '工作区状态已变化，请刷新后再试。')
+  check(s.stamp === d.stamp, tr('工作区状态已变化，请刷新后再试。'))
   if (d.action === 'undo') await enforce(repo, s.label)
   const base = { stamp: s.stamp, root: s.root, branch: s.label, action: d.action }
   if (['undo', 'recover', 'download', 'downloadSwitch'].includes(d.action))
@@ -37,26 +38,26 @@ async function plan(repo, d, verify) {
   if (['pull', 'push'].includes(d.action)) return { ...base, ...(await syncPlan(repo, s, d, verify)) }
   if (['continue', 'abort', 'resolve', 'mark', 'ours', 'theirs'].includes(d.action))
     return { ...base, ...(await conflictPlan(repo, s, d)) }
-  check(!s.operation && !s.conflicts.length && s.oid && s.current, '请先结束当前操作并检出本地分支。')
+  check(!s.operation && !s.conflicts.length && s.oid && s.current, tr('请先结束当前操作并检出本地分支。'))
   const item = await locate(repo, d)
   const p = { ...base, ...item }
   if (d.action === 'drop') {
-    p.summary = '永久删除 ' + item.ref + ' · ' + item.title
+    p.summary = tr('永久删除 ') + item.ref + ' · ' + item.title
     p.args = ['stash', 'drop', item.ref]
   } else {
-    check(!s.changes.length, '先提交或储藏当前改动，再恢复。')
+    check(!s.changes.length, tr('先提交或储藏当前改动，再恢复。'))
     if (d.action === 'branch') {
       const name = String(d.name || '').trim()
       check(
         name && !name.startsWith('-') && name !== 'HEAD' && !s.refs.some((r) => r.name === name),
-        '分支名称无效或已存在。',
+        tr('分支名称无效或已存在。'),
       )
       await repo.run(['check-ref-format', 'refs/heads/' + name])
-      p.summary = '从储藏原始提交创建 ' + name + ' 并应用，保留储藏'
+      p.summary = tr('从储藏原始提交创建 ') + name + tr(' 并应用，保留储藏')
       p.args = ['stash', 'branch', name, item.oid]
     } else {
-      check(['apply', 'pop'].includes(d.action), '不支持的操作。')
-      p.summary = (d.action === 'pop' ? '恢复成功后移除 ' : '恢复并保留 ') + item.ref + ' · ' + item.title
+      check(['apply', 'pop'].includes(d.action), tr('不支持的操作。'))
+      p.summary = (d.action === 'pop' ? tr('恢复成功后移除 ') : tr('恢复并保留 ')) + item.ref + ' · ' + item.title
       p.args = ['stash', d.action, '--index', d.action === 'pop' ? item.ref : item.oid]
     }
   }
@@ -125,14 +126,14 @@ export async function flow(repo, op, d) {
         const { args, text, ...summary } = p
         return { ...summary, ticket }
       }
-      check(op === 'execute', '不支持的操作。')
+      check(op === 'execute', tr('不支持的操作。'))
       const saved = pending.get(repo)
-      check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+      check(saved && saved.ticket === d.ticket && saved.until > Date.now(), tr('确认已失效，请重新预览。'))
       pending.delete(repo)
       const p = await plan(repo, saved.d, true)
-      check(JSON.stringify(p) === JSON.stringify(saved.p), '远程或本地状态已变化，请重新预览。')
+      check(JSON.stringify(p) === JSON.stringify(saved.p), tr('远程或本地状态已变化，请重新预览。'))
       if (['push', 'pull'].includes(p.action))
-        check((await repo.state()).stamp === p.stamp, '网络检查期间工作区已改变。')
+        check((await repo.state()).stamp === p.stamp, tr('网络检查期间工作区已改变。'))
       if (p.action === 'pull') await backup(repo, p.source, p.oid)
       if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
       else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })

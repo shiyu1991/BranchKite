@@ -1,9 +1,12 @@
 ---
 name: gittoolbox
-description: 使用 BranchKite 侧栏管理本地 Git 仓库。用户提到 BranchKite、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。支持中英文请求。
+description: 使用 BranchKite 侧栏管理本地 Git 仓库。用户提到 BranchKite、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。Use for BranchKite Git panels, branch menus, commit history, worktrees and linked chats in English or Chinese.
 ---
 
 # BranchKite
+
+The panel follows the Codex locale by default. Use Settings → Display language to switch between Follow Codex, 简体中文 and English. Answer in the user's language and keep Git data unchanged.
+面板默认跟随 Codex，可在「设置 → 界面语言」切换。使用用户的语言回复，保留 Git 原始内容。
 
 ## 打开面板
 
@@ -52,6 +55,8 @@ description: 使用 BranchKite 侧栏管理本地 Git 仓库。用户提到 Bran
 
 ## 日志和历史操作
 
+「分支」的宽屏历史栏和「日志」顶部均有「全部」「我」和作者搜索。「我」按当前仓库生效的 Git 邮箱筛选。可输入姓名或邮箱，也可多选历史作者。只查看提交时不要修改 Git 身份。
+
 需要定位提交时引导用户点击「日志」。单击分支只筛选历史，右侧文件时钟可追踪文件历史，合并提交需选对父版本。待拉取、待推送依据当前上游的本地记录。按日期和路径缩小范围时，说明过滤可能隐藏中间提交。分支整理仅提供候选，不能仅凭提交时间判断分支应删除。
 
 拣选会把指定提交的改动复制到当前分支，还原会增加逆向提交。先核对完整提交编号、当前分支和工作树是否干净，再由用户确认。遇到合并提交须明确主线，不能自行假定。发生冲突时检查状态，不自动清理、跳过、推送或发起其他写操作。
@@ -66,7 +71,7 @@ AI 审查先让用户检查要发送的差异和路径，确认后才会使用�
 
 ## 提交管理
 
-变更列表按路径保存，关联会话不证明作者身份。用「仅选此组」核对文件范围。AI 起草只发送用户确认的所选差异和可选历史标题，检查敏感信息后再发起，回填后仍需人工核对。起草不代表授权提交。
+变更列表按路径保存，关联会话不证明作者身份。用「仅选此组」核对文件范围。「修正上次提交」旁的「生成提交信息」只发送用户确认的所选差异和可选历史标题，检查敏感信息后再发起，回填后仍需人工核对。起草不代表授权提交。
 
 需要提交时引导用户打开「提交」，按文件、块或行勾选，混合暂存文件可选「仅暂存」。用户请求拟写说明时，只读查看指定路径与 HEAD 的差异，包含暂存部分，不执行提交。给出简洁中文标题，避免把未选文件或凭据内容写入说明。工作区和暂存区都可能在确认期间变化，出现过期提示时重新预览。
 

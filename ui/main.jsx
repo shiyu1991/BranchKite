@@ -1,11 +1,13 @@
+import { activityLabel, quantity, tr, locale, preference, chooseLanguage, useLanguage } from './i18n.js'
 import { Tasks } from './tasks.jsx'
+import { ColumnSettings, Divider } from './columns.jsx'
 import { useBackground } from './background.js'
 import { Team } from './team.jsx'
 import { Studio, Diagnostics } from './studio.jsx'
 import { Delta } from './navigation.jsx'
 import { Cloud, History as RecoveryIcon } from 'lucide-preact'
 import { Flow, useLocalRefresh } from './flow.jsx'
-import { CloudUpload, Archive, Terminal, ArrowDown, ArrowUp } from 'lucide-preact'
+import { Archive, Terminal, ArrowDown, ArrowUp } from 'lucide-preact'
 import { Trees } from './trees.jsx'
 import { LogPanel } from './log.jsx'
 import { CommitPane } from './commit.jsx'
@@ -30,7 +32,7 @@ import {
   LoaderCircle,
 } from 'lucide-preact'
 import { connect } from './bridge.js'
-import { Icon, BranchTree, Details, HistoryList, Files, Patch, Sync, toggle } from './views.jsx'
+import { Icon, BranchTree, HistoryList, Files, Patch, Sync, toggle } from './views.jsx'
 
 const emptyPrefs = { stars: [], flat: false, interval: 5 }
 const load = (root) => {
@@ -47,6 +49,26 @@ const titles = {
   create: '新建并检出分支',
   confirm: '确认切换',
   error: '操作没有完成',
+}
+function LanguagePicker() {
+  const [temporary, setTemporary] = useState(false)
+  return (
+    <div class="languagePicker">
+      <label>
+        {tr('界面语言')}
+        <select
+          aria-label={tr('界面语言')}
+          value={preference()}
+          onChange={(event) => setTemporary(!chooseLanguage(event.currentTarget.value))}
+        >
+          <option value="auto">{tr('跟随 Codex')}</option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="en-US" lang="en-US">English</option>
+        </select>
+      </label>
+      <small class="muted">{temporary ? tr('仅在此面板中保留语言选择') : tr('语言设置自动保存')}</small>
+    </div>
+  )
 }
 function Modal({ state: x, close, submit, busy, call }) {
   const field = useRef(),
@@ -71,7 +93,7 @@ function Modal({ state: x, close, submit, busy, call }) {
         role="dialog"
         aria-modal="true"
         tabIndex="-1"
-        aria-label={x.summary ? names[x.action] : titles[x.kind]}
+        aria-label={x.summary ? tr(names[x.action]) : tr(titles[x.kind])}
         onKeyDown={(e) => {
           if (e.key !== 'Tab') return
           const items = [...box.current.querySelectorAll('button:enabled,input,select')],
@@ -93,37 +115,39 @@ function Modal({ state: x, close, submit, busy, call }) {
       >
         <div class="dialog-title">
           {hero ? <GitBranch size={18} /> : null}
-          {titles[x.kind]}
+          {tr(titles[x.kind])}
           <span class="spacer" />
-          {x.cancel && <Icon icon={X} title="关闭" onClick={close} />}
+          {x.cancel && <Icon icon={X} title={tr("关闭")} onClick={close} />}
         </div>
         {x.kind === 'project' && (
           <>
+            <LanguagePicker />
             <label>
-              可信任的本地项目或工作树路径
+              {tr('可信任的本地项目或工作树路径')}
               <input ref={field} required placeholder="D:\workspace\my-project" defaultValue={x.root || ''} />
             </label>
-            <p class="faint">选择后会读取 Git 状态。检出和抓取可能触发该仓库配置的 Git 钩子或凭据助手。</p>
+            <p class="faint">{tr('选择后会读取 Git 状态。检出和抓取可能触发该仓库配置的 Git 钩子或凭据助手。')}</p>
           </>
         )}
         {x.kind === 'settings' && (
           <>
             <label>
-              自动抓取远程分支
-              <select ref={field} defaultValue={String(x.interval)}>
+              {tr('自动抓取远程分支')}
+              <select aria-label={tr('自动抓取远程分支')} ref={field} defaultValue={String(x.interval)}>
                 {[0, 5, 15, 30, 60].map((m) => (
-                  <option value={m}>{m ? m + ' 分钟一次' : '关闭'}</option>
+                  <option value={m}>{m ? tr('每 {0} 分钟', m) : tr('关闭自动抓取')}</option>
                 ))}
               </select>
             </label>
-            <p class="faint">仅在此面板可见时运行。抓取所有配置的远程，不拉取或合并代码。</p>
+            <p class="faint">{tr('仅在此面板可见时运行。抓取所有配置的远程，不拉取或合并代码。')}</p>
+            <LanguagePicker />
             <Diagnostics call={call} />
             <div class="path">{x.root}</div>
           </>
         )}
         {x.kind === 'track' && (
           <label>
-            上游分支
+            {tr('上游分支')}
             <select required ref={field} defaultValue={x.row.up}>
               {x.options.map((o) => (
                 <option value={o.ref}>{o.name}</option>
@@ -134,10 +158,10 @@ function Modal({ state: x, close, submit, busy, call }) {
         {['create', 'rename', 'worktree'].includes(x.kind) && (
           <>
             <p>
-              基于 <strong>{x.row.name}</strong> · {x.row.oid.slice(0, 8)}
+              {tr('基于 ')}<strong>{x.row.name}</strong> · {x.row.oid.slice(0, 8)}
             </p>
             <label>
-              新分支名称
+              {tr('新分支名称')}
               <input ref={field} required autoComplete="off" placeholder="feature/branch-name" />
             </label>
           </>
@@ -145,7 +169,7 @@ function Modal({ state: x, close, submit, busy, call }) {
         {hero && x.shared > 0 && (
           <div class="callout">
             <TriangleAlert size={16} />
-            这个工作区还关联 {x.shared} 个未归档会话，请确认没有其他任务在写入。
+            {tr('这个工作区还关联 {0} 个未归档会话，请确认没有其他任务在写入。', x.shared)}
           </div>
         )}
         {hero && x.summary && (
@@ -165,17 +189,16 @@ function Modal({ state: x, close, submit, busy, call }) {
             </div>
             <p>
               {x.action === 'create'
-                ? '从 ' + x.source + ' 新建本地分支'
+                ? tr('从 {0} 新建本地分支', x.source)
                 : x.track
-                  ? '新建本地分支并跟踪 ' + x.source
-                  : '检出已有本地分支'}{' '}
+                  ? tr('新建本地分支并跟踪 ') + x.source
+                  : tr('检出已有本地分支')}{' '}
               · <span class="mono">{x.targetOid.slice(0, 8)}</span>
             </p>
             <div class="path">{x.root}</div>
             {x.dirty > 0 && (
               <div class="callout">
-                <TriangleAlert size={16} />有 {x.dirty} 项未提交改动。兼容的改动会一起带到新分支，Git
-                检测到覆盖冲突时会中止。请确保没有其他任务正在修改此目录。
+                <TriangleAlert size={16} />{tr('有 {0} 项未提交改动。兼容的改动会一起带到新分支，Git 检测到覆盖冲突时会中止。请确保没有其他任务正在修改此目录。', x.dirty)}
               </div>
             )}
           </>
@@ -188,23 +211,23 @@ function Modal({ state: x, close, submit, busy, call }) {
         <div class="buttons right">
           {x.cancel && (
             <button type="button" onClick={close} disabled={busy}>
-              取消
+              {tr('取消')}
             </button>
           )}
           <button class="primary" type="submit" disabled={busy}>
             {busy
-              ? '正在处理…'
+              ? tr('正在处理…')
               : x.summary
-                ? '确认' + names[x.action]
+                ? tr('确认{0}', tr(names[x.action]))
                 : {
-                    rename: '下一步',
-                    worktree: '下一步',
-                    track: '下一步',
-                    confirm: '确认检出',
-                    create: '下一步',
-                    project: '打开',
-                    error: '知道了',
-                    settings: '保存',
+                    rename: tr('下一步'),
+                    worktree: tr('下一步'),
+                    track: tr('下一步'),
+                    confirm: tr('确认检出'),
+                    create: tr('下一步'),
+                    project: tr('打开'),
+                    error: tr('知道了'),
+                    settings: tr('保存'),
                   }[x.kind]}
           </button>
         </div>
@@ -226,7 +249,7 @@ function Panel({ connection }) {
     [events, record] = useState([])
   const event = (label, ok, at) =>
     record((xs) =>
-      [{ label, ok, ms: Date.now() - at, time: new Date().toLocaleTimeString('zh-CN') }, ...xs].slice(0, 60),
+      [{ label, ok, ms: Date.now() - at, time: Date.now() }, ...xs].slice(0, 60),
     )
   const [treeStart, startTree] = useState(null)
   const [unbound, setUnbound] = useState(false)
@@ -241,29 +264,29 @@ function Panel({ connection }) {
     [selected, select] = useState(''),
     [tab, setTab] = useState('branches')
   const [screen, setScreen] = useState(null),
-    [busy, working] = useState('连接 BranchKite…'),
+    [progress, working] = useState('连接 BranchKite…'),
     [notice, notify] = useState(''),
     [menu, popup] = useState(null),
     [dialog, modal] = useState(null)
+  const busy = activityLabel(progress)
   const [fetched, time] = useState(0),
     [wide, resize] = useState(innerWidth >= 760),
     [revision, bump] = useState(0)
-  const [history, setLog] = useState({ list: [], title: '所有分支', limit: 60 })
+  const [history, setLog] = useState({ ref: '', limit: 60 })
   const gate = useRef(false),
     last = useRef(0),
-    next = useRef(0),
     live = useRef({})
   const head = repo?.refs.find((r) => r.ref === repo.current)
   const row = repo?.refs.find((r) => r.ref === selected) || head || repo?.refs[0]
   live.current = { repo, dialog, menu, busy, tab, screen, quick }
   const call = (op, data = {}) => rpc(op, { root: live.current.repo?.root, ...data })
-  useLocalRefresh({ repo, call, live, gate, fetching, update, setLog, notify })
+  useLocalRefresh({ repo, call, live, gate, fetching, update, notify })
   function settings(p) {
     preferences(p)
     try {
       localStorage.setItem('gtb:' + repo.root, JSON.stringify(p))
     } catch {
-      notify('当前环境只保存本次会话的偏好')
+      notify(tr('当前环境只保存本次会话的偏好'))
     }
   }
   function project(error = '') {
@@ -275,7 +298,6 @@ function Panel({ connection }) {
   function setRepo(r, reset = false) {
     update(r)
     if (reset) {
-      next.current++
       select(r.current)
       time(0)
       setScreen(null)
@@ -283,7 +305,7 @@ function Panel({ connection }) {
       setHub(null)
       jump(null)
       preferences(load(r.root))
-      setLog({ list: [], title: '所有分支', limit: 60 })
+      setLog({ ref: '', limit: 60 })
       last.current = 0
     }
   }
@@ -334,14 +356,14 @@ function Panel({ connection }) {
       setScreen(null)
       setTab('branches')
       bump((n) => n + 1)
+      setLog({ ref: '', limit: 60 })
     }
-    setLog({ list: [], title: '所有分支', limit: 60 })
   }
   const refresh = () =>
     task('刷新分支…', async () => {
       await reload()
       setScreen(null)
-      notify('已刷新本地状态')
+      notify(tr('已刷新本地状态'))
     })
   async function fetchAll(auto = false) {
     if (fetching.current || !repo?.remotes.length || repo.operation || gate.current) return
@@ -360,10 +382,9 @@ function Panel({ connection }) {
       const r = await call('state')
       if (live.current.repo?.root !== root || gate.current) return
       if (JSON.stringify(live.current.repo) !== JSON.stringify(r)) setRepo(r)
-      if (!auto && !history.ref) setLog({ list: [], title: '所有分支', limit: 60 })
-      notify('已更新远程分支')
+      notify(tr('已更新远程分支'))
     } catch (e) {
-      if (live.current.repo?.root === root) notify((auto ? '自动抓取失败 · ' : '抓取失败 · ') + e.message)
+      if (live.current.repo?.root === root) notify((auto ? tr('自动抓取失败 · ') : tr('抓取失败 · ')) + e.message)
     } finally {
       fetching.current = false
       setSyncing(false)
@@ -465,24 +486,6 @@ function Panel({ connection }) {
       return () => clearTimeout(t)
     }
   }, [notice])
-  async function log(ref = '', limit = 60) {
-    const id = ++next.current
-    const result = await call('history', { ref, all: !ref, limit })
-    if (next.current === id)
-      setLog({ ...result, ref, limit, title: ref ? ref.replace(/^refs\/(heads|remotes)\//, '') : '所有分支' })
-  }
-  useEffect(() => {
-    if (repo && !busy && !screen && wide && tab === 'branches' && !history.list.length && !history.loaded) {
-      task(
-        '读取历史…',
-        () => log().then(() => setLog((x) => ({ ...x, loaded: true }))),
-        (msg) => {
-          setLog((x) => ({ ...x, loaded: true }))
-          notify(msg)
-        },
-      )
-    }
-  }, [repo, wide, tab, busy, screen, history])
   function context(e, r) {
     e.preventDefault()
     e.stopPropagation()
@@ -524,7 +527,7 @@ function Panel({ connection }) {
       return task('比较工作区…', async () =>
         setScreen({
           ...(await call('working', { ref: r.ref })),
-          title: r.name + ' → 工作区',
+          title: r.name + tr(' → 工作区'),
           type: 'working',
         }),
       )
@@ -574,7 +577,7 @@ function Panel({ connection }) {
           modal(null)
           await reload(true)
         }
-        notify(dialog.summary ? names[dialog.action] + '已完成 · ' + out.name : '已切换至 ' + out.name)
+        notify(dialog.summary ? tr('{0}已完成 · {1}', tr(names[dialog.action]), out.name) : tr('已切换至 ') + out.name)
       })
     if (dialog.kind === 'error') {
       if (!repo) location.reload()
@@ -599,7 +602,8 @@ function Panel({ connection }) {
   useBackground({ repo, call, prefs, hub, setHub, notify, live, gate, fetching, chooseTab })
   const logPane = (
     <HistoryList
-      model={history}
+      key={repo?.root}
+      {...{ repo, call, history, setLog }}
       select={(c) =>
         task('查看提交…', async () =>
           setScreen({
@@ -609,8 +613,6 @@ function Panel({ connection }) {
           }),
         )
       }
-      reset={() => task('读取历史…', () => log())}
-      more={() => task('读取更多…', () => log(history.ref, history.limit + 60))}
     />
   )
   return (
@@ -619,13 +621,14 @@ function Panel({ connection }) {
         if (!e.target.closest('input,.patch')) e.preventDefault()
       }}
     >
+      <ColumnSettings.Provider value={{ prefs, settings }}>
       {repo ? (
         <>
           <header>
             <div class="toolbar">
               <button
                 class={watchWindow ? 'project gtb-probe-' + probe : 'project'}
-                title={repo.root + '\n选择其他仓库'}
+                title={repo.root + tr('\n选择其他仓库')}
                 disabled={!!busy}
                 onClick={() => project()}
               >
@@ -636,30 +639,34 @@ function Panel({ connection }) {
               <span class="spacer" />
               <button
                 class="fetch"
-                title="抓取全部远程分支（Fetch）"
+                aria-busy={syncing}
+                aria-live="polite"
+                title={tr("抓取全部远程分支（Fetch）")}
                 disabled={!!busy || syncing || !repo.remotes.length}
                 onClick={() => fetchAll()}
               >
-                <CloudDownload size={16} />
-                抓取
+                {syncing ? <LoaderCircle class="spin" size={16} /> : <CloudDownload size={16} />}
+                {syncing ? tr('抓取中') : tr('抓取')}
               </button>
+              <span class="toolRule" aria-hidden="true" />
               <Icon
-                title="拉取"
+                title={tr("拉取")}
                 icon={ArrowDown}
                 disabled={!!busy || syncing}
                 onClick={() => panel('pull')}
               />
               <Icon
-                title="推送"
-                icon={CloudUpload}
+                title={tr("推送")}
+                icon={ArrowUp}
                 disabled={!!busy || syncing}
                 onClick={() => panel('push')}
               />
-              <Icon title="储藏管理" icon={Archive} onClick={() => panel('stash')} />
-              <Icon title="操作记录" icon={Terminal} onClick={() => panel('activity')} />
-              <Icon title="刷新本地状态" icon={RefreshCw} disabled={!!busy} onClick={refresh} />
+              <span class="toolRule" aria-hidden="true" />
+              <Icon title={tr("储藏管理")} icon={Archive} onClick={() => panel('stash')} />
+              <Icon title={tr("操作记录")} icon={Terminal} onClick={() => panel('activity')} />
+              <Icon title={tr("刷新本地状态")} icon={RefreshCw} disabled={!!busy} onClick={refresh} />
               <Icon
-                title="设置"
+                title={tr("设置")}
                 icon={Settings2}
                 disabled={!!busy}
                 onClick={() =>
@@ -670,31 +677,31 @@ function Panel({ connection }) {
             {chatRoot && repo.root !== chatRoot && (
               <div class="wtAway">
                 <span class="clip" title={repo.root}>
-                  面板目录与当前会话不同
+                  {tr('面板目录与当前会话不同')}
                 </span>
                 <button class="link" disabled={!!busy} onClick={() => open(chatRoot)}>
-                  返回会话目录
+                  {tr('返回会话目录')}
                 </button>
               </div>
             )}
             <div class="checkout">
               <button
                 class="picker"
-                aria-label="快速切换分支"
-                title="快速切换分支"
+                aria-label={tr("快速切换分支")}
+                title={tr("快速切换分支")}
                 disabled={!!busy}
                 onClick={openQuick}
               >
                 <GitBranch size={16} />
                 <strong title={repo.label} class="clip">
-                  {repo.current ? repo.label : '游离 · ' + repo.label}
+                  {repo.current ? repo.label : tr('游离 · ') + repo.label}
                 </strong>
                 <ChevronDown size={14} />
               </button>
               {head?.up && !head.gone && repo.refs.some((r) => r.ref === head.up) ? (
                 <div class="sync">
                   <button
-                    title="待推送提交"
+                    title={tr("待推送提交")}
                     class="up"
                     onClick={() => {
                       scope('out')
@@ -705,7 +712,7 @@ function Panel({ connection }) {
                     {head.ahead}
                   </button>
                   <button
-                    title="待拉取提交"
+                    title={tr("待拉取提交")}
                     class="down"
                     onClick={() => {
                       scope('in')
@@ -720,15 +727,15 @@ function Panel({ connection }) {
                 <Sync row={head} detail />
               )}
               <span class="spacer" />
-              <button class="status" title="查看工作区" onClick={() => chooseTab('changes')}>
+              <button class="status" title={tr("查看工作区")} onClick={() => chooseTab('changes')}>
                 {repo.operation ? (
-                  <span class="warn">{repo.operation}中</span>
+                  <span class="warn">{tr('{0}中', tr(repo.operation))}</span>
                 ) : repo.changes.length ? (
-                  <span class="warn">{repo.changes.length} 项改动</span>
+                  <span class="warn">{quantity(repo.changes.length, ' 项改动')}</span>
                 ) : (
                   <>
                     <Check size={14} />
-                    干净
+                    {tr('干净')}
                   </>
                 )}
               </button>
@@ -738,17 +745,17 @@ function Panel({ connection }) {
             ) && (
               <button class="conflictEntry" onClick={() => panel('conflict')}>
                 <TriangleAlert size={14} />
-                {repo.operation || '冲突'} · {repo.conflicts?.length || 0} 个冲突文件 · 处理
+                {tr(repo.operation) || tr('冲突')} · {tr('{0} 个冲突文件 · 处理', repo.conflicts?.length || 0)}
               </button>
             )}
             <nav>
               {[
-                ['branches', '分支', repo.refs.length],
-                ['log', '日志'],
-                ['changes', '提交', repo.changes.length],
-                ['trees', '工作树'],
-                ['tasks', '任务'],
-                ['team', '协作'],
+                ['branches', tr('分支'), repo.refs.length],
+                ['log', tr('日志')],
+                ['changes', tr('提交'), repo.changes.length],
+                ['trees', tr('工作树')],
+                ['tasks', tr('任务')],
+                ['team', tr('协作')],
               ].map(([id, text, n]) => (
                 <button
                   class={tab === id && !screen ? 'chosen' : ''}
@@ -765,20 +772,20 @@ function Panel({ connection }) {
               <span class="spacer" />
               <Icon
                 icon={Cloud}
-                title="全部分支与服务器查询"
+                title={tr("全部分支与服务器查询")}
                 disabled={!!busy || syncing}
                 onClick={() => panel('discover')}
               />
               <Icon
                 icon={RecoveryIcon}
-                title="撤销与恢复"
+                title={tr("撤销与恢复")}
                 disabled={!!busy}
                 onClick={() => panel('recovery')}
               />
               {head && (
                 <Icon
                   icon={Plus}
-                  title="从当前分支新建"
+                  title={tr("从当前分支新建")}
                   disabled={!!busy || !!repo.operation}
                   onClick={() => act('create', head)}
                 />
@@ -795,7 +802,7 @@ function Panel({ connection }) {
               />
             ) : screen ? (
               <Files
-                model={screen || { type: 'changes', files: repo.changes, title: '工作区改动' }}
+                model={screen || { type: 'changes', files: repo.changes, title: tr('工作区改动') }}
                 back={() => setScreen(null)}
                 show={showFile}
               />
@@ -840,7 +847,7 @@ function Panel({ connection }) {
                   const s = await call('state'),
                     r = s.refs.find((x) => x.ref === s.current)
                   if (!r || r.oid !== oid || s.current !== repo.current)
-                    throw Error('提交已保存，但分支已变化，请重新检查后推送。')
+                    throw Error(tr('提交已保存，但分支已变化，请重新检查后推送。'))
                   panel('push')
                 }}
               />
@@ -863,14 +870,14 @@ function Panel({ connection }) {
                     {...{ repo, selected: row, prefs, context }}
                     onSelect={(r) => {
                       select(r.ref)
-                      if (wide) log(r.ref).catch((e) => notify(e.message))
+                      if (wide) setLog((s) => ({ ...s, ref: r.ref, limit: 60 }))
                     }}
                     onAction={act}
                     setPrefs={settings}
                     blocked={!!busy}
                   />
-                  <Details {...{ repo, row }} onAction={act} busy={!!busy} />
                 </div>
+                {wide && <Divider name="branchLeft" label={tr("分支栏")} />}
                 {wide && logPane}
               </>
             )}
@@ -880,7 +887,7 @@ function Panel({ connection }) {
             {busy || syncing ? (
               <>
                 <LoaderCircle class="spin" size={13} />
-                {busy || '抓取中…'}
+                {busy || tr('抓取中…')}
               </>
             ) : notice ? (
               <span role="status" class="clip">
@@ -889,26 +896,25 @@ function Panel({ connection }) {
             ) : (
               <>
                 <span class="clip">
-                  {repo.refs.filter((x) => !x.remote).length} 本地 ·{' '}
-                  {repo.refs.filter((x) => x.remote).length} 远程
+                  {tr('{0} 本地 · {1} 远程', repo.refs.filter((x) => !x.remote).length, repo.refs.filter((x) => x.remote).length)}
                 </span>
                 <span class="spacer" />
                 {prefs.interval > 0 ? (
                   <>
                     <Clock size={12} />
-                    {prefs.interval} 分钟
+                    {prefs.interval}{tr(' 分钟')}
                   </>
                 ) : null}
                 <button
                   class="fetchTime"
-                  title="立即抓取"
+                  title={tr("立即抓取")}
                   disabled={!!busy || syncing || !repo.remotes.length}
                   onClick={() => fetchAll()}
                 >
                   {fetched
-                    ? '抓取于 ' +
-                      new Date(fetched).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-                    : '本地记录'}
+                    ? tr('抓取于 ') +
+                      new Date(fetched).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+                    : tr('本地记录')}
                 </button>
               </>
             )}
@@ -919,19 +925,20 @@ function Panel({ connection }) {
           <img class={probe ? 'gtb-probe-' + probe : undefined} alt="BranchKite" src={__MARK__} />
           {unbound ? (
             <>
-              <h2>未获取到当前项目目录</h2>
-              <p>请展开左侧项目栏，确保选中的项目和首页项目名同时可见，再点「重新识别」。也可手动指定目录。</p>
+              <h2>{tr('未获取到当前项目目录')}</h2>
+              <LanguagePicker />
+              <p>{tr('请展开左侧项目栏，确保选中的项目和首页项目名同时可见，再点「重新识别」。也可手动指定目录。')}</p>
               <div class="buttons">
-                <button disabled={!!busy} onClick={() => project()}>手动指定目录</button>
+                <button disabled={!!busy} onClick={() => project()}>{tr('手动指定目录')}</button>
                 <button class="primary" disabled={!!busy} onClick={() => open()}>
-                  {busy || '重新识别'}
+                  {busy || tr('重新识别')}
                 </button>
               </div>
             </>
           ) : (
             <>
               <h2>BranchKite</h2>
-              <p>{busy || '选择项目'}</p>
+              <p>{busy || tr('选择项目')}</p>
             </>
           )}
         </div>
@@ -970,10 +977,12 @@ function Panel({ connection }) {
       {dialog && (
         <Modal call={call} key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />
       )}
+      </ColumnSettings.Provider>
     </main>
   )
 }
 function Host() {
+  useLanguage()
   const [connection, setConnection] = useState()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -987,8 +996,9 @@ function Host() {
   return (
     <div class="welcome">
       <img alt="BranchKite" src={__MARK__} />
-      <p>{error || '连接 BranchKite…'}</p>
-      {error && <button class="primary" onClick={() => location.reload()}>重试</button>}
+      <p>{error || tr('连接 BranchKite…')}</p>
+      {error && <LanguagePicker />}
+      {error && <button class="primary" onClick={() => location.reload()}>{tr('重试')}</button>}
     </div>
   )
 }

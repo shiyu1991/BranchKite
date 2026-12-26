@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   GitBranch,
@@ -36,63 +37,63 @@ export function actions(repo, r, stars) {
   const active = r.ref === repo.current,
     taken = !active && r.occupied,
     other = !active
-  const pending = !!repo.operation ? '请先结束当前 Git 操作' : ''
-  const occupied = taken ? '其他工作树正在使用该分支' : ''
-  const clean = pending || (!repo.current ? '请先检出本地分支' : repo.changes.length ? '请先清理工作区' : '')
-  const tracked = !r.up || r.gone || !r.up.startsWith('refs/remotes/') ? '需要有效的远程上游' : ''
+  const pending = !!repo.operation ? tr('请先结束当前 Git 操作') : ''
+  const occupied = taken ? tr('其他工作树正在使用该分支') : ''
+  const clean = pending || (!repo.current ? tr('请先检出本地分支') : repo.changes.length ? tr('请先清理工作区') : '')
+  const tracked = !r.up || r.gone || !r.up.startsWith('refs/remotes/') ? tr('需要有效的远程上游') : ''
   const list = []
   const add = (icon, title, id, why = '') => list.push({ icon, title, id, why })
-  if (taken) add(FolderTree, '定位占用的工作树', 'locate')
-  if (other) add(GitBranch, '检出', 'switch', pending || occupied)
-  add(Plus, '从此处新建分支', 'create', pending)
-  add(FolderTree, '从此处新建工作树', 'worktree', pending)
-  if (other) add(GitCompareArrows, '与 ' + repo.label + ' 比较', 'compare', repo.oid ? '' : '没有当前提交')
-  add(GitCompareArrows, '显示与工作树的差异', 'working')
-  add(History, '查看提交历史', 'history')
+  if (taken) add(FolderTree, tr('定位占用的工作树'), 'locate')
+  if (other) add(GitBranch, tr('检出'), 'switch', pending || occupied)
+  add(Plus, tr('从此处新建分支'), 'create', pending)
+  add(FolderTree, tr('从此处新建工作树'), 'worktree', pending)
+  if (other) add(GitCompareArrows, tr('与 {0} 比较', repo.label), 'compare', repo.oid ? '' : tr('没有当前提交'))
+  add(GitCompareArrows, tr('显示与工作树的差异'), 'working')
+  add(History, tr('查看提交历史'), 'history')
   if (other) {
-    add(GitMerge, '合并到 ' + repo.label, 'merge', clean)
+    add(GitMerge, tr('合并到 ') + repo.label, 'merge', clean)
     add(
       GitFork,
-      '将 ' + repo.label + ' 变基到此处',
+      tr('将 {0} 变基到此处', repo.label),
       'rebase',
-      clean || (['main', 'master'].includes(repo.label) ? '主分支禁止变基' : ''),
+      clean || (['main', 'master'].includes(repo.label) ? tr('主分支禁止变基') : ''),
     )
   }
   if (!r.remote) {
     add(
       ArrowDown,
-      '快进更新',
+      tr('快进更新'),
       'update',
       pending ||
         occupied ||
         tracked ||
         (active && clean) ||
-        (!r.behind ? '没有待更新的提交' : r.ahead ? '分支已分叉' : ''),
+        (!r.behind ? tr('没有待更新的提交') : r.ahead ? tr('分支已分叉') : ''),
     )
     add(
       ArrowUp,
-      '推送…',
+      tr('推送…'),
       'push',
       active
         ? pending
-        : pending || occupied || tracked || (r.behind ? '远程有更新' : !r.ahead ? '没有待推送的提交' : ''),
+        : pending || occupied || tracked || (r.behind ? tr('远程有更新') : !r.ahead ? tr('没有待推送的提交') : ''),
     )
     add(
       Link,
-      '设置跟踪分支…',
+      tr('设置跟踪分支…'),
       'track',
-      pending || occupied || (!repo.refs.some((x) => x.remote) ? '没有远程分支' : ''),
+      pending || occupied || (!repo.refs.some((x) => x.remote) ? tr('没有远程分支') : ''),
     )
-    add(Pencil, '重命名…', 'rename', pending || occupied)
+    add(Pencil, tr('重命名…'), 'rename', pending || occupied)
     if (other)
       add(
         Trash2,
-        '删除本地分支…',
+        tr('删除本地分支…'),
         'delete',
-        pending || occupied || (['main', 'master'].includes(r.name) ? '主分支受保护' : ''),
+        pending || occupied || (['main', 'master'].includes(r.name) ? tr('主分支受保护') : ''),
       )
   }
-  add(Star, stars.includes(r.ref) ? '取消收藏' : '收藏分支', 'star')
+  add(Star, stars.includes(r.ref) ? tr('取消收藏') : tr('收藏分支'), 'star')
   return list
 }
 
@@ -124,7 +125,7 @@ export function BranchMenu({ repo, menu, stars, act, close }) {
         <b class="clip" title={r.name}>
           {r.name}
         </b>
-        <small>{r.remote ? '远程' : r.ref === repo.current ? '当前' : '本地'}</small>
+        <small>{r.remote ? tr('远程') : r.ref === repo.current ? tr('当前') : tr('本地')}</small>
       </div>
       {actions(repo, r, stars).map(({ icon: I, title, id, why }) => (
         <div title={why || title} key={id}>
@@ -152,10 +153,10 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
     remote = repo.refs.filter((r) => r.remote)
   const current = local.find((r) => r.ref === repo.current)
   const groups = [
-    ['最近', repo.recent.map((n) => local.find((r) => r.name === n)).filter(Boolean)],
-    ['收藏', repo.refs.filter((r) => stars.includes(r.ref))],
-    ['本地', local],
-    ['远程', remote],
+    [tr('最近'), repo.recent.map((n) => local.find((r) => r.name === n)).filter(Boolean)],
+    [tr('收藏'), repo.refs.filter((r) => stars.includes(r.ref))],
+    [tr('本地'), local],
+    [tr('远程'), remote],
   ]
   const matches = (s) => s.toLowerCase().includes(term)
   const commands = current
@@ -176,13 +177,13 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
         if (e.target === e.currentTarget) close()
       }}
     >
-      <section role="dialog" aria-label="快速切换分支" class="quick col">
+      <section role="dialog" aria-label={tr("快速切换分支")} class="quick col">
         <div class="tools">
           <label class="search">
             <Search size={15} />
             <input
               ref={input}
-              placeholder="搜索分支和操作"
+              placeholder={tr("搜索分支和操作")}
               value={q}
               onInput={(e) => set(e.target.value)}
               onKeyDown={(e) => {
@@ -196,10 +197,10 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
               }}
             />
           </label>
-          <button disabled={loading || !repo.remotes.length} class="icon" title="抓取远程" onClick={fetchNow}>
+          <button disabled={loading || !repo.remotes.length} class="icon" title={tr("抓取远程")} onClick={fetchNow}>
             <CloudDownload size={16} />
           </button>
-          <button title="关闭" class="icon" onClick={close}>
+          <button title={tr("关闭")} class="icon" onClick={close}>
             <X size={15} />
           </button>
         </div>
@@ -214,7 +215,7 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
               }}
             >
               <CloudDownload size={15} />
-              查看服务器全部分支…
+              {tr('查看服务器全部分支…')}
             </button>
           )}
           {commands.map(({ icon: I, title, id }) => (
@@ -229,7 +230,7 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
               {title}
             </button>
           ))}
-          {term && !commands.length && !hit && <p class="empty">没有匹配的分支或操作</p>}
+          {term && !commands.length && !hit && <p class="empty">{tr('没有匹配的分支或操作')}</p>}
           {groups.map(([label, all], i) => {
             if (term && i < 2) return null
             const rows = all.filter((r) => matches(r.name))
@@ -273,7 +274,7 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
                       </button>
                       <button
                         class="icon"
-                        title={'操作 ' + r.name}
+                        title={tr('操作 ') + r.name}
                         onClick={(e) => {
                           close()
                           openMenu(e, r)

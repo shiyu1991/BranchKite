@@ -1,10 +1,12 @@
+import { activityLabel, tr, locale } from './i18n.js'
+import { Divider } from './columns.jsx'
 import { BranchBrowser, Recovery, Stats } from './navigation.jsx'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import { X, RefreshCw, Sparkles } from 'lucide-preact'
 import { Icon, when } from './views.jsx'
 import { askConflict } from './bridge.js'
 
-export function useLocalRefresh({ repo, call, live, gate, fetching, update, setLog, notify }) {
+export function useLocalRefresh({ repo, call, live, gate, fetching, update, notify }) {
   const previous = useRef({})
   useEffect(() => {
     if (!repo) return
@@ -35,13 +37,12 @@ export function useLocalRefresh({ repo, call, live, gate, fetching, update, setL
           (lastKey || JSON.stringify(result.state) !== JSON.stringify(repo))
         ) {
           update(result.state)
-          setLog({ list: [], title: '所有分支', limit: 60 })
         }
         previous.current = { root: repo.root, key: result.key }
         lastKey = result.key
       } catch {
         if (!failed && !closed) {
-          notify('自动刷新失败，可手动刷新')
+          notify(tr('自动刷新失败，可手动刷新'))
           failed = true
         }
       } finally {
@@ -114,13 +115,13 @@ function SyncForm({ repo, mode, prepare, busy }) {
     [track, setTrack] = useState(!first)
   const push = mode === 'push'
   const why = repo.operation
-    ? '请先结束当前 Git 操作。'
+    ? tr('请先结束当前 Git 操作。')
     : !head
-      ? '需要有提交的本地分支。'
+      ? tr('需要有提交的本地分支。')
       : !remote
-        ? '请先配置远程仓库。'
+        ? tr('请先配置远程仓库。')
         : !push && repo.changes.length
-          ? '请先提交或储藏本地改动。'
+          ? tr('请先提交或储藏本地改动。')
           : ''
   return (
     <form
@@ -135,7 +136,7 @@ function SyncForm({ repo, mode, prepare, busy }) {
         <b>{push ? remote + '/' + branch : repo.label}</b>
       </div>
       <label>
-        远程仓库
+        {tr('远程仓库')}
         <select value={remote} onChange={(e) => select(e.target.value)}>
           {repo.remotes.map((x) => (
             <option>{x}</option>
@@ -143,11 +144,11 @@ function SyncForm({ repo, mode, prepare, busy }) {
         </select>
       </label>
       <label>
-        远程分支
+        {tr('远程分支名')}
         <input
           required
           list="remoteList"
-          placeholder="输入分支名称"
+          placeholder={tr("输入分支名称")}
           value={branch}
           onInput={(e) => write(e.target.value)}
         />
@@ -162,24 +163,26 @@ function SyncForm({ repo, mode, prepare, busy }) {
       {push ? (
         <label class="choice">
           <input type="checkbox" checked={track} onChange={() => setTrack(!track)} />
-          设置为当前分支的上游
+          {tr('设置为当前分支的上游')}
         </label>
       ) : (
         <label>
-          整合方式
+          {tr('整合方式')}
           <select value={method} onChange={(e) => strategy(e.target.value)}>
-            <option value="ff">仅快进 · 分叉时停止</option>
-            <option value="merge">合并 · Merge</option>
-            <option value="rebase">变基 · Rebase</option>
+            <option value="ff">{tr('仅快进 · 分叉时停止')}</option>
+            <option value="merge">{tr('合并 · Merge')}</option>
+            <option value="rebase">{tr('变基 · Rebase')}</option>
           </select>
         </label>
       )}
       <p class={why ? 'warn' : 'muted'}>
-        {why || '预览将查询远程并抓取目标提交，确认后才会' + (push ? '推送。' : '整合到工作区。')}
+        {why || (push
+          ? tr('预览将查询远程并抓取目标提交，确认后才会推送。')
+          : tr('预览将查询远程并抓取目标提交，确认后才会整合到工作区。'))}
       </p>
       <div class="buttons right">
         <button class="primary" disabled={!!why || busy || !branch.trim()}>
-          预览{labels[mode]}
+          {tr('预览{0}', tr(labels[mode]))}
         </button>
       </div>
     </form>
@@ -198,12 +201,12 @@ function StashPane({ repo, call, prepare, busy }) {
     [item?.oid, item?.ref],
   )
   const off = busy || repo.changes.length > 0 || !!repo.operation
-  if (!data || data.error) return <div class="empty">{data?.error || '读取储藏…'}</div>
+  if (!data || data.error) return <div class="empty">{data?.error || tr('读取储藏…')}</div>
   return (
     <div class="stashBody">
       <section class="flexcol">
         <div class="pads">
-          <input placeholder="筛选储藏" value={q} onInput={(e) => search(e.target.value)} />
+          <input placeholder={tr("筛选储藏")} value={q} onInput={(e) => search(e.target.value)} />
         </div>
         <div class="scroll">
           {rows.map((x) => (
@@ -215,21 +218,22 @@ function StashPane({ repo, call, prepare, busy }) {
             </button>
           ))}
           {!rows.length && (
-            <div class="empty">{q ? '无匹配项' : '在「提交」页勾选文件，点击储藏图标保存。'}</div>
+            <div class="empty">{q ? tr('无匹配项') : tr('在「提交」页勾选文件，点击储藏图标保存。')}</div>
           )}
         </div>
       </section>
+      {item && <Divider name="stashLeft" label={tr("储藏列表")} />}
       {item && (
         <section class="flexcol stashContent">
           <div class="buttons">
             <button disabled={off} onClick={() => prepare('apply', item)}>
-              恢复 · Apply
+              {tr('恢复 · Apply')}
             </button>
             <button disabled={off} onClick={() => prepare('pop', item)}>
-              弹出 · Pop
+              {tr('弹出 · Pop')}
             </button>
             <button class="minus" disabled={busy} onClick={() => prepare('drop', item)}>
-              删除
+              {tr('删除')}
             </button>
           </div>
           <form
@@ -239,12 +243,12 @@ function StashPane({ repo, call, prepare, busy }) {
               prepare('branch', { ...item, name })
             }}
           >
-            <input placeholder="新分支名称" value={name} onInput={(e) => branch(e.target.value)} />
+            <input placeholder={tr("新分支名称")} value={name} onInput={(e) => branch(e.target.value)} />
             <button class="link" disabled={off || !name.trim()}>
-              创建分支
+              {tr('创建分支')}
             </button>
           </form>
-          {off && <small class="warn pads">恢复前需要干净的工作区。</small>}
+          {off && <small class="warn pads">{tr('恢复前需要干净的工作区。')}</small>}
           <div class="scroll patch">
             {files?.text ? (
               files.text
@@ -265,9 +269,9 @@ function StashPane({ repo, call, prepare, busy }) {
                   </div>
                 ))
             ) : (
-              <p>{files?.error || '读取差异…'}</p>
+              <p>{files?.error || tr('读取差异…')}</p>
             )}
-            {files?.shortened && <p>差异已截断</p>}
+            {files?.shortened && <p>{tr('差异已截断')}</p>}
           </div>
         </section>
       )}
@@ -289,8 +293,8 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
   const block = blocks[current],
     rebase = repo.operation === '变基'
   const sides = [
-    ['ours', rebase ? '变基目标 / 已重放内容' : '当前版本'],
-    ['theirs', rebase ? '正在重放的提交' : '引入版本'],
+    ['ours', rebase ? tr('变基目标 / 已重放内容') : tr('当前版本')],
+    ['theirs', rebase ? tr('正在重放的提交') : tr('引入版本')],
   ]
   const data = { path, version: file.version }
   const editable = file.text !== null && !file.ours?.binary && !file.theirs?.binary
@@ -314,10 +318,10 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
           </strong>
           <i />
           <button class="link" disabled={busy} onClick={() => prepare(key, data)}>
-            {file[key] ? '采用整份' : '按此侧删除'}
+            {file[key] ? tr('采用整份') : tr('按此侧删除')}
           </button>
         </div>
-        <pre>{file[key] ? (file[key].binary ? '二进制或超大文件' : file[key].text) : '此侧文件已删除'}</pre>
+        <pre>{file[key] ? (file[key].binary ? tr('二进制或超大文件') : file[key].text) : tr('此侧文件已删除')}</pre>
       </section>
     )
   }
@@ -325,32 +329,34 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
     <>
       <div class="merger">
         {side(sides[0], 0)}
+        <Divider name="mergeLeft" label={tr("左侧版本")} />
         <section class="mergeEditor">
           <div class="flowline">
-            <strong>合并结果</strong>
+            <strong>{tr('合并结果')}</strong>
             <i />
             <button
               class="link"
-              title="将文件路径发给当前会话，请 Codex 只读分析，不改文件"
+              title={tr("将文件路径发给当前会话，请 Codex 只读分析，不改文件")}
               onClick={() => prepare('ai', { path })}
             >
               <Sparkles size={13} />
-              AI 分析
+              {tr('AI 分析')}
             </button>
           </div>
           {editable ? (
             <textarea
               ref={editor}
               wrap="off"
-              aria-label="合并结果"
+              aria-label={tr("合并结果")}
               spellcheck={false}
               value={text}
               onInput={(e) => edit(e.target.value)}
             />
           ) : (
-            <p>请采用完整版本或在外部编辑器处理。</p>
+            <p>{tr('请采用完整版本或在外部编辑器处理。')}</p>
           )}
         </section>
+        <Divider name="mergeRight" label={tr("右侧版本")} right />
         {side(sides[1], 1)}
       </div>
       {block && (
@@ -359,12 +365,12 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
             ‹
           </button>
           <span class="muted">
-            冲突 {current + 1}/{blocks.length}
+            {tr('冲突 ')}{current + 1}/{blocks.length}
           </span>
           <button disabled={current + 1 === blocks.length} onClick={() => move(current + 1)}>
             ›
           </button>
-          {['采用 2', '采用 3', '两者保留'].map((s, i) => (
+          {[tr('采用 2'), tr('采用 3'), tr('两者保留')].map((s, i) => (
             <button class="link" onClick={() => take(i)}>
               {s}
             </button>
@@ -374,17 +380,17 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
       <div class="buttons right pads">
         <button
           disabled={busy || text !== file.text || !editable}
-          title="将磁盘上的当前内容标记为已解决"
+          title={tr("将磁盘上的当前内容标记为已解决")}
           onClick={() => prepare('mark', data)}
         >
-          标记已解决
+          {tr('标记已解决')}
         </button>
         <button
           class="primary"
           disabled={!editable || !!block || busy}
           onClick={() => prepare('resolve', { ...data, text })}
         >
-          保存并暂存
+          {tr('保存并暂存')}
         </button>
       </div>
     </>
@@ -403,16 +409,16 @@ function ConflictPane(props) {
     <div class="conflictBody">
       <div class="flowline">
         <b>
-          {repo.operation || '文件冲突'} · {paths.length} 待解决
+          {tr(repo.operation) || tr('文件冲突')} · {paths.length}{tr(' 待解决')}
         </b>
         <i />
         {resumable && (
           <>
             <button class="link" disabled={busy} onClick={() => prepare('abort')}>
-              中止
+              {tr('中止')}
             </button>
             <button class="link" disabled={busy || !!paths.length} onClick={() => prepare('continue')}>
-              继续
+              {tr('继续')}
             </button>
           </>
         )}
@@ -420,21 +426,21 @@ function ConflictPane(props) {
       {path ? (
         <>
           <div class="flowline">
-            <select aria-label="冲突文件" value={path} onChange={(e) => select(e.target.value)}>
+            <select aria-label={tr("冲突文件")} value={path} onChange={(e) => select(e.target.value)}>
               {paths.map((p) => (
                 <option>{p}</option>
               ))}
             </select>
-            <Icon title="重新加载磁盘版本" icon={RefreshCw} onClick={() => refresh(rev + 1)} />
+            <Icon title={tr("重新加载磁盘版本")} icon={RefreshCw} onClick={() => refresh(rev + 1)} />
           </div>
           {file && !file.error ? (
             <Resolver key={path + file.version + rev} {...props} file={file} path={path} drafts={drafts} />
           ) : (
-            <p class="pads">{file?.error || '读取版本…'}</p>
+            <p class="pads">{file?.error || tr('读取版本…')}</p>
           )}
         </>
       ) : (
-        <div class="empty">{resumable ? '冲突均已解决，核对暂存内容后可继续。' : '当前没有冲突'}</div>
+        <div class="empty">{resumable ? tr('冲突均已解决，核对暂存内容后可继续。') : tr('当前没有冲突')}</div>
       )}
     </div>
   )
@@ -478,11 +484,11 @@ export function Flow({
     if (action === 'ai')
       return preview({
         action,
-        summary: '将文件路径发送到当前 Codex 会话，分析磁盘上的冲突并给出建议。不会自动改写文件。',
+        summary: tr('将文件路径发送到当前 Codex 会话，分析磁盘上的冲突并给出建议。不会自动改写文件。'),
         path: data.path,
       })
     task(
-      '预览 · ' + labels[action],
+      ['预览 · ', labels[action]],
       async () => preview(await call('flow.prepare', { ...data, stamp: repo.stamp, action })),
       fail,
     )
@@ -495,7 +501,7 @@ export function Flow({
         if (p.action === 'ai') {
           await askConflict(repo.root, p.path)
           preview(null)
-          notify('已请求 Codex 分析')
+          notify(tr('已请求 Codex 分析'))
           return
         }
         let success = false
@@ -507,7 +513,7 @@ export function Flow({
           await reload(p.action === 'downloadSwitch')
         }
         if (success) {
-          notify(labels[p.action] + '已完成')
+          notify(tr('{0}已完成', tr(labels[p.action])))
           if (create === true && p.action === 'push')
             collaborate({ create: true, remote: p.remote, source: p.branch })
           if (!['conflict', 'stash'].includes(mode) || ['continue', 'abort', 'branch'].includes(p.action))
@@ -528,14 +534,14 @@ export function Flow({
   const conflict = repo.conflicts?.length > 0
   return (
     <div class="mask">
-      <section class={'flowWindow flow-' + mode} role="dialog" aria-modal="true" aria-label={labels[mode]}>
+      <section class={'flowWindow flow-' + mode} role="dialog" aria-modal="true" aria-label={tr(labels[mode])}>
         <div class="flowline top">
-          <strong>{labels[mode]}</strong>
+          <strong>{tr(labels[mode])}</strong>
           <span class="muted clip" title={repo.root}>
             {repo.label}
           </span>
           <i />
-          <Icon icon={X} disabled={busy} title="关闭" onClick={close} />
+          <Icon icon={X} disabled={busy} title={tr("关闭")} onClick={close} />
         </div>
         {!!error && (
           <div class="failure">
@@ -548,7 +554,7 @@ export function Flow({
                   fail('')
                 }}
               >
-                处理冲突
+                {tr('处理冲突')}
               </button>
             )}
           </div>
@@ -560,7 +566,7 @@ export function Flow({
             {plan.path && <p class="path">{plan.path}</p>}
             {plan.commits && (
               <>
-                <b>提交范围 · 最多列出 100 条</b>
+                <b>{tr('提交范围 · 最多列出 100 条')}</b>
                 <pre>{plan.commits}</pre>
               </>
             )}
@@ -572,29 +578,29 @@ export function Flow({
                   launch({ type: 'review', from: plan.remoteOid, to: plan.oid })
                 }}
               >
-                AI 审查待推送差异
+                {tr('AI 审查待推送差异')}
               </button>
             )}
             {plan.stat && <pre>{plan.stat}</pre>}
             {plan.patch && (
               <details>
-                <summary>查看文件差异</summary>
+                <summary>{tr('查看文件差异')}</summary>
                 <pre>{plan.patch}</pre>
               </details>
             )}
             {risk && (
               <label>
                 <input type="checkbox" checked={confirm} onChange={() => ack(!confirm)} />
-                确认放弃上述内容
+                {tr('确认放弃上述内容')}
               </label>
             )}
             <div class="buttons right">
               <button disabled={busy} onClick={() => preview(null)}>
-                返回
+                {tr('返回')}
               </button>
               {plan.action === 'push' && (
                 <button disabled={busy} onClick={() => execute(true)}>
-                  推送后新建 PR / MR
+                  {tr('推送后新建 PR / MR')}
                 </button>
               )}
               <button
@@ -602,7 +608,7 @@ export function Flow({
                 class={risk ? 'primary destructive' : 'primary'}
                 onClick={execute}
               >
-                确认{labels[plan.action] || '发送'}
+                {tr('确认{0}', tr(labels[plan.action]) || tr('发送'))}
               </button>
             </div>
           </div>
@@ -615,10 +621,10 @@ export function Flow({
           {mode === 'stash' && <StashPane {...{ repo, call, prepare, busy }} />}
           {mode === 'conflict' && <ConflictPane {...{ repo, call, prepare, busy, task, notify }} />}
           {mode === 'activity' && (
-            <div class="scroll pads">
+            <div class="pads">
               {!!commands?.events?.length && (
                 <details>
-                  <summary>Git 命令 · 已省略参数值</summary>
+                  <summary>{tr('Git 命令 · 已省略参数值')}</summary>
                   {commands.events.map((x) => (
                     <div class="flowline">
                       <small>{x.time}</small>
@@ -627,7 +633,7 @@ export function Flow({
                       </code>
                       <i />
                       <small class={x.ok ? 'good' : 'minus'}>
-                        {x.ok ? '成功' : '失败'} · {x.ms} ms
+                        {x.ok ? tr('成功') : tr('失败')} · {x.ms} ms
                       </small>
                     </div>
                   ))}
@@ -636,20 +642,20 @@ export function Flow({
               {events.length ? (
                 events.map((e) => (
                   <div class="flowline">
-                    <small>{e.time}</small>
-                    <span class="clip">{e.label}</span>
+                    <small>{new Date(e.time).toLocaleTimeString(locale())}</small>
+                    <span class="clip">{activityLabel(e.label)}</span>
                     <i />
-                    <span class={e.ok ? 'good' : 'minus'}>{e.ok ? '成功' : '失败'}</span>
+                    <span class={e.ok ? 'good' : 'minus'}>{e.ok ? tr('成功') : tr('失败')}</span>
                     <small>{e.ms} ms</small>
                   </div>
                 ))
               ) : (
-                <div class="empty">本次面板会话暂无操作</div>
+                <div class="empty">{tr('本次面板会话暂无操作')}</div>
               )}
             </div>
           )}
         </div>
-        {busy && <small class="pads muted">正在处理…</small>}
+        {busy && <small class="pads muted">{tr('正在处理…')}</small>}
       </section>
     </div>
   )

@@ -1,4 +1,4 @@
 interface:
   display_name: "BranchKite"
-  short_description: "查看本地与远程分支、比较提交并安全地切换 Git 工作树"
+  short_description: "浏览分支、提交与工作树 · Browse branches, commits and worktrees"
   default_prompt: "用 $gittoolbox:gittoolbox 打开当前仓库的分支面板。"

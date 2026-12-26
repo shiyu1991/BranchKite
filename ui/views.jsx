@@ -1,6 +1,8 @@
+import { tr, locale } from './i18n.js'
+import { AuthorFilter, hasAuthor } from './authors.jsx'
 import { Association } from './team.jsx'
 import { RichDiff } from './diff.jsx'
-import { useMemo, useState, useEffect, useRef } from 'preact/hooks'
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import {
   GitBranch,
   ChevronRight,
@@ -41,19 +43,19 @@ export function Icon({ icon: Glyph, title, active = false, ...props }) {
 export const when = (ts) => {
   const d = new Date(ts * 1000),
     diff = Date.now() / 1000 - ts
-  if (diff < 60) return '刚刚'
-  if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前'
-  if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前'
-  if (diff < 604800) return Math.floor(diff / 86400) + ' 天前'
-  return d.toLocaleDateString('zh-CN')
+  if (diff < 60) return tr('刚刚')
+  if (diff < 3600) return Math.floor(diff / 60) + tr(' 分钟前')
+  if (diff < 86400) return Math.floor(diff / 3600) + tr(' 小时前')
+  if (diff < 604800) return Math.floor(diff / 86400) + tr(' 天前')
+  return d.toLocaleDateString(locale())
 }
 export function Sync({ row, detail = false }) {
-  if (!row?.up) return detail ? <span class="muted">{row?.remote ? '远程分支' : '未设置上游'}</span> : null
-  if (row.gone) return <span class="warn">上游已移除</span>
+  if (!row?.up) return detail ? <span class="muted">{row?.remote ? tr('远程跟踪分支') : tr('未设置上游')}</span> : null
+  if (row.gone) return <span class="warn">{tr('上游已移除')}</span>
   return (
     <span
       class="sync"
-      title={'相对 ' + row.up.replace('refs/remotes/', '') + ' 领先 ' + row.ahead + '，落后 ' + row.behind}
+      title={tr('相对 ') + row.up.replace('refs/remotes/', '') + tr(' 领先 ') + row.ahead + tr('，落后 ') + row.behind}
     >
       {(!!row.ahead || detail) && (
         <b class="up">
@@ -135,13 +137,13 @@ export function BranchTree({
           (a, b) =>
             Number(b.ref === repo.current) - Number(a.ref === repo.current) ||
             Number(stars.includes(b.ref)) - Number(stars.includes(a.ref)) ||
-            a.name.localeCompare(b.name, 'zh-CN', { numeric: true }),
+            a.name.localeCompare(b.name, locale(), { numeric: true }),
         )
       if (!rows.length) continue
       const closed = fold.includes(group) && !match
       nodes.push({
         id: group,
-        label: remote ? '远程分支' : '本地分支',
+        label: remote ? tr('远程分支') : tr('本地分支'),
         depth: 0,
         root: true,
         count: rows.length,
@@ -151,7 +153,7 @@ export function BranchTree({
       if (!closed) nodes.push(...collect(rows, group, fold, flat || !!match || mode !== 'all', !!match))
     }
     return nodes
-  }, [repo, search, mode, fold, flat, stars])
+  }, [repo, search, mode, fold, flat, stars, locale()])
   const [start, scroll] = useState(0)
   useEffect(() => {
     if (browsing || (!match && mode === 'all')) return
@@ -210,7 +212,7 @@ export function BranchTree({
             ref={field}
             value={search}
             onInput={(e) => query(e.target.value)}
-            placeholder="搜索分支"
+            placeholder={tr("搜索分支")}
             onKeyDown={(e) => {
               if (e.key === 'Escape') query('')
               if (e.key === 'ArrowDown') {
@@ -223,32 +225,35 @@ export function BranchTree({
               }
             }}
           />
-          {search ? <Icon icon={X} title="清除" onClick={() => query('')} /> : <kbd>/</kbd>}
+          {search ? <Icon icon={X} title={tr("清除")} onClick={() => query('')} /> : <kbd>/</kbd>}
         </label>
         <Icon
           icon={Star}
           active={mode === 'stars'}
-          title="只看收藏"
+          title={tr("只看收藏")}
           onClick={() => setMode(mode === 'stars' ? 'all' : 'stars')}
         />
         <Icon
           icon={History}
           active={mode === 'recent'}
-          title="最近切换"
+          title={tr("最近切换")}
           onClick={() => setMode(mode === 'recent' ? 'all' : 'recent')}
         />
         <Icon
           icon={FolderTree}
           active={!flat}
-          title={flat ? '按目录分组' : '平铺分支'}
+          title={flat ? tr('按目录分组') : tr('平铺分支')}
           onClick={() => setPrefs({ ...prefs, flat: !flat })}
         />
       </div>
+      {!browsing && selected && (
+        <BranchActions row={selected} repo={repo} onAction={onAction} busy={blocked} />
+      )}
       <div
         ref={box}
         class="tree scroll"
         role="tree"
-        aria-label="分支列表"
+        aria-label={tr("分支列表")}
         onScroll={(e) => scroll(Math.max(0, Math.floor(e.currentTarget.scrollTop / 32) - 12))}
       >
         <div style={{ height: tree.length * 32, position: 'relative' }}>
@@ -296,7 +301,7 @@ export function BranchTree({
                 onContextMenu={(e) => context(e, r)}
               >
                 <button
-                  aria-label={(fav ? '取消收藏 ' : '收藏 ') + r.name}
+                  aria-label={(fav ? tr('取消收藏 ') : tr('收藏 ')) + r.name}
                   class={'star' + (fav ? ' on' : '')}
                   onClick={(e) => {
                     e.stopPropagation()
@@ -308,14 +313,14 @@ export function BranchTree({
                 </button>
                 {current ? <Check class="good" size={16} /> : <GitBranch size={14} />}
                 <span class="clip">{n.label}</span>
-                {current && <span class="here">当前</span>}
-                {taken && <span class="taken">其他工作树</span>}
+                {current && <span class="here">{tr('当前')}</span>}
+                {taken && <span class="taken">{tr('其他工作树')}</span>}
                 <span class="spacer" />
                 {hub && <Association r={r} hub={hub} go={collaborate} />}
                 <Sync row={r} />
                 <button
                   class="more"
-                  aria-label={r.name + ' 更多操作'}
+                  aria-label={r.name + tr(' 更多操作')}
                   onClick={(e) => context(e, r)}
                   onDblClick={(e) => e.stopPropagation()}
                 >
@@ -328,64 +333,49 @@ export function BranchTree({
         {!tree.length && (
           <div class="empty">
             {match
-              ? '没有匹配的分支'
+              ? tr('没有匹配的分支')
               : mode === 'recent'
-                ? '暂时没有最近切换记录'
+                ? tr('暂时没有最近切换记录')
                 : mode === 'stars'
-                  ? '点击分支前的星标即可收藏'
-                  : '暂无分支，请先创建提交或抓取远程分支'}
+                  ? tr('点击分支前的星标即可收藏')
+                  : tr('暂无分支，请先创建提交或抓取远程分支')}
           </div>
         )}
       </div>
     </section>
   )
 }
-export function Details({ row, repo, onAction, busy }) {
-  if (!row) return null
-  const current = repo.current === row.ref,
-    other = !current && row.occupied
+function BranchActions({ row, repo, onAction, busy }) {
+  const current = repo.current === row.ref
+  const other = !current && !!row.occupied
+  const info = [row.name, row.subject, row.author + ' · ' + when(row.at), row.oid, row.up, other && row.occupied]
+    .filter(Boolean).join('\n')
   return (
-    <div class="detail">
-      <div class="line">
-        <GitBranch size={15} />
-        <strong class="clip" title={row.name}>
-          {row.name}
-        </strong>
+    <div class="branchActions" role="group" aria-label={tr("所选分支操作")}>
+      <div class="line" title={info}>
+        <GitBranch size={14} />
+        <strong class="clip">{row.name}</strong>
+        {current && <small class="good">{tr('当前')}</small>}
         <span class="spacer" />
-        <span class="mono faint">{row.oid.slice(0, 8)}</span>
+        <span class="mono faint">{row.oid.slice(0, 7)}</span>
       </div>
-      <div class="clip subject" title={row.subject}>
-        {row.subject}
-      </div>
-      <div class="line faint">
-        <span class="clip">
-          {row.author} · {when(row.at)}
-        </span>
-        <span class="spacer" />
-        {row.up && (
-          <span class="clip" title={row.up}>
-            ↔ {row.up.replace(/^refs\/(remotes|heads)\//, '')}
-          </span>
-        )}
-      </div>
-      {other && <div class="warn path">已在 {row.occupied} 检出</div>}
       <div class="buttons">
-        <button
-          class="primary"
-          disabled={busy || !!other || current || !!repo.operation}
-          onClick={() => onAction('switch', row)}
-        >
-          {current ? '当前分支' : row.remote ? '检出到本地' : '检出'}
-        </button>
-        <button disabled={busy || !repo.oid || current} onClick={() => onAction('compare', row)}>
-          <GitCompareArrows size={15} />
-          比较
-        </button>
+        {other ? (
+          <button title={row.occupied} onClick={() => onAction('locate', row)}>{tr('定位工作树')}</button>
+        ) : !current && (
+          <button class="primary" disabled={busy || !!repo.operation} onClick={() => onAction('switch', row)}>
+            {row.remote ? tr('跟踪检出') : tr('检出')}
+          </button>
+        )}
+        {!current && (
+          <button disabled={busy || !repo.oid} onClick={() => onAction('compare', row)}>
+            <GitCompareArrows size={14} />{tr('比较')}
+          </button>
+        )}
         <button disabled={busy || !!repo.operation} onClick={() => onAction('create', row)}>
-          <Plus size={15} />
-          新建
+          <Plus size={14} />{tr('新建')}
         </button>
-        <Icon icon={History} title="此分支的历史" onClick={() => onAction('history', row)} />
+        <Icon icon={History} title={tr("此分支的历史")} onClick={() => onAction('history', row)} />
       </div>
     </div>
   )
@@ -469,25 +459,46 @@ export function Graph({ node, width }) {
     </svg>
   )
 }
-export function HistoryList({ model, select, more, reset }) {
-  const graph = useMemo(() => layout(model.list), [model.list])
+export function HistoryList({ repo, call, history, setLog, select }) {
+  const [model, update] = useState({ list: [] })
+  const ref = history.ref && repo.refs.some((r) => r.ref === history.ref) ? history.ref : ''
+  const title = ref ? ref.replace(/^refs\/(heads|remotes)\//, '') : tr('所有分支')
+  const filtered = hasAuthor(history)
+  const box = useRef()
+  useLayoutEffect(() => {
+    let active = true
+    if (history.limit === 60) box.current.scrollTop = 0
+    update((last) => ({ list: history.limit === 60 ? [] : last.list, loading: true }))
+    const timer = setTimeout(async () => {
+      try {
+        const result = await call('history', { ...history, ref, all: !ref })
+        if (active) update(result)
+      } catch (e) {
+        if (active) update({ list: [], error: e.message })
+      }
+    }, history.author ? 180 : 0)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [history, repo])
+  const graph = useMemo(() => filtered ? [] : layout(model.list), [model.list, filtered])
   const width = Math.min(102, Math.max(1, ...graph.map((g) => g.count)) * 12 + 9)
   return (
     <section class="flexcol log">
-      <div class="subhead">
-        <GitCommitHorizontal size={16} />
-        <strong class="clip">{model.title}</strong>
-        <span class="spacer" />
-        {model.ref && (
-          <button class="link" onClick={reset}>
-            所有分支
-          </button>
-        )}
+      <div class="subhead historyHead">
+        <div class="line historyTitle">
+          <GitCommitHorizontal size={16} />
+          <strong class="clip" title={title}>{title}</strong>
+          {ref && <Icon icon={X} title={tr("取消分支筛选")} onClick={() => setLog({ ...history, ref: '', limit: 60 })} />}
+        </div>
+        <AuthorFilter repo={repo} call={call} value={history} scope={ref}
+          change={(v) => setLog({ ref, limit: 60, ...v })} />
       </div>
-      <div class="scroll">
+      <div class="scroll" ref={box} aria-busy={!!model.loading}>
         {model.list.map((c, i) => (
           <button key={c.oid} class="commit" title={c.subject + '\n' + c.labels} onClick={() => select(c)}>
-            <Graph node={graph[i]} width={width} />
+            {filtered ? <GitCommitHorizontal size={16} class="muted" /> : <Graph node={graph[i]} width={width} />}
             <span class="commit-text">
               <span class="line">
                 <span class="clip">{c.subject}</span>
@@ -495,17 +506,19 @@ export function HistoryList({ model, select, more, reset }) {
               </span>
               <span class="line faint">
                 <span class="mono">{c.oid.slice(0, 7)}</span>
-                <span class="clip">{c.author}</span>
+                <span class={c.mine ? "clip ownAuthor" : "clip"}>{c.author}</span>
                 <span class="spacer" />
                 {when(c.at)}
               </span>
             </span>
           </button>
         ))}
-        {!model.list.length && <div class="empty">还没有提交</div>}
-        {model.more && model.limit < 1500 && (
-          <button class="load link" onClick={more}>
-            加载更多提交
+        {!model.list.length && (
+          <div class="empty">{model.error || (model.loading ? tr('读取提交…') : filtered ? tr('没有匹配的提交') : tr('还没有提交'))}</div>
+        )}
+        {model.more && history.limit < 1500 && (
+          <button class="load link" onClick={() => setLog({ ...history, limit: history.limit + 60 })}>
+            {tr('加载更多提交')}
           </button>
         )}
       </div>
@@ -517,7 +530,7 @@ export function Files({ model, show, back }) {
   return (
     <section class="flexcol">
       <div class="subhead">
-        {!work ? <Icon icon={ArrowLeft} title="返回" onClick={back} /> : <Layers size={16} />}
+        {!work ? <Icon icon={ArrowLeft} title={tr("返回")} onClick={back} /> : <Layers size={16} />}
         <strong class="clip" title={model.title}>
           {model.title}
         </strong>
@@ -525,7 +538,7 @@ export function Files({ model, show, back }) {
       </div>
       {model.pair && model.left !== undefined && (
         <div class="compare">
-          当前分支独有 {model.left} 个提交 · 目标独有 {model.right} 个提交
+          {tr('当前分支独有 ')}{model.left}{tr(' 个提交 · 目标独有 ')}{model.right}{tr(' 个提交')}
         </div>
       )}
       <div class="scroll">
@@ -540,13 +553,13 @@ export function Files({ model, show, back }) {
                 <span class="clip">{f.path}</span>
               </button>
               {newFile ? (
-                <small>未跟踪</small>
+                <small>{tr('未跟踪')}</small>
               ) : both ? (
                 <button class="link" onClick={() => show(f, true)}>
-                  已暂存
+                  {tr('已暂存')}
                 </button>
               ) : (
-                work && <small>{staged ? '已暂存' : '未暂存'}</small>
+                work && <small>{staged ? tr('已暂存') : tr('未暂存')}</small>
               )}
             </div>
           )
@@ -554,7 +567,7 @@ export function Files({ model, show, back }) {
         {!model.files.length && (
           <div class="empty">
             <Check size={24} />
-            {work ? '工作区干净' : '文件内容一致'}
+            {work ? tr('工作区干净') : tr('文件内容一致')}
           </div>
         )}
       </div>
@@ -565,14 +578,14 @@ export function Patch({ model, back, blame, call }) {
   return (
     <section class="flexcol">
       <div class="subhead">
-        <Icon icon={ArrowLeft} title="返回" onClick={back} />
+        <Icon icon={ArrowLeft} title={tr("返回")} onClick={back} />
         <strong title={model.path} class="clip">
           {model.path}
         </strong>
         <span class="spacer" />
         {model.canBlame && (
           <button class="link" onClick={blame}>
-            {model.blame ? '查看差异' : '逐行归属'}
+            {model.blame ? tr('查看差异') : tr('逐行归属')}
           </button>
         )}
       </div>
@@ -600,9 +613,9 @@ export function Patch({ model, back, blame, call }) {
               </div>
             ))
           ) : (
-            <div class="empty">暂无文本差异</div>
+            <div class="empty">{tr('暂无文本差异')}</div>
           )}
-          {model.shortened && <div class="warn">内容过长，仅显示前一部分。</div>}
+          {model.shortened && <div class="warn">{tr('内容过长，仅显示前一部分。')}</div>}
         </div>
       )}
     </section>

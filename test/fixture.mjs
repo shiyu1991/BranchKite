@@ -71,7 +71,7 @@ export function fixture(large = false) {
     let stream = ''
     for (let i = 0; i < count; i++) {
       const subject = 'virtual-row-' + i
-      stream += 'commit refs/heads/long-history\ncommitter Test <test@example.invalid> '+(1700000000+i)+' +0000\ndata '+subject.length+'\n'+subject+'\n\n'
+      stream += 'commit refs/heads/long-history\ncommitter Test <history@example.invalid> '+(1700000000+i)+' +0000\ndata '+subject.length+'\n'+subject+'\n\n'
     }
     cmd(['fast-import','--quiet'], stream)
   }

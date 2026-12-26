@@ -1,7 +1,7 @@
 .flowWindow {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 7px;
   box-shadow: var(--shadow);
   width: min(540px, calc(100vw - 22px));
   max-height: 94vh;
@@ -98,7 +98,7 @@
 }
 .stashBody {
   display: grid;
-  grid-template-columns: 32% 68%;
+  grid-template-columns: clamp(200px, var(--stashLeft, 245px), 52%) 5px minmax(0, 1fr);
   height: 70vh;
   min-height: 270px;
 }
@@ -119,9 +119,7 @@
 .stashRow.on {
   background: var(--selected);
 }
-.stashContent {
-  border-left: 1px solid var(--border);
-}
+.stashBody:not(:has(.stashContent)) { grid-template-columns: 1fr; }
 .stashContent .buttons {
   padding: 9px 8px 0;
   flex-wrap: wrap;
@@ -140,7 +138,7 @@
 }
 .merger {
   display: grid;
-  grid-template-columns: 29% 42% 29%;
+  grid-template-columns: clamp(160px, var(--mergeLeft, 245px), 34%) 5px minmax(0, 1fr) 5px clamp(160px, var(--mergeRight, 245px), 34%);
   border-block: 1px solid var(--border);
 }
 .merger section {
@@ -171,8 +169,24 @@
   display: block;
   background: var(--soft);
 }
-.mergeEditor {
-  border-inline: 1px solid var(--border);
+.flow-activity {
+  height: min(480px, 72vh);
+}
+.flow-activity .flowMain {
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.flow-activity .flowline small {
+  white-space: nowrap;
+}
+.flow-activity summary {
+  cursor: pointer;
+  padding-block: 4px;
+}
+.flow-activity .flowMain .flowline {
+  padding: 6px 2px;
+  font-size: 12px;
 }
 .flow-activity .flowline {
   border-bottom: 1px solid var(--border);
@@ -181,6 +195,7 @@
   gap: 1px;
 }
 @media (max-width: 780px) {
+  .merger > .paneDivider, .stashBody > .paneDivider { display: none; }
   .merger {
     grid-template-columns: 1fr 1fr;
   }

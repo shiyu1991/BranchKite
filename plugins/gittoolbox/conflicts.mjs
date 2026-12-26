@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readFile, realpath, open, rename, unlink, link } from 'node:fs/promises'
 import { join, resolve, dirname } from 'node:path'
@@ -23,15 +24,15 @@ async function disk(repo, path) {
   const abs = resolve(repo.root, path)
   check(
     abs === join(repo.root, path) && !path.split(/[\\/]/).some((x) => x === '.' || x === '..' || !x),
-    '无效路径。',
+    tr('无效路径。'),
   )
-  check((await realpath(dirname(abs))) === dirname(abs), '目录是链接或已改变。')
+  check((await realpath(dirname(abs))) === dirname(abs), tr('目录是链接或已改变。'))
   const info = await lstat(abs).catch((e) => {
     if (e.code !== 'ENOENT') throw e
   })
   if (!info) return { abs, hash: 'missing', text: '' }
-  check(info.isFile() && info.nlink === 1, '链接、子模块等特殊文件请在外部处理。')
-  check(info.size <= 8 * 1024 * 1024, '文件过大，请在外部处理。')
+  check(info.isFile() && info.nlink === 1, tr('链接、子模块等特殊文件请在外部处理。'))
+  check(info.size <= 8 * 1024 * 1024, tr('文件过大，请在外部处理。'))
   const raw = await readFile(abs)
   let text = null
   if (raw.length <= 500000 && !raw.includes(0)) {
@@ -43,7 +44,7 @@ async function disk(repo, path) {
 }
 export async function conflictFile(repo, path) {
   const f = (await stages(repo)).find((f) => f.path === path)
-  check(f, '该冲突已经变化，请刷新。')
+  check(f, tr('该冲突已经变化，请刷新。'))
   const data = await disk(repo, path)
   const side = async (part) => {
     if (!part) return null
@@ -78,58 +79,58 @@ export async function conflictPlan(repo, s, d) {
   const signature = hash(target + '\0' + index + '\0' + dirty)
   if (action === 'continue' || action === 'abort') {
     const cmd = commands[s.operation]
-    check(cmd, '当前没有支持的 Git 操作。')
-    check(action === 'abort' || !entries.length, '还有未解决的文件。')
+    check(cmd, tr('当前没有支持的 Git 操作。'))
+    check(action === 'abort' || !entries.length, tr('还有未解决的文件。'))
     return {
       action,
       signature,
       summary:
-        (action === 'abort' ? '中止并放弃此次冲突处理的改动 · ' : '继续并使用当前暂存内容 · ') + s.operation,
+        (action === 'abort' ? tr('中止并放弃此次冲突处理的改动 · ') : tr('继续并使用当前暂存内容 · ')) + tr(s.operation),
       stat: (await repo.run(['diff', '--cached', '--stat', '--no-ext-diff', '--'])).slice(0, 5000),
       args: ['-c', 'core.editor=true', cmd, '--' + action],
     }
   }
   const f = entries.find((f) => f.path === d.path)
-  check(f, '冲突列表已变化。')
+  check(f, tr('冲突列表已变化。'))
   check(
     [f[1], f[2], f[3]].every((x) => !x || /^100(644|755)$/.test(x.mode)),
-    '子模块或符号链接冲突请在外部处理。',
+    tr('子模块或符号链接冲突请在外部处理。'),
   )
   const file = await conflictFile(repo, d.path)
-  check(file.version === d.version, '文件已改变，请重新打开。')
+  check(file.version === d.version, tr('文件已改变，请重新打开。'))
   const plan = {
     action,
     signature,
     path: f.path,
     version: file.version,
     diskHash: file.diskHash,
-    summary: '标记已解决并暂存 · ' + f.path,
+    summary: tr('标记已解决并暂存 · ') + f.path,
   }
   if (action === 'resolve') {
     check(
       typeof d.text === 'string' && file.text !== null && !file.ours?.binary && !file.theirs?.binary,
-      '仅支持 UTF-8 文本。',
+      tr('仅支持 UTF-8 文本。'),
     )
     check(
       !markers(d.text) && !d.text.includes('\0') && d.text.length <= 1000000,
-      '请清除冲突标记或检查文本大小。',
+      tr('请清除冲突标记或检查文本大小。'),
     )
     plan.text = d.text
   } else if (action === 'mark') {
-    check(typeof file.text === 'string' && !markers(file.text), '文件仍含冲突标记或为二进制。')
+    check(typeof file.text === 'string' && !markers(file.text), tr('文件仍含冲突标记或为二进制。'))
   } else {
-    check(['ours', 'theirs'].includes(action), '无效的解决方式。')
+    check(['ours', 'theirs'].includes(action), tr('无效的解决方式。'))
     const side = action === 'ours' ? 2 : 3
     plan.remove = !f[side]
     plan.summary =
-      (plan.remove ? '按所选版本删除文件' : '采用 Git 阶段 ' + side + ' 的完整文件') + ' 并暂存 · ' + f.path
+      (plan.remove ? tr('按所选版本删除文件') : tr('采用 Git 阶段 ') + side + tr(' 的完整文件')) + tr(' 并暂存 · ') + f.path
   }
   return plan
 }
 export async function resolveFile(repo, plan) {
   const run = (args) => repo.run(args, { write: true })
   const current = await disk(repo, plan.path)
-  check(current.hash === plan.diskHash, '文件已改变，请重新打开。')
+  check(current.hash === plan.diskHash, tr('文件已改变，请重新打开。'))
   if (plan.remove) return run(['rm', '--', plan.path])
   if (plan.action === 'resolve') {
     const path = join(dirname(current.abs), '.gittoolbox-' + randomUUID() + '.tmp')
@@ -142,13 +143,13 @@ export async function resolveFile(repo, plan) {
       } finally {
         await handle.close()
       }
-      check((await disk(repo, plan.path)).hash === plan.diskHash, '文件已改变，请重新打开。')
+      check((await disk(repo, plan.path)).hash === plan.diskHash, tr('文件已改变，请重新打开。'))
       if (plan.diskHash === 'missing') await link(path, current.abs)
       else await rename(path, current.abs)
     } finally {
       await unlink(path).catch(() => {})
     }
-    check((await disk(repo, plan.path)).hash === hash(Buffer.from(plan.text)), '内容被外部修改，未暂存。')
+    check((await disk(repo, plan.path)).hash === hash(Buffer.from(plan.text)), tr('内容被外部修改，未暂存。'))
   } else if (plan.action !== 'mark') await run(['checkout', '--' + plan.action, '--', plan.path])
   await run(['add', '-A', '--', plan.path])
 }

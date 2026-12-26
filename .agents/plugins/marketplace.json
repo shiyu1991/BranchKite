@@ -1,7 +1,7 @@
 {
   "name": "gittoolbox-local",
   "interface": {
-    "displayName": "BranchKite 本地插件"
+    "displayName": "BranchKite"
   },
   "plugins": [
     {

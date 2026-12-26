@@ -192,13 +192,6 @@
 .proPatch .meta {
   color: var(--muted);
 }
-.diffpair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.diffpair .diffcell:first-child {
-  border-right: 1px solid var(--border);
-}
 .diffcell {
   display: flex;
   min-width: 0;

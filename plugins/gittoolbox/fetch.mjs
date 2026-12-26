@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { readFile, open, unlink, writeFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -12,7 +13,7 @@ export async function fetchRemote(repo, auto) {
   } catch (e) {
     if (e.code !== 'EEXIST') throw e
     const age = Date.now() - (await stat(lock)).mtimeMs
-    if (age < 120000) throw Error('另一个面板正在抓取，请稍后刷新。')
+    if (age < 120000) throw Error(tr('另一个面板正在抓取，请稍后刷新。'))
     await unlink(lock)
     file = await open(lock, 'wx')
   }

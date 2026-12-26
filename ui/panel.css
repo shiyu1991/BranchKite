@@ -88,7 +88,7 @@ button {
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 button:hover:not(:disabled),
 .leaf:hover:not(.selected),
@@ -233,7 +233,7 @@ footer svg,
 }
 .checkout > svg,
 .checkout strong,
-.detail .line:first-child svg {
+.branchActions .line > svg {
   color: var(--blue);
 }
 .checkout .status {
@@ -292,17 +292,35 @@ nav .chosen small {
   display: flex;
 }
 .main-col:not(:only-child) {
-  flex: 0 0 43%;
-  border-right: 1px solid var(--border);
+  flex: 0 0 clamp(215px, var(--branchLeft, 245px), 55%);
+  background: var(--soft);
+}
+.paneDivider {
+  position: relative;
+  flex: 0 0 5px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(90deg, transparent 2px, var(--border) 2px 3px, transparent 3px);
+}
+.paneDivider::after {
+  content: '';
+  position: absolute;
+  inset: 0 -2px;
+}
+.paneDivider:is(:hover, :active, :focus-visible) {
+  background: var(--blue);
+  outline: none;
 }
 .tools {
   padding: 11px 12px 7px;
   gap: 4px;
 }
 .search {
+  background: var(--surface);
   height: 30px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   flex: 1;
   padding: 0 6px 0 9px;
   color: var(--muted);
@@ -332,7 +350,7 @@ kbd {
 }
 .tree {
   user-select: none;
-  padding: 0 5px 5px;
+  padding: 0 0 5px;
 }
 .tree-row {
   position: absolute;
@@ -340,7 +358,7 @@ kbd {
   right: 0;
   height: 32px;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 0;
   padding-right: 5px;
   gap: 6px;
 }
@@ -364,6 +382,7 @@ kbd {
   border-radius: 4px;
 }
 .leaf.selected {
+  box-shadow: inset 2px 0 var(--blue);
   background: var(--selected);
   color: var(--blue);
 }
@@ -381,8 +400,7 @@ kbd {
   font-weight: 500;
 }
 .here {
-  background: var(--mint);
-  padding: 0 5px;
+  padding: 0 2px;
   border-radius: 4px;
 }
 .star,
@@ -399,20 +417,31 @@ kbd {
 .leaf:is(:hover, .selected, :focus-within) button {
   opacity: 1;
 }
-.detail {
-  padding: 11px 15px 13px;
-  border-top: 1px solid var(--border);
-  background: var(--soft);
+.branchActions {
+  border-bottom: 1px solid var(--border);
+  padding: 2px 8px 5px;
 }
-.subject {
-  margin: 6px 0 3px;
+.branchActions .line {
+  gap: 5px;
+  padding: 0 3px;
 }
-.line {
-  gap: 6px;
+.branchActions .buttons {
+  gap: 2px;
+  margin-top: 3px;
+  flex-wrap: wrap;
 }
-.detail .buttons {
-  margin-top: 12px;
-  gap: 7px;
+.branchActions small {
+  flex: none;
+}
+.toolRule {
+  height: 15px;
+  width: 1px;
+  background: var(--border);
+  margin-inline: 3px;
+  flex: none;
+}
+.fetch[aria-busy=true] {
+  opacity: 1;
 }
 .buttons button:not(.icon) {
   min-height: 30px;
@@ -421,9 +450,6 @@ kbd {
   font-size: 12px;
   background: var(--surface);
   font-weight: 550;
-}
-.detail .buttons button:not(.icon) {
-  flex: 1;
 }
 .buttons button:not(.icon):hover:not(:disabled) {
   background: var(--hover);
@@ -435,6 +461,27 @@ kbd {
 }
 .buttons button.primary:not(.icon):hover:not(:disabled) {
   background: color-mix(in srgb, var(--button) 89%, var(--button-text));
+}
+.branchActions .buttons button:not(.icon),
+.wtActions.buttons button:not(.icon) {
+  padding: 3px 6px;
+  min-height: 26px;
+  gap: 4px;
+  background: transparent;
+  border-color: transparent;
+  font-weight: 500;
+}
+.branchActions .buttons button.primary:not(.icon),
+.wtActions.buttons button:first-child {
+  color: var(--blue);
+}
+.branchActions .buttons .icon:last-child {
+  margin-left: auto;
+}
+.branchActions .buttons button:not(.icon):hover:not(:disabled),
+.wtActions.buttons button:not(.icon):hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
 }
 .buttons button.primary:disabled {
   opacity: 1;
@@ -452,7 +499,7 @@ footer {
 .modal {
   background: var(--elevated);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 7px;
   box-shadow: var(--shadow-lg, var(--shadow-md, var(--shadow)));
 }
 .menu {
@@ -504,17 +551,42 @@ footer {
   margin-top: 6px;
   border: 1px solid var(--border);
   padding: 8px;
-  border-radius: 5px;
+  border-radius: 4px;
   font-weight: 400;
   background: var(--surface);
 }
 .modal input:focus {
   border-color: var(--blue);
 }
+.languagePicker {
+  margin-block: 10px;
+  min-width: 0;
+}
+.languagePicker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.languagePicker select {
+  flex: 1;
+  min-width: 120px;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.languagePicker small {
+  display: block;
+  margin-top: 4px;
+}
 .switch-summary {
   padding: 10px;
   background: var(--soft);
-  border-radius: 5px;
+  border-radius: 4px;
   flex-wrap: wrap;
 }
 .switch-summary strong,
@@ -677,9 +749,6 @@ footer {
   .tools {
     padding-inline: 8px;
   }
-  .detail {
-    padding: 9px;
-  }
   .buttons button:not(.icon) {
     padding: 4px 6px;
   }
@@ -691,18 +760,6 @@ footer {
   }
   .checkout {
     padding-inline: 10px;
-  }
-}
-@media (max-height: 530px) {
-  .detail .subject,
-  .detail .faint {
-    display: none;
-  }
-  .detail {
-    padding-block: 7px;
-  }
-  .detail .buttons {
-    margin-top: 6px;
   }
 }
 
@@ -717,7 +774,7 @@ footer {
   background: var(--elevated);
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 7px;
   width: min(440px, calc(100vw - 22px));
   max-height: min(84vh, 650px);
   padding-bottom: 6px;
@@ -759,7 +816,7 @@ footer {
 }
 .qrow:hover {
   background: var(--hover);
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .branchmenu {
   width: min(248px, 95vw);
@@ -855,5 +912,35 @@ nav button,
   .toolbar .icon,
   .taskNav button {
     flex: none;
+  }
+}
+
+/* Keep English tab names legible in the Codex side panel. */
+@media (max-width: 680px) {
+  html:lang(en) nav {
+    gap: 4px;
+    padding-inline: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  html:lang(en) nav button {
+    flex: none;
+    padding-inline: 3px;
+  }
+  html:lang(en) nav small {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  html:lang(en) nav {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  html:lang(en) nav button:not(.icon) {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  html:lang(en) nav .icon {
+    width: 22px;
   }
 }

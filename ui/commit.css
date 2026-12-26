@@ -9,8 +9,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  flex: 0 0 35%;
-  border-right: 1px solid var(--border);
+  flex: 0 0 clamp(235px, var(--commitLeft, 245px), 55%);
+  background: var(--soft);
 }
 .commitpane i {
   flex: 1;
@@ -27,10 +27,24 @@
 }
 .ctools {
   gap: 1px;
-  padding: 6px 8px;
+  padding: 6px;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
   font-size: 12px;
   white-space: nowrap;
+}
+.commitpane .ctools .icon {
+  width: 23px;
+  height: 26px;
+}
+.composer .line, .composer .buttons, .commitpane .listTools {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.commitpane .groupbar {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
 }
 .commitpane input {
   margin: 0;
@@ -104,6 +118,19 @@
 .composer .link {
   padding: 3px;
 }
+.draftTools {
+  justify-content: space-between;
+  gap: 3px;
+}
+.draftTools button {
+  gap: 3px;
+}
+.composer .line > i {
+  min-width: 0;
+}
+.composer .line > .muted {
+  white-space: nowrap;
+}
 .diffhead {
   height: 41px;
   padding: 4px 12px;
@@ -146,12 +173,23 @@
   text-align: right;
   font-size: 11px;
 }
-.twocol {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.diffColumns {
+  position: relative;
+  container-type: inline-size;
 }
-.twocol > :first-child {
-  border-right: 1px solid var(--border);
+.diffColumns > .paneDivider {
+  position: absolute;
+  inset-block: 0;
+  left: var(--diffSplit, 50%);
+  width: 5px;
+  transform: translateX(-50%);
+}
+.twocol, .diffpair {
+  display: grid;
+  grid-template-columns: var(--diffSplit, 50%) minmax(0, 1fr);
+}
+.twocol > :first-child, .diffpair > :first-child {
+  min-width: 0;
 }
 .commitcheck.modal {
   width: min(520px, calc(100vw - 28px));
@@ -184,6 +222,7 @@
     grid-template-rows: auto minmax(70px, 1fr) minmax(70px, 1.25fr) auto;
     overflow: auto;
   }
+  .commitpane > .paneDivider { display: none; }
   .cside {
     display: contents;
   }

@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -5,7 +6,7 @@ import { createHash } from 'node:crypto'
 export async function lists(dir, repo, thread, d) {
   const { DatabaseSync } = await import('node:sqlite')
   const branch = (await repo.run(['symbolic-ref', '-q', 'HEAD'], { allow: [1] })).trim()
-  if (branch !== d.branch) throw Error('分支已变化，请刷新变更列表。')
+  if (branch !== d.branch) throw Error(tr('分支已变化，请刷新变更列表。'))
   const key = createHash('sha256')
     .update(JSON.stringify([repo.root, branch]))
     .digest('hex')
@@ -33,12 +34,12 @@ export async function lists(dir, repo, thread, d) {
             (g.thread != null && typeof g.thread !== 'string'),
         )
       )
-        throw Error('变更列表格式无效或过大。')
+        throw Error(tr('变更列表格式无效或过大。'))
       const paths = groups.flatMap((g) => g.paths)
       if (new Set(paths).size !== paths.length || new Set(groups.map((g) => g.name)).size !== groups.length)
-        throw Error('列表名称或文件重复。')
+        throw Error(tr('列表名称或文件重复。'))
       db.exec('BEGIN IMMEDIATE')
-      if ((read()?.rev || 0) !== d.rev) throw Error('其他面板已修改分组，已刷新，请重新操作。')
+      if ((read()?.rev || 0) !== d.rev) throw Error(tr('其他面板已修改分组，已刷新，请重新操作。'))
       db.prepare('INSERT OR REPLACE INTO lists VALUES(?,?,?)').run(key, d.rev + 1, body)
       db.exec('COMMIT')
     }

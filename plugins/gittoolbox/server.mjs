@@ -1,3 +1,4 @@
+import { tr, withLocale } from './i18n.mjs'
 import { redact } from './safety.mjs'
 import { invokeCLI } from './draft.mjs'
 import { updates } from './updates.mjs'
@@ -19,7 +20,7 @@ import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 
-const version = '1.1.4'
+const version = '1.2.0'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -42,7 +43,7 @@ const tools = [
   },
   {
     name: 'gittoolbox_panel',
-    title: 'BranchKite 操作',
+    title: 'BranchKite',
     description: 'Private operations from the BranchKite panel.',
     inputSchema: {
       type: 'object',
@@ -124,7 +125,7 @@ async function openRepository(slot, meta, data, epoch) {
   if (detect && root !== path) return response({ select: true })
   const repo = new Repository(root)
   const initial = await repo.state()
-  if (slot.opening !== opening) throw Error('项目已切换，请重新识别。')
+  if (slot.opening !== opening) throw Error(tr('项目已切换，请重新识别。'))
   slot.repo = repo
   slot.observed = observed
   slot.watchWindow = !!detect
@@ -142,23 +143,23 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
     sessions.set(session, { thread, suggested, marker, epoch: 0 })
     return {
-      content: [{ type: 'text', text: 'BranchKite 已打开，请在面板中检查仓库和操作。' }],
+      content: [{ type: 'text', text: tr('BranchKite 已打开，请在面板中检查仓库和操作。') }],
       _meta: { gittoolbox: { session, marker } },
     }
   }
   const slot = sessions.get(a.session)
   if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
-    throw Error('会话失效，请重新打开 BranchKite。')
-  const data = a.data || {}
+    throw Error(tr('会话失效，请重新打开 BranchKite。'))
+  const { uiLocale, ...data } = a.data || {}
   const epoch = data.epoch ?? 0
-  if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error('旧项目请求已失效。')
+  if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error(tr('旧项目请求已失效。'))
   if (a.op === 'open') return openRepository(slot, meta, data, epoch)
   const r = slot.repo
-  if (epoch !== slot.epoch || !r || data.root !== r.root) throw Error('工作区已切换，请重新选择项目。')
+  if (epoch !== slot.epoch || !r || data.root !== r.root) throw Error(tr('工作区已切换，请重新选择项目。'))
   if (verifyProject.has(a.op) || (a.op === 'lists' && data.groups !== undefined)) {
     const observed = workspace(meta, thread)
     const confirmed = !slot.watchWindow || (await draftRoot(codexHome(), slot.marker)) === r.root
-    if (slot.repo !== r) throw Error('工作区已切换，请重新选择项目。')
+    if (slot.repo !== r) throw Error(tr('工作区已切换，请重新选择项目。'))
     if (!confirmed || observed !== slot.observed) {
       slot.repo = null
       slot.suggested = observed
@@ -188,7 +189,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   if (a.op.startsWith('team.')) return response(await team(r, a.op.slice(5), data))
   if (a.op === 'console') return response({ events: r.events })
   if (a.op === 'testAI' && data.confirm === true) {
-    const answer = await invokeCLI('不使用任何工具，不读取文件，仅回复 GTB_OK 。')
+    const answer = await invokeCLI(tr('不使用任何工具，不读取文件，仅回复 GTB_OK 。'))
     return response({ ok: answer.trim() === 'GTB_OK' })
   }
   if (a.op === 'diagnose') return response(await diagnose(r, version))
@@ -236,6 +237,8 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
       return response(await details(r, data))
     case 'health':
       return response(await health(r))
+    case 'authors':
+      return response(await r.authors(data))
     case 'history':
       return response(await r.history(data))
     case 'working':
@@ -247,7 +250,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     case 'file':
       return response(await r.file(data))
     default:
-      throw Error('未知操作。')
+      throw Error(tr('未知操作。'))
   }
 }
 async function dispatch(method, p) {
@@ -267,7 +270,7 @@ async function dispatch(method, p) {
     case 'resources/templates/list':
       return { resourceTemplates: [] }
     case 'resources/read': {
-      if (p.uri !== uri) throw Error('资源不存在。')
+      if (p.uri !== uri) throw Error(tr('资源不存在。'))
       const text = readFileSync(new URL('panel.html', import.meta.url), 'utf8')
       return {
         contents: [
@@ -296,7 +299,9 @@ createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', async 
     const packet = JSON.parse(line)
     if (packet.id === undefined || !packet.method) return
     id = packet.id
-    send({ id, result: await dispatch(packet.method, packet.params || {}) })
+    const p = packet.params || {}
+    const language = p.arguments?.data?.uiLocale ?? p._meta?.['openai/locale'] ?? p._meta?.locale
+    send({ id, result: await withLocale(language, () => dispatch(packet.method, p)) })
   } catch (e) {
     send({ id, error: { code: e.code === -32601 ? -32601 : -32603, message: redact(e.message) } })
   }

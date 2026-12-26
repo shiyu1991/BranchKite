@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { existsSync } from 'node:fs'
 import { isAbsolute, dirname, join, resolve, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -68,7 +69,7 @@ export function associate(items, ctx) {
     if (!match || nestedRepository(match.key, t.cwd)) return
     match.row.chats.push({
       id: t.id,
-      title: String(t.name || t.title || '未命名会话')
+      title: String(t.name || t.title || tr('未命名会话'))
         .split(/\r?\n/)[0]
         .slice(0, 100),
       updated: Number(t.updated_at || 0),
@@ -104,7 +105,7 @@ export function associate(items, ctx) {
     db?.close()
   }
   if (ctx.suggested && !items.some((r) => r.chats.some((t) => t.current)))
-    attach({ id: ctx.thread, title: '当前会话', cwd: ctx.suggested })
+    attach({ id: ctx.thread, title: tr('当前会话'), cwd: ctx.suggested })
   for (const r of items) {
     r.chats.sort(
       (a, b) =>
@@ -153,18 +154,18 @@ async function list(repo, ctx, full = false) {
       r.current = canonical(r.path) === canonical(repo.root)
       Object.assign(r, tracking.get('refs/heads/' + r.branch))
       if (r.bare) {
-        r.error = '裸仓库'
+        r.error = tr('裸仓库')
         continue
       }
       try {
-        check(existsSync(join(r.path, '.git')), '工作树目录或 Git 记录缺失')
+        check(existsSync(join(r.path, '.git')), tr('工作树目录或 Git 记录缺失'))
         const root = await rootOf(r.path)
-        check(canonical(root) === canonical(r.path), '工作树路径已变化')
+        check(canonical(root) === canonical(r.path), tr('工作树路径已变化'))
         check(
           canonical(
             (await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trimEnd(),
           ) === common,
-          '目录属于另一个仓库。',
+          tr('目录属于另一个仓库。'),
         )
         const status = await git(root, [
           'status',
@@ -190,18 +191,18 @@ async function list(repo, ctx, full = false) {
   const available = associate(items, ctx)
   for (const r of items) {
     r.blocked = r.main
-      ? '主工作树不可移除'
+      ? tr('主工作树不可移除')
       : r.current
-        ? '请先切换面板目录'
+        ? tr('请先切换面板目录')
         : r.error ||
           (r.locked
-            ? '请先解除锁定'
+            ? tr('请先解除锁定')
             : r.dirty
-              ? '工作区有改动'
+              ? tr('工作区有改动')
               : r.here || r.activeCount
-                ? '存在关联的未归档会话'
+                ? tr('存在关联的未归档会话')
                 : !available
-                  ? '无法核对会话关联'
+                  ? tr('无法核对会话关联')
                   : '')
   }
   return { items, available }
@@ -215,29 +216,29 @@ export async function treePlan(repo, ctx, d) {
     const src = state.refs.find((a) => a.ref === d.ref)
     const existing = d.mode === 'existing',
       detached = d.mode === 'detached'
-    check(['existing', 'detached', 'branch'].includes(d.mode), '未知创建方式')
+    check(['existing', 'detached', 'branch'].includes(d.mode), tr('未知创建方式'))
     const id = d.ref === 'HEAD' ? state.oid : src?.oid
-    check(id && id === d.oid, '基准已改变，请刷新后重试。')
-    if (existing) check(src && !src.remote && !src.occupied, '本地分支已被检出或不可用。')
+    check(id && id === d.oid, tr('基准已改变，请刷新后重试。'))
+    if (existing) check(src && !src.remote && !src.occupied, tr('本地分支已被检出或不可用。'))
     const name = existing ? src.name : detached ? '' : String(d.name || '').trim()
     if (!detached) {
-      check(name && !name.startsWith('-') && name !== 'HEAD' && !name.includes('\\'), '分支名无效。')
+      check(name && !name.startsWith('-') && name !== 'HEAD' && !name.includes('\\'), tr('分支名无效。'))
       await repo.run(['check-ref-format', 'refs/heads/' + name]).catch(() => {
-        throw Error('分支名无效。')
+        throw Error(tr('分支名无效。'))
       })
-      check(existing || !state.refs.some((a) => !a.remote && a.name === name), '同名分支已存在。')
+      check(existing || !state.refs.some((a) => !a.remote && a.name === name), tr('同名分支已存在。'))
     }
     const folder =
       String(d.folder || '').trim() ||
       basename(repo.root) + '-' + (name.replaceAll('/', '-') || id.slice(0, 8))
     check(
       !/[/\\:*?"<>|\x00-\x1f]/.test(folder) && !folder.endsWith('.') && folder !== '.git',
-      '请输入同级目录名称，不能包含路径符号。',
+      tr('请输入同级目录名称，不能包含路径符号。'),
     )
     const path = join(dirname(repo.root), folder)
     check(
       !existsSync(path) && !data.items.some((t) => canonical(t.path) === canonical(path)),
-      '目录已存在或已登记。',
+      tr('目录已存在或已登记。'),
     )
     return {
       action,
@@ -245,10 +246,9 @@ export async function treePlan(repo, ctx, d) {
       name,
       oid: id,
       summary:
-        '从 ' +
-        (src?.name || 'HEAD') +
-        ' 创建' +
-        (existing ? '已有分支的工作树' : detached ? '游离工作树' : '新分支 ' + name + ' 的工作树'),
+        existing ? tr('从 {0} 创建已有分支的工作树', src.name)
+          : detached ? tr('从 {0} 创建游离工作树', src?.name || 'HEAD')
+            : tr('从 {0} 创建新分支 {1} 的工作树', src?.name || 'HEAD', name),
       args: [
         'worktree',
         'add',
@@ -258,33 +258,33 @@ export async function treePlan(repo, ctx, d) {
       ],
     }
   }
-  check(r && !r.main && !r.error && r.oid === d.oid, '目标工作树不可用或已改变。')
+  check(r && !r.main && !r.error && r.oid === d.oid, tr('目标工作树不可用或已改变。'))
   const base = { action, path: r.path, oid: r.oid, name: r.branch }
   if (action === 'lock' || action === 'unlock') {
-    check(r.locked === (action === 'unlock'), '锁定状态已改变。')
+    check(r.locked === (action === 'unlock'), tr('锁定状态已改变。'))
     const reason = String(d.reason || 'BranchKite')
       .trim()
       .slice(0, 160)
     return {
       ...base,
-      summary: action === 'lock' ? '锁定此工作树，防止被移除或清理。' : '解除工作树锁定。' + (r.reason || ''),
+      summary: action === 'lock' ? tr('锁定此工作树，防止被移除或清理。') : tr('解除工作树锁定。') + (r.reason || ''),
       args: ['worktree', action, ...(action === 'lock' ? ['--reason', reason] : []), r.path],
     }
   }
-  check(action === 'remove', '未知操作。')
+  check(action === 'remove', tr('未知操作。'))
   check(!r.blocked, r.blocked)
   check(
     !data.items.some((t) => t !== r && canonical(t.path).startsWith(canonical(r.path) + '/')),
-    '其中包含其他工作树。',
+    tr('其中包含其他工作树。'),
   )
   check(
     !(await git(r.path, ['status', '--ignored', '--porcelain', '--untracked-files=normal'])).length,
-    '有改动或被忽略的文件，不能移除。',
+    tr('有改动或被忽略的文件，不能移除。'),
   )
   if (!r.branch)
     check(
       (await repo.run(['for-each-ref', '--contains=' + r.oid, '--format=%(refname)', 'refs/heads/'])).trim(),
-      '游离提交尚未保存在本地分支，请先创建分支。',
+      tr('游离提交尚未保存在本地分支，请先创建分支。'),
     )
   const directory = (await git(r.path, ['rev-parse', '--absolute-git-dir'])).trimEnd()
   for (const name of [
@@ -297,10 +297,10 @@ export async function treePlan(repo, ctx, d) {
     'index.lock',
     'BISECT_LOG',
   ])
-    check(!existsSync(join(directory, name)), '工作树中有未完成的 Git 操作。')
+    check(!existsSync(join(directory, name)), tr('工作树中有未完成的 Git 操作。'))
   return {
     ...base,
-    summary: '移除此工作树目录及其中的文件。保留本地分支和会话记录。',
+    summary: tr('移除此工作树目录及其中的文件。保留本地分支和会话记录。'),
     args: ['worktree', 'remove', r.path],
   }
 }
@@ -308,8 +308,8 @@ export async function treeTool(repo, ctx, op, d) {
   if (op === 'list') return list(repo, ctx, d?.full === true)
   if (op === 'link') {
     const tree = (await list(repo, ctx)).items.find((r) => r.path === d.path)
-    check(tree && !tree.error, '工作树不可用。')
-    if (d.id) check(safeId(d.id) && tree.chats.some((c) => c.id === d.id), '会话不属于该工作树。')
+    check(tree && !tree.error, tr('工作树不可用。'))
+    if (d.id) check(safeId(d.id) && tree.chats.some((c) => c.id === d.id), tr('会话不属于该工作树。'))
     const url = d.id ? 'codex://threads/' + d.id : 'codex://threads/new?path=' + encodeURIComponent(tree.path)
     return { url }
   }
@@ -320,14 +320,14 @@ export async function treeTool(repo, ctx, op, d) {
     const { args, ...summary } = p
     return { ...summary, ticket }
   }
-  check(op === 'apply', '未知的工作树操作。')
+  check(op === 'apply', tr('未知的工作树操作。'))
   return repo.exclusive(async () => {
     const saved = tickets.get(repo)
-    check(saved && saved.ticket === d.ticket && saved.until > Date.now(), '确认已失效，请重新预览。')
+    check(saved && saved.ticket === d.ticket && saved.until > Date.now(), tr('确认已失效，请重新预览。'))
     tickets.delete(repo)
     const p = await treePlan(repo, ctx, saved.d)
-    check(JSON.stringify(p) === JSON.stringify(saved.p), '工作树状态已改变，请重新确认。')
-    if (p.action === 'remove') check(d.confirmPath === p.path, '移除路径不匹配。')
+    check(JSON.stringify(p) === JSON.stringify(saved.p), tr('工作树状态已改变，请重新确认。'))
+    if (p.action === 'remove') check(d.confirmPath === p.path, tr('移除路径不匹配。'))
     await repo.run(p.args, { write: true, timeout: 55000 })
     return { path: p.path, action: p.action }
   })

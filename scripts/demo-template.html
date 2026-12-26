@@ -17,6 +17,7 @@ header img{width:27px;height:27px}header b{font-size:17px;letter-spacing:-.5px}
 header span{border-left:1px solid #8497ad66;padding-left:11px}
 dialog{border:1px solid #8497ad55;border-radius:10px;max-width:min(720px,90vw);max-height:78vh}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}dialog button{position:sticky;top:0;float:right;background:Canvas}
 @media(max-width:560px){header img, header #notices{display:none}header b{font-size:14px}header span{max-width:9em}}
+@media(max-width:460px){header span{display:none}}
 </style>
 </head>
 <body>
@@ -25,6 +26,20 @@ dialog{border:1px solid #8497ad55;border-radius:10px;max-width:min(720px,90vw);m
 <section><iframe title="BranchKite"></iframe></section>
 <script>
 const sample=/*SAMPLE*/
+const systemLocale= /^zh(?:-|$)/i.test(navigator.language)?'zh-CN':'en-US'
+let language=systemLocale
+const copy=(zh,en)=>language==='en-US'?en:zh
+function localize(next){
+ language=next
+ document.documentElement.lang=language
+ document.title='BranchKite · '+copy('离线演示','Offline demo')
+ document.querySelector('header span').textContent=copy('离线演示 · 样例仓库','Offline demo · Sample project')
+ document.querySelector('.width').textContent=document.querySelector('section.small')?copy('宽面板','Wide panel'):copy('窄面板','Narrow panel')
+ document.querySelector('#theme').textContent=mode==='dark'?copy('浅色','Light'):copy('深色','Dark')
+ document.querySelector('#reset').textContent=copy('重置','Reset')
+ document.querySelector('#notices').textContent=copy('许可','Licenses')
+ document.querySelector('dialog button').textContent=copy('关闭','Close')
+}
 document.querySelector('header img').src=sample.mark
 document.querySelector('#notices').onclick=()=>document.querySelector('dialog').showModal()
 const frame=document.querySelector('iframe')
@@ -36,39 +51,40 @@ let mode,pending
 function setMode(dark){
  mode=dark?'dark':'light'
  document.body.classList.toggle('dark',dark)
- document.querySelector('#theme').textContent=dark?'浅色':'深色'
+ document.querySelector('#theme').textContent=dark?copy('浅色','Light'):copy('深色','Dark')
  send({method:'ui/notifications/host-context-changed',params:{theme:mode}})
 }
 setMode(system.matches)
+localize(systemLocale)
 system.addEventListener('change',e=>setMode(e.matches))
 document.querySelector('.width').onclick=e=>{
  const slim=document.querySelector('section').classList.toggle('small')
- e.target.textContent=slim?'宽面板':'窄面板'
+ e.target.textContent=slim?copy('宽面板','Wide panel'):copy('窄面板','Narrow panel')
 }
 document.querySelector('#theme').onclick=()=>setMode(mode!=='dark')
 document.querySelector('#reset').onclick=()=>location.reload()
 const demoChat=(name,title,index,archived=false)=>({title,archived,current:index===1,updated:Math.floor(Date.now()/1000)-index*2700,id:'01a38ef'+index+'-a715-4000-8000-'+String(index).padStart(12,'0')})
 const examples=[
- {branch:state.label,path:state.root,main:true,current:true,here:true,dirty:state.changes.length,files:state.changes,activeCount:2,up:'origin/feature/search',ahead:1,chats:[demoChat('','增加分支筛选和收藏',1),demoChat('','检查键盘快捷键',2),demoChat('','搜索栏草图',6,true)],blocked:'主工作树不可移除'},
- {branch:'main',path:'D:/Demo/atlas-stable',activeCount:1,chats:[demoChat('','核对发布说明',3)],dirty:0,blocked:'存在关联的未归档会话',up:'origin/main'},
- {branch:'fix/dialog',path:'D:/Demo/atlas-dialog',activeCount:0,chats:[],dirty:0,locked:true,reason:'保留用于回归测试',blocked:'请先解除锁定'},
+ {branch:state.label,path:state.root,main:true,current:true,here:true,dirty:state.changes.length,files:state.changes,activeCount:2,up:'origin/feature/search',ahead:1,chats:[demoChat('','增加分支筛选和收藏',1),demoChat('','检查键盘快捷键',2),demoChat('','搜索栏草图',6,true)],blocked:copy('主工作树不可移除','The primary worktree cannot be removed')},
+ {branch:'main',path:'D:/Demo/atlas-stable',activeCount:1,chats:[demoChat('','核对发布说明',3)],dirty:0,blocked:copy('存在关联的未归档会话','There are active chats'),up:'origin/main'},
+ {branch:'fix/dialog',path:'D:/Demo/atlas-dialog',activeCount:0,chats:[],dirty:0,locked:true,reason:'保留用于回归测试',blocked:copy('请先解除锁定','Unlock first')},
  {branch:'',path:'D:/Demo/atlas-review',activeCount:0,chats:[],dirty:0}
-].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||'查看历史版本'}})
+].map(t=>{const r=state.refs.find(r=>r.name===t.branch);return {behind:0,ahead:0,...t,oid:r?.oid||state.oid,subject:r?.subject||copy('查看历史版本','Browse history')}})
 
 const web={name:'origin',key:'demo',host:'gitlab.example.invalid',kind:'gitlab',project:'studio/atlas-web',url:'https://gitlab.example.invalid/studio/atlas-web.git'}
-const prs=['优化搜索结果与键盘导航','完善移动端导航','修复表单提交边界'].map((title,i)=>({title,id:128-i,state:'open',source:['feature/search','feature/recent','fix/dialog'][i],target:'main',author:['林晓','周宁','陈晨'][i],sha:'abc'+i,reviewers:['陈晨'],body:'补充键盘交互与主题适配，简化列表浏览流程。\n\n验证建议：切换浅色与深色主题，并使用方向键选择搜索结果。',merge:'可合并'}))
+const prs=['优化搜索结果与键盘导航','完善移动端导航','修复表单提交边界'].map((title,i)=>({title,id:128-i,state:'open',source:['feature/search','feature/recent','fix/dialog'][i],target:'main',author:['林晓','周宁','陈晨'][i],sha:'abc'+i,reviewers:['陈晨'],body:'补充键盘交互与主题适配，简化列表浏览流程。\n\n验证建议：切换浅色与深色主题，并使用方向键选择搜索结果。',merge:copy('可合并','Ready to merge')}))
 const runs=prs.map((x,i)=>({id:332-i,sha:x.sha,branch:x.source,name:'前端检查',status:['failed','success','running'][i],at:new Date(Date.now()-(i+1)*120000).toISOString()}))
 const demoPatch='@@ -1 +1 @@\n-const limit = 10\n+const limit = 50'
 let operation
 function simulate({op,data:d}){
- if(op==='tasks.board')return {items:examples.map((x,i)=>({...x,task:{title:['优化搜索交互','发布核对','弹窗修正','历史比较'][i]},overlap:i%2===0?['theme.css']:[],snapshots:0,reason:x.blocked||'游离工作树'})),policy:{snapshotMinutes:0,days:30,limit:30,mb:200,protected:'main,release/*'},timeline:[{at:Date.now()-3600000,oid:state.oid,title:'调整颜色前',ref:'demo',size:5042}]}
+ if(op==='tasks.board')return {items:examples.map((x,i)=>({...x,task:{title:['优化搜索交互','发布核对','弹窗修正','历史比较'][i]},overlap:i%2===0?['theme.css']:[],snapshots:0,reason:x.blocked||copy('游离工作树','Detached worktree')})),policy:{snapshotMinutes:0,days:30,limit:30,mb:200,protected:'main,release/*'},timeline:[{at:Date.now()-3600000,oid:state.oid,title:'调整颜色前',ref:'demo',size:5042}]}
  if(op==='tasks.compare')return {pair:[state.oid,state.oid],left:{selected:['theme.css']},right:{selected:['theme.css']},excluded:[],conflicts:['theme.css'],same:['theme.css'],overlap:['theme.css'],files:['theme.css'],stat:'theme.css +1 -1',commits:[]}
  if(op==='tasks.snapDiff')return {pair:[state.oid,state.oid],files:['theme.css'],stat:'theme.css +1 -1'}
  if(op==='tasks.tick')return {skip:true}
- if(op==='tasks.preview')return {summary:'仅演示，不会修改仓库 · '+d.action}
- if(op==='tasks.execute')throw Error('离线演示不会写入仓库。')
+ if(op==='tasks.preview')return {summary:copy('仅演示，不会修改仓库 · ','Preview only · ')+d.action}
+ if(op==='tasks.execute')throw Error(copy('离线演示不会写入仓库。','The demo cannot modify a repository.'))
  if(op==='projects.list')return {items:[{path:state.root,branch:state.label,dirty:2}]}
- if(op==='updates.local'||op==='updates.check')return {current:'v1.1.4',local:['v1.1.4'],releases:[]}
+ if(op==='updates.local'||op==='updates.check')return {current:'v1.2.0',local:['v1.2.0'],releases:[]}
  if(op==='team.watch')return {board:{prs,runs},focus:{prs,runs}}
  if(op==='team.search')return {prs,runs,next:2}
  if(op==='team.pipeline')return {run:runs[0],jobs:[{id:107,name:'单元测试',status:'failed'}]}
@@ -82,38 +98,38 @@ function simulate({op,data:d}){
  if(op==='team.detail')return {mr:prs.find(x=>x.id===d.id),files:[{path:'search.ts',patch:demoPatch}],commits:[{title:'优化搜索结果',oid:state.oid}],notes:[{body:'请确认翻页表现',author:'周宁',reply:1}],approvals:['周宁']}
  if(op==='team.jobs')return {jobs:[{id:107,name:'单元测试',status:'failed'},{id:108,name:'代码检查',status:'success'}]}
  if(op==='team.trace')return {trace:'search.test.ts\nExpected: 10\nReceived: 50'}
- if(op==='team.preview'){operation=d.action;return {...d,summary:'离线演示 · '+(d.body||d.title||d.action),text:['draft','review','analyze'].includes(operation)?demoPatch:null}}
+ if(op==='team.preview'){operation=d.action;return {...d,summary:copy('离线演示 · ','Offline demo · ')+(d.body||d.title||d.action),text:['draft','review','analyze'].includes(operation)?demoPatch:null}}
  if(op==='team.execute'){
- if(operation==='draft')return {title:'优化搜索结果数量限制',body:'## 变更内容\n调整搜索结果上限。\n\n## 测试建议\n验证翻页和大列表渲染。'}
- if(operation==='review')return {rows:[{severity:'低',path:'search.ts',line:1,issue:'请核对分页边界',fix:'补充大列表场景测试'}]}
- if(operation==='analyze')return {analysis:'示例 · 检查结果数量限制与断言值是否一致。'}
- throw Error('离线演示不会执行写操作。')
+ if(operation==='draft')return {title:copy('优化搜索结果数量限制','Update the search result limit'),body:copy('## 变更内容\n调整搜索结果上限。\n\n## 测试建议\n验证翻页和大列表渲染。','## Changes\nAdjust the search result limit.\n\n## Test plan\nVerify pagination and rendering of long lists.')}
+ if(operation==='review')return {rows:[{severity:'低',path:'search.ts',line:1,issue:copy('请核对分页边界','Check pagination boundaries'),fix:copy('补充大列表场景测试','Test with a large result set')}]}
+ if(operation==='analyze')return {analysis:copy('示例 · 检查结果数量限制与断言值是否一致。','Sample · Check whether the limit matches the assertion.')}
+ throw Error(copy('离线演示不会执行写操作。','The demo cannot apply changes.'))
  }
 
- if(op==='diagnose')return {version:'1.1.4',manifest:'1.1.4',git:'Git 示例',node:'示例',cli:'离线演示',identity:true,remotes:1}
+ if(op==='diagnose')return {version:'1.2.0',manifest:'1.2.0',git:copy('Git 示例','Git (demo)'),node:copy('示例','demo'),cli:copy('离线演示','Offline demo'),identity:true,remotes:1}
  if(op==='studio.tags')return {tags:[]}
  if(op==='studio.compare')return {from:d.from,to:d.to,working:state.oid,files:[{path:'theme.css',xy:'M'}]}
  if(op==='studio.preview')return {text:sample.patches['work|theme.css|false'].text,paths:['theme.css']}
- if(op==='studio.review')return {rows:[{issue:'示例 · 核对配色',path:'theme.css',severity:'低',line:1,fix:'检查对比度'}]}
+ if(op==='studio.review')return {rows:[{issue:copy('示例 · 核对配色','Sample · Check the palette'),path:'theme.css',severity:'低',line:1,fix:copy('检查对比度','Check contrast')}]}
  if(op==='organize.list')return {list:sample.log.slice(0,3).reverse()}
  if(op==='organize.preview')return {...d,branch:state.label,steps:d.steps.map(s=>({...s,subject:sample.log.find(x=>x.oid===s.oid)?.subject}))}
- if(op==='organize.execute')throw Error('离线演示不会改写历史。')
+ if(op==='organize.execute')throw Error(copy('离线演示不会改写历史。','The demo cannot rewrite history.'))
  if(op==='lists'){if(d.groups)lists={...lists,rev:lists.rev+1,groups:d.groups};return lists}
  if(op==='flow.local')return {}
  if(op==='flow.summary')return {plus:1,minus:1,untracked:1,binary:0,files:[{path:'theme.css',a:1,b:1}]}
  if(op==='flow.discover')return {list:[...state.refs.filter(r=>r.remote).map(r=>({...r,name:r.name.slice(d.remote.length+1)})),{name:'feature/preview',oid:'dd349e09'}]}
- if(op==='flow.recovery')return {list:sample.log.map(x=>({oid:x.oid,title:x.subject,ref:'示例'}))}
- if(op==='commit.draftPreview')return {action:'ai',summary:'离线样例',paths:d.items.map(x=>x.path),text:'示例差异，不会发送到模型',examples:[]}
- if(op==='commit.draftGenerate')return {message:'离线示例 · 调整主题颜色'}
+ if(op==='flow.recovery')return {list:sample.log.map(x=>({oid:x.oid,title:x.subject,ref:copy('示例','demo')}))}
+ if(op==='commit.draftPreview')return {action:'ai',summary:copy('离线样例','Offline sample'),paths:d.items.map(x=>x.path),text:copy('示例差异，不会发送到模型','Sample diff. Nothing is sent to a model.'),examples:[]}
+ if(op==='commit.draftGenerate')return {message:(d.style==='zh'||(d.style!=='en'&&language==='zh-CN'))?'离线示例 · 调整主题颜色':'Offline sample · Adjust theme colors'}
  if(op==='flow.poll')return {key:'demo'}
  if(op==='flow.stashes')return {list:['调整侧栏搜索交互','暂存主题实验'].map((title,i)=>({title,oid:'example'+i,ref:'stash@{'+i+'}',at:Date.now()/1000-(i+1)*7200}))}
  if(op==='flow.stashDiff')return {text:d.oid==='example0'?'@@ -1 +1 @@\n-export const limit = 30\n+export const limit = 50': '@@ -1 +1 @@\n-color: #124;\n+color: #367;'}
- if(op==='flow.prepare')return {...d,root:state.root,summary:'离线预览 · 不执行真实 Git 操作',commits:d.action==='push'?sample.log[0].subject:''}
- if(op==='flow.execute')throw Error('仅供预览，请在安装版执行。')
+ if(op==='flow.prepare')return {...d,root:state.root,summary:copy('离线预览 · 不执行真实 Git 操作','Offline preview · No Git commands will run'),commits:d.action==='push'?sample.log[0].subject:''}
+ if(op==='flow.execute')throw Error(copy('仅供预览，请在安装版执行。','Preview only. Use the installed plugin for this action.'))
  if(op==='trees.list')return {items:examples,available:true}
- if(op.startsWith('trees.'))throw Error('离线演示不会打开真实会话或修改工作树，请在安装版操作。')
+ if(op.startsWith('trees.'))throw Error(copy('离线演示不会打开真实会话或修改工作树，请在安装版操作。','Use the installed plugin to open chats or change worktrees.'))
  const ref=state.refs.find(x=>x.ref===d.ref)
- if(op==='open'&&d.path&&d.path!==state.root)throw Error('演示只使用内置仓库，不会访问你的文件。')
+ if(op==='open'&&d.path&&d.path!==state.root)throw Error(copy('演示只使用内置仓库，不会访问你的文件。','The demo only uses the sample repository and cannot access your files.'))
  if(['open','state'].includes(op))return state
  if(op==='commit.file'){
    if(d.path==='draft.ts')return {text:'@@ -0,0 +1 @@\n+// draft'}
@@ -121,14 +137,23 @@ function simulate({op,data:d}){
  }
  if(op==='commit.last')return {message:sample.log[0].subject}
  if(op==='commit.prepare'){
-   if(d.action!=='commit')throw Error('离线演示仅支持提交预览，其他操作请在插件里使用。')
+   if(d.action!=='commit')throw Error(copy('离线演示仅支持提交预览，其他操作请在插件里使用。','The demo can preview commits. Use the installed plugin for other actions.'))
    const paths=d.items.map(x=>x.path)
-   return {summary:'离线提交预览（样例不会写入 Git）',root:state.root,branch:state.label,paths,action:'commit',message:d.message,text:paths.map(path=>simulate({op:'commit.file',data:{path}}).text).join('\n'),ticket:'preview'}
+   return {summary:copy('离线提交预览（样例不会写入 Git）','Offline commit preview (no changes will be written to Git)'),root:state.root,branch:state.label,paths,action:'commit',message:d.message,text:paths.map(path=>simulate({op:'commit.file',data:{path}}).text).join('\n'),ticket:'preview'}
  }
- if(op==='commit.apply')return {notice:'已完成离线预览，未修改样例或仓库'}
+ if(op==='commit.apply')return {notice:copy('已完成离线预览，未修改样例或仓库','Preview complete. The sample and repository are unchanged.')}
  if(op==='fetch')return {at:Date.now()}
  if(op==='health')return {merged:sample.merged}
  if(op==='details')return d.parent?sample.secondary[d.oid]:sample.files[d.oid]
+ if(op==='authors'){
+   const {list}=simulate({op:'log',data:{ref:d.ref,range:d.range}})
+   const authors=new Map()
+   for(const c of list){
+     const email=sample.files[c.oid].email,key=c.author+' <'+email+'>'
+     authors.set(key,{name:c.author,email,count:(authors.get(key)?.count||0)+1})
+   }
+   return Array.from(authors.values()).sort((a,b)=>b.count-a.count)
+ }
  if(op==='log'){
    const root=d.ref==='HEAD'?state.oid:ref?.oid
    const reachable=oid=>{
@@ -145,6 +170,8 @@ function simulate({op,data:d}){
      if(root&&!scope.has(c.oid))return false
      const info=sample.files[c.oid]
      if(d.query&&!(c.oid+' '+c.subject).toLowerCase().includes(d.query.toLowerCase()))return false
+     if(d.mine&&info.email!=='test@example.invalid')return false
+     if(d.authors?.length&&!d.authors.some(a=>a.name===c.author&&a.email===info.email))return false
      if(d.author&&!(c.author+' '+info.email).toLowerCase().includes(d.author.toLowerCase()))return false
      if(d.path&&!info.files.some(f=>f.path.startsWith(d.path)))return false
      if(d.from&&c.at*1000<new Date(d.from+'T00:00:00'))return false
@@ -152,27 +179,18 @@ function simulate({op,data:d}){
      return true
    }),more:false}
  }
- if(op==='history'){
-   const ids=new Set(ref?[ref.oid]:[])
-   const list=sample.log.filter(c=>{
-     if(!ref)return true
-     if(!ids.has(c.oid))return false
-     c.parents.forEach(id=>ids.add(id))
-     return true
-   })
-   return {list,more:false}
- }
+ if(op==='history')return simulate({op:'log',data:d})
  if(op==='compare')return sample.pairs[state.oid+'_'+ref.oid]
  if(op==='files')return sample.files[d.oid]
- if(op==='file')return sample.patches[[d.pair?.join('_')||'work',d.path,!!d.blame].join('|')]||{text:'样例没有提供此文件。'}
- if(op==='working'||(op==='prepare'&&!['create','switch'].includes(d.action)))throw Error('离线样例仅模拟检出和新建，请在安装版中使用此操作。')
+ if(op==='file')return sample.patches[[d.pair?.join('_')||'work',d.path,!!d.blame].join('|')]||{text:copy('样例没有提供此文件。','This file is unavailable in the demo.')}
+ if(op==='working'||(op==='prepare'&&!['create','switch'].includes(d.action)))throw Error(copy('离线样例仅模拟检出和新建，请在安装版中使用此操作。','The demo simulates checkout and branch creation. Use the installed plugin for other actions.'))
  if(op==='prepare'){
    const name=d.action==='create'?d.name:ref.name.replace(/^origin\//,'')
    const dest=state.refs.find(r=>!r.remote&&r.name===name)
-   if(!name||name.startsWith('-')||name.includes(' ')||name.includes('..'))throw Error('无效的分支名称。')
-   if(dest&&d.action==='create')throw Error('本地已有此分支。')
-   if(dest?.ref===state.current)throw Error('已在该分支上。')
-   if(dest&&ref.remote&&dest.up!==ref.ref)throw Error('已有同名分支且跟踪关系不同。')
+   if(!name||name.startsWith('-')||name.includes(' ')||name.includes('..'))throw Error(copy('无效的分支名称。','Invalid branch name.'))
+   if(dest&&d.action==='create')throw Error(copy('本地已有此分支。','This local branch already exists.'))
+   if(dest?.ref===state.current)throw Error(copy('已在该分支上。','This branch is already checked out.'))
+   if(dest&&ref.remote&&dest.up!==ref.ref)throw Error(copy('已有同名分支且跟踪关系不同。','A branch with the same name tracks a different upstream.'))
    pending=dest||{...ref,ref:'refs/heads/'+name,name,up:ref.remote&&d.action==='switch'?ref.ref:'',remote:false,occupied:'',ahead:0,behind:0}
    return {ticket:'demo',name,source:ref.name,from:state.label,action:d.action,root:state.root,dirty:state.changes.length,targetOid:pending.oid,track:!dest&&pending.up}
  }
@@ -184,16 +202,18 @@ function simulate({op,data:d}){
    state.current=pending.ref;state.label=pending.name;state.oid=pending.oid;pending=null
    return {name:state.label}
  }
- throw Error('演示无法执行这项操作。')
+ throw Error(copy('演示无法执行这项操作。','This action is unavailable in the demo.'))
 }
 addEventListener('message',e=>{
  if(e.source!==frame.contentWindow)return
  const {id,method,params}=e.data||{}
- if(method==='ui/initialize')send({id,result:{protocolVersion:'2026-01-26',hostInfo:{name:'LocalDemo',version:'1'},hostCapabilities:{serverTools:{}},hostContext:{theme:mode,displayMode:'inline'}}})
+ if(method==='ui/initialize')send({id,result:{protocolVersion:'2026-01-26',hostInfo:{name:'LocalDemo',version:'1'},hostCapabilities:{serverTools:{}},hostContext:{locale:systemLocale,theme:mode,displayMode:'inline'}}})
  else if(method==='ui/notifications/initialized'){
    send({method:'ui/notifications/tool-input',params:{arguments:{}}})
    send({method:'ui/notifications/tool-result',params:{content:[],_meta:{gittoolbox:{session:'sample'}}}})
  }else if(method==='tools/call'){
+   const next=params.arguments?.data?.uiLocale
+   if(next && next!==language)localize(next)
    try{send({id,result:{content:[],_meta:{gittoolbox:simulate(params.arguments)}}})}
    catch(err){send({id,result:{isError:true,content:[{type:'text',text:err.message}]}})}
  }else if(id!=null)send({id,result:{}})

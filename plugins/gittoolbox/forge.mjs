@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { redact } from './safety.mjs'
 export { redact }
 import { execFile } from 'node:child_process'
@@ -9,7 +10,7 @@ export const check = (ok, message) => {
 }
 export const enc = encodeURIComponent
 export function number(n) {
-  check(/^[1-9]\d{0,15}$/.test(String(n)) && Number.isSafeInteger(+n), '编号无效。')
+  check(/^[1-9]\d{0,15}$/.test(String(n)) && Number.isSafeInteger(+n), tr('编号无效。'))
   return +n
 }
 export function parseRemote(raw) {
@@ -48,7 +49,7 @@ export async function remotes(repo) {
   const names = (await repo.run(['remote'])).split(/\r?\n/).filter(Boolean)
   return Promise.all(
     names.map(async (name) => {
-      check(!name.startsWith('-'), '请在终端修正远程名称。')
+      check(!name.startsWith('-'), tr('请在终端修正远程名称。'))
       const raw = (await repo.run(['remote', 'get-url', '--all', name])).trim()
       const push = (await repo.run(['remote', 'get-url', '--push', '--all', name])).trim()
       return {
@@ -94,16 +95,16 @@ export function profiles(host) {
   return []
 }
 async function credential({ kind, host, project, profile }) {
-  check(host && !host.startsWith('-') && !/[\s\/]/.test(host), '无效主机。')
+  check(host && !host.startsWith('-') && !/[\s\/]/.test(host), tr('无效主机。'))
   const gh = kind === 'github'
   let conf
   try {
     conf = JSON.parse(process.env.GTB_ACCOUNTS || '{}')
   } catch {
-    throw Error('GTB_ACCOUNTS 应为按主机配置的 JSON。')
+    throw Error(tr('GTB_ACCOUNTS 应为按主机配置的 JSON。'))
   }
   if (profile) {
-    check(profiles(host).includes(profile), '该主机没有此账号配置。')
+    check(profiles(host).includes(profile), tr('该主机没有此账号配置。'))
     return conf[host][profile]
   }
   if (conf && Object.hasOwn(conf, host) && typeof conf[host] === 'string') return conf[host]
@@ -130,7 +131,7 @@ async function read(res, tail) {
   for await (const chunk of res.body) {
     total += chunk.length
     chunks.push(chunk)
-    if (!tail) check(total <= 10 * 1024 * 1024, '平台响应超过 10 MB，请缩小范围。')
+    if (!tail) check(total <= 10 * 1024 * 1024, tr('平台响应超过 10 MB，请缩小范围。'))
     else while (chunks.length > 1 && total - chunks[0].length >= 120000) total -= chunks.shift().length
   }
   return Buffer.concat(chunks).toString('utf8')
@@ -140,9 +141,9 @@ export function transport(target, token, send = fetch) {
     gh = kind === 'github'
   check(
     ['github', 'gitlab'].includes(kind) && !host.startsWith('-') && (!gh || project.split('/').length === 2),
-    '请检查平台类型、主机和项目路径。',
+    tr('请检查平台类型、主机和项目路径。'),
   )
-  check((host !== 'github.com' || gh) && (host !== 'gitlab.com' || !gh), '平台类型与主机不符。')
+  check((host !== 'github.com' || gh) && (host !== 'gitlab.com' || !gh), tr('平台类型与主机不符。'))
   const root = gh
     ? host === 'github.com'
       ? 'https://api.github.com'
@@ -154,7 +155,7 @@ export function transport(target, token, send = fetch) {
     Accept: gh ? 'application/vnd.github+json' : 'application/json',
   }
   if (token) {
-    check(!/[\r\n]/.test(token), '凭据格式无效。')
+    check(!/[\r\n]/.test(token), tr('凭据格式无效。'))
     headers.Authorization = 'Bearer ' + token
   }
   return async (path, method = 'GET', body) => {
@@ -173,26 +174,26 @@ export function transport(target, token, send = fetch) {
       let res = await send(root + (path === '/user' ? path : base + path), options)
       if (log && gh && res.status === 302) {
         const url = new URL(res.headers.get('location'))
-        check(url.protocol === 'https:' && !url.username && !url.password, '无效的日志下载链接。')
+        check(url.protocol === 'https:' && !url.username && !url.password, tr('无效的日志下载链接。'))
         res = await send(url.href, { redirect: 'error', signal: options.signal })
       }
       if (!res.ok) {
         const hint = {
-          401: '登录无效或已过期',
-          403: '权限不足或请求受限',
-          404: '资源不存在或当前账号无权访问',
-          409: '版本冲突，请刷新',
-          422: '参数无效、已有请求或不满足合并条件',
-          429: '请求过于频繁，请稍后重试',
+          401: tr('登录无效或已过期'),
+          403: tr('权限不足或请求受限'),
+          404: tr('资源不存在或当前账号无权访问'),
+          409: tr('版本冲突，请刷新'),
+          422: tr('参数无效、已有请求或不满足合并条件'),
+          429: tr('请求过于频繁，请稍后重试'),
         }
-        throw Error('HTTP ' + res.status + ' · ' + (hint[res.status] || '平台拒绝操作，请在网页核对'))
+        throw Error('HTTP ' + res.status + ' · ' + (hint[res.status] || tr('平台拒绝操作，请在网页核对')))
       }
       const text = await read(res, log)
       if (log) return redact(token ? text.replaceAll(token, '***') : text).slice(-60000)
       return text ? JSON.parse(text) : {}
     } catch (e) {
-      if (/^HTTP \d+ · |^平台响应|^无效的日志/.test(e.message)) throw e
-      throw Error('访问 ' + host + ' 失败，请检查网络、证书和平台类型。写操作请先核对结果再重试。')
+      if (/^HTTP \d+ · |^平台响应|^无效的日志|^Response exceeds|^Invalid log download/.test(e.message)) throw e
+      throw Error(tr('访问 ') + host + tr(' 失败，请检查网络、证书和平台类型。写操作请先核对结果再重试。'))
     }
   }
 }
@@ -254,7 +255,7 @@ export async function connect(target, send = fetch, secrets = credential) {
   const [project, user] = await Promise.all([req(''), token ? req('/user') : null])
   const info = {
     ...target,
-    account: user?.login || user?.username || '匿名',
+    account: user?.login || user?.username || tr('匿名'),
     authenticated: !!user,
     defaultBranch: project.default_branch || 'main',
     id: project.id,
@@ -264,8 +265,8 @@ export async function connect(target, send = fetch, secrets = credential) {
   const item = async (id) => normalize(await req(pulls + '/' + number(id)), gh)
   const pipeline = async (id) => ci(await req(runs + '/' + number(id)), gh)
   async function board(state = 'open', page = 1, branch = '') {
-    check(['open', 'closed', 'merged', 'all'].includes(state), '筛选条件无效。')
-    check(typeof branch === 'string' && branch.length < 1024, '分支参数无效。')
+    check(['open', 'closed', 'merged', 'all'].includes(state), tr('筛选条件无效。'))
+    check(typeof branch === 'string' && branch.length < 1024, tr('分支参数无效。'))
     const suffix = 'per_page=50&page=' + number(page)
     const focus = branch
       ? gh
@@ -305,7 +306,7 @@ export async function connect(target, send = fetch, secrets = credential) {
     const latest = await item(id)
     check(
       latest.sha === mr.sha && latest.base === mr.base && latest.state === mr.state,
-      '加载期间合并请求已变化，请重新打开。',
+      tr('加载期间合并请求已变化，请重新打开。'),
     )
     const notes = gh
       ? [...comments, ...inline, ...reviews].map((n) => ({

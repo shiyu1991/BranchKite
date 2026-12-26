@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { join } from 'node:path'
 import { lstat } from 'node:fs/promises'
 
@@ -9,13 +10,13 @@ export async function withWriter(directory, fn) {
   const st = await lstat(file).catch((e) => {
     if (e.code !== 'ENOENT') throw e
   })
-  if (st && (!st.isFile() || st.nlink !== 1)) throw Error('写入锁路径异常，已停止操作。')
+  if (st && (!st.isFile() || st.nlink !== 1)) throw Error(tr('写入锁路径异常，已停止操作。'))
   const db = new DatabaseSync(file)
   try {
     try {
       db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE')
     } catch (e) {
-      if (e.errcode === 5 || e.errcode === 6) throw Error('其他 BranchKite 面板正在写入，请稍后刷新重试。')
+      if (e.errcode === 5 || e.errcode === 6) throw Error(tr('其他 BranchKite 面板正在写入，请稍后刷新重试。'))
       throw e
     }
     return await fn()
@@ -41,6 +42,6 @@ export function redact(s) {
     .replace(/((?:token|secret|password|authorization|api[_-]?key)[\w.-]*["']?\s*[:=]\s*)[^\r\n]+/gi, '$1***')
     .replace(
       /-----BEGIN [\w ]*PRIVATE KEY-----[\s\S]*?(?:-----END [\w ]*PRIVATE KEY-----|$)/gi,
-      '[已隐藏私钥]',
+      tr('[已隐藏私钥]'),
     )
 }

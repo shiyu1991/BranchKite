@@ -1,3 +1,6 @@
+import { tr, locale } from './i18n.js'
+import { AuthorFilter, noAuthor } from './authors.jsx'
+import { Divider } from './columns.jsx'
 import { ArrowLeftRight, ListOrdered, Sparkles } from 'lucide-preact'
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
@@ -21,9 +24,9 @@ import {
 } from 'lucide-preact'
 import { BranchTree, Icon, layout, Graph, Patch, when } from './views.jsx'
 const browsing = new Map()
-const empty = { author: '', path: '', from: '', to: '', follow: false, query: '' }
+const empty = { ...noAuthor, path: '', from: '', to: '', follow: false, query: '' }
 const short = (s) => s.replace(/^refs\/(heads|remotes)\//, '')
-const date = (ts) => new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false })
+const date = (ts) => new Date(ts * 1000).toLocaleString(locale(), { hour12: false })
 function useLoad(fn, deps, delay = 0) {
   const [value, set] = useState(null)
   useEffect(() => {
@@ -47,29 +50,6 @@ function useLoad(fn, deps, delay = 0) {
   }, deps)
   return value
 }
-function Separator({ resize, side }) {
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      tabIndex="0"
-      class="divider"
-      onKeyDown={(e) => {
-        if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-          e.preventDefault()
-          resize((x) => Math.max(200, Math.min(420, x + side * (e.key === 'ArrowLeft' ? -15 : 15))))
-        }
-      }}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          resize((x) => Math.max(200, Math.min(420, x + side * e.movementX)))
-      }}
-    />
-  )
-}
 function FileDiff({ call, file, info, close }) {
   const [blame, toggle] = useState(false)
   const result = useLoad(
@@ -77,7 +57,7 @@ function FileDiff({ call, file, info, close }) {
     [blame, file.path, info.oid],
   )
   return (
-    <div class="logpatch flexcol" role="dialog" aria-label="文件差异">
+    <div class="logpatch flexcol" role="dialog" aria-label={tr("文件差异")}>
       {result && !result.error ? (
         <Patch
           call={call}
@@ -87,8 +67,8 @@ function FileDiff({ call, file, info, close }) {
         />
       ) : (
         <div class="subhead">
-          <Icon icon={ArrowLeft} title="返回" onClick={close} />
-          {result?.error || '读取中…'}
+          <Icon icon={ArrowLeft} title={tr("返回")} onClick={close} />
+          {result?.error || tr('读取中…')}
         </div>
       )}
     </div>
@@ -102,21 +82,21 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
   return (
     <>
       <div class="logbar">
-        <Icon icon={ArrowLeft} title="返回列表" onClick={back} />
-        <b>提交详情</b>
+        <Icon icon={ArrowLeft} title={tr("返回列表")} onClick={back} />
+        <b>{tr('提交详情')}</b>
         <i />
         <button class="sha" title={row.oid} onClick={() => copy(row.oid)}>
           {row.oid.slice(0, 8)} <Copy size={13} />
         </button>
       </div>
       {!info || info.error ? (
-        <p class="empty">{info?.error || '加载更改…'}</p>
+        <p class="empty">{info?.error || tr('加载更改…')}</p>
       ) : (
         <>
           <div class="flist scroll">
             {merge && (
               <label class="parentselect">
-                比较父提交
+                {tr('比较父提交')}
                 <select value={parent} onChange={(e) => choose(+e.target.value)}>
                   {row.parents.map((p, i) => (
                     <option value={i}>
@@ -127,7 +107,7 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
               </label>
             )}
             <div class="filescount">
-              更改的文件 <span class="count">{info.files.length}</span>
+              {tr('更改的文件 ')}<span class="count">{info.files.length}</span>
             </div>
             {info.files.map((f) => (
               <div class="lfile" key={f.path}>
@@ -136,15 +116,15 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
                   <span class="clip">{f.path.split('/').pop()}</span>
                   <small class="clip muted">{f.path.split('/').slice(0, -1).join('/')}</small>
                 </button>
-                <Icon icon={History} title={'查看文件历史 ' + f.path} onClick={() => filter(f.path)} />
+                <Icon icon={History} title={tr('查看文件历史 ') + f.path} onClick={() => filter(f.path)} />
               </div>
             ))}
-            {!info.files.length && <div class="empty">此提交没有文件差异</div>}
+            {!info.files.length && <div class="empty">{tr('此提交没有文件差异')}</div>}
           </div>
           <div class="logmeta scroll">
             <div
               class="fullsha mono"
-              title="双击选择完整提交编号"
+              title={tr("双击选择完整提交编号")}
               onDblClick={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)}
             >
               {row.oid}
@@ -153,7 +133,7 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
             {info.message?.includes('\n') && <p>{info.message.slice(info.message.indexOf('\n')).trim()}</p>}
             <div class="line">
               <button
-                title={'筛选作者 ' + row.author}
+                title={tr('筛选作者 ') + row.author}
                 class="link clip"
                 onClick={() => filter('', row.author)}
               >
@@ -163,7 +143,7 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
             </div>
             <div class="muted">{date(info.authored || row.at)}</div>
             {info.committer && info.committer !== row.author && (
-              <div class="muted">提交者 {info.committer}</div>
+              <div class="muted">{tr('提交者 ')}{info.committer}</div>
             )}
             <div class="refs">
               {row.labels
@@ -177,20 +157,20 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
           <div class="logbar ops">
             <button disabled={disabled} onClick={() => command('cherryPick', row)}>
               <GitFork size={14} />
-              拣选
+              {tr('拣选')}
             </button>
             <button disabled={disabled} onClick={() => command('revert', row)}>
               <RotateCcw size={14} />
-              还原
+              {tr('还原')}
             </button>
           </div>
           {disabled && (
             <small class="why">
               {merge
-                ? '合并提交需手动指定主线'
+                ? tr('合并提交需手动指定主线')
                 : repo.changes.length
-                  ? '工作区有改动，暂不可拣选或还原'
-                  : '请先结束 Git 操作并检出分支'}
+                  ? tr('工作区有改动，暂不可拣选或还原')
+                  : tr('请先结束 Git 操作并检出分支')}
             </small>
           )}
         </>
@@ -243,9 +223,7 @@ export function LogPanel({
     [diff, patch] = useState(null),
     [popup, menu] = useState(null)
   const [showLeft, left] = useState(true),
-    [showRight, right] = useState(true),
-    [lw, resizeLeft] = useState(prefs.logLeft || 245),
-    [rw, resizeRight] = useState(prefs.logRight || 295)
+    [showRight, right] = useState(true)
   const [width, measure] = useState(innerWidth),
     [review, audit] = useState(''),
     [retry, refresh] = useState(0)
@@ -258,11 +236,11 @@ export function LogPanel({
   const range = ['in', 'out'].includes(scope) ? scope : ''
   const title = range
     ? range === 'in'
-      ? '待拉取'
-      : '待推送'
+      ? tr('待拉取')
+      : tr('待推送')
     : scope === 'HEAD'
       ? 'HEAD · ' + repo.label
-      : short(scope) || '所有分支'
+      : short(scope) || tr('所有分支')
   const refKey = useMemo(() => repo.refs.map((x) => x.ref + ' ' + x.oid).join('\n'), [repo.refs])
   const filtered = Object.values(filters).some(Boolean)
   const graph = useMemo(() => (filtered ? [] : layout(rows)), [rows, filtered])
@@ -280,11 +258,6 @@ export function LogPanel({
     scrollWindow()
     return () => observer.disconnect()
   }, [rows, width, page])
-  useEffect(() => {
-    if (lw === (prefs.logLeft || 245) && rw === (prefs.logRight || 295)) return
-    const timer = setTimeout(() => setPrefs({ ...prefs, logLeft: lw, logRight: rw }), 300)
-    return () => clearTimeout(timer)
-  }, [lw, rw, prefs])
   function chooseRow(e, c, i) {
     if (!multi && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       mark([])
@@ -408,13 +381,13 @@ export function LogPanel({
   async function copy(v) {
     try {
       await navigator.clipboard.writeText(v)
-      notify('已复制提交编号')
+      notify(tr('已复制提交编号'))
     } catch {
       menu(null)
       select(v)
       right(true)
       go('detail')
-      notify('请双击详情中的完整编号复制')
+      notify(tr('请双击详情中的完整编号复制'))
     }
   }
   function menuAt(e, r) {
@@ -429,29 +402,28 @@ export function LogPanel({
   }
   function navigate(path, author) {
     set({ ...empty, path, follow: !!path, author: author || '' })
-    advancedSet(true)
+    advancedSet(!!path)
     select('')
     go('list')
   }
   const buttons = [
-    ['', '所有分支', GitFork],
+    ['', tr('所有分支'), GitFork],
     ['HEAD', 'HEAD · ' + repo.label, GitBranch],
   ]
   if (head?.up && !head.gone)
-    buttons.push(['in', '待拉取  ↓' + head.behind, ArrowDown], ['out', '待推送  ↑' + head.ahead, ArrowUp])
+    buttons.push(['in', tr('待拉取  ↓') + head.behind, ArrowDown], ['out', tr('待推送  ↑') + head.ahead, ArrowUp])
   return (
     <section
       class={'logview ' + (wide ? 'desktop' : 'mobile')}
-      style={{ '--lw': Math.min(lw, width * 0.285) + 'px', '--rw': Math.min(rw, width * 0.32) + 'px' }}
     >
       {(wide ? showLeft : page === 'branches') && (
         <>
           <aside class="lbranches flexcol">
             <div class="logbar">
               <GitBranch size={15} />
-              <strong>分支</strong>
+              <strong>{tr('分支')}</strong>
               <i />
-              {!wide && <Icon icon={X} title="关闭分支树" onClick={() => go('list')} />}
+              {!wide && <Icon icon={X} title={tr("关闭分支树")} onClick={() => go('list')} />}
             </div>
             <div class="lscope">
               {buttons.map(([k, label, I]) => (
@@ -463,14 +435,14 @@ export function LogPanel({
             </div>
             <div class="lhealth">
               <FolderClock size={14} />
-              <select aria-label="分支整理" value={review} onChange={(e) => audit(e.target.value)}>
-                <option value="">全部本地和远程分支</option>
-                <option value="merged">已合入 HEAD 的本地分支</option>
-                <option value="stale">未合入且超 90 天未提交</option>
+              <select aria-label={tr("分支整理")} value={review} onChange={(e) => audit(e.target.value)}>
+                <option value="">{tr('全部本地和远程分支')}</option>
+                <option value="merged">{tr('已合入 HEAD 的本地分支')}</option>
+                <option value="stale">{tr('未合入且超 90 天未提交')}</option>
               </select>
             </div>
             {review && (!health || health.error) ? (
-              <div class="empty">{health?.error || '检查分支…'}</div>
+              <div class="empty">{health?.error || tr('检查分支…')}</div>
             ) : (
               <BranchTree
                 repo={subset}
@@ -485,14 +457,14 @@ export function LogPanel({
               />
             )}
           </aside>
-          {wide && <Separator resize={resizeLeft} side={1} />}
+          {wide && <Divider name="logLeft" label={tr("日志分支栏")} />}
         </>
       )}
       <section class="lcenter flexcol" hidden={!wide && page !== 'list'}>
-        <div class="logbar">
+        <div class="logbar logScope">
           <Icon
             icon={PanelLeft}
-            title="分支树"
+            title={tr("分支树")}
             active={wide && showLeft}
             onClick={() => (wide ? left(!showLeft) : go('branches'))}
           />
@@ -500,10 +472,11 @@ export function LogPanel({
             <b class="clip">{title}</b>
             <ChevronDown size={12} />
           </button>
-          {scope && <Icon icon={X} title="取消分支筛选" onClick={() => scopeTo('')} />}
+          {scope && <Icon icon={X} title={tr("取消分支筛选")} onClick={() => scopeTo('')} />}
+          <AuthorFilter log repo={repo} call={call} value={filters} scope={scope} change={fields} />
           <i />
           <Icon
-            title="筛选条件"
+            title={tr("筛选条件")}
             active={advanced || filtered}
             icon={Filter}
             onClick={() => advancedSet(!advanced)}
@@ -511,7 +484,7 @@ export function LogPanel({
           {wide && (
             <Icon
               icon={PanelRight}
-              title="显示提交详情"
+              title={tr("显示提交详情")}
               active={showRight}
               onClick={() => right(!showRight)}
             />
@@ -519,7 +492,7 @@ export function LogPanel({
         </div>
         <div class="historyActions">
           <button
-            title="任意版本比较"
+            title={tr("任意版本比较")}
             onClick={() =>
               launch({
                 type: 'compare',
@@ -529,19 +502,19 @@ export function LogPanel({
             }
           >
             <ArrowLeftRight size={14} />
-            比较
+            {tr('比较')}
           </button>
-          <button title="整理本地提交" onClick={() => launch({ type: 'organize' })}>
+          <button title={tr("整理本地提交")} onClick={() => launch({ type: 'organize' })}>
             <ListOrdered size={14} />
-            整理
+            {tr('整理')}
           </button>
           <button
             disabled={!current}
-            title="AI 审查当前提交"
+            title={tr("AI 审查当前提交")}
             onClick={() => launch({ type: 'review', oid: current.oid })}
           >
             <Sparkles size={14} />
-            审查
+            {tr('审查')}
           </button>
           <i />
           <button
@@ -551,16 +524,16 @@ export function LogPanel({
               toggleMulti(!multi)
             }}
           >
-            {multi ? '退出多选' : '多选'}
+            {multi ? tr('退出多选') : tr('多选')}
           </button>
         </div>
         {marked.length > 0 && (
           <div class="historyActions">
-            <span>已选 {marked.length}</span>
+            <span>{tr('已选 ')}{marked.length}</span>
             <i />
             {marked.length > 1 && (
               <button onClick={() => launch({ type: 'compare', from: marked.at(-1).oid, to: marked[0].oid })}>
-                比较两端
+                {tr('比较两端')}
               </button>
             )}
             <button
@@ -568,9 +541,9 @@ export function LogPanel({
                 launch({ type: 'organize', batch: rows.filter((r) => marked.includes(r)).reverse() })
               }
             >
-              批量拣选
+              {tr('批量拣选')}
             </button>
-            <Icon icon={X} title="清除多选" onClick={() => mark([])} />
+            <Icon icon={X} title={tr("清除多选")} onClick={() => mark([])} />
           </div>
         )}
         <div class="logsearch">
@@ -578,11 +551,11 @@ export function LogPanel({
             <Search size={14} />
             <input
               ref={search}
-              placeholder="提交说明或哈希"
+              placeholder={tr("提交说明或哈希")}
               value={filters.query}
               onInput={(e) => fields({ query: e.target.value })}
             />
-            {filters.query && <Icon icon={X} title="清空关键词" onClick={() => fields({ query: '' })} />}
+            {filters.query && <Icon icon={X} title={tr("清空关键词")} onClick={() => fields({ query: '' })} />}
           </label>
           {filtered && (
             <button
@@ -592,25 +565,20 @@ export function LogPanel({
                 select('')
               }}
             >
-              重置
+              {tr('重置')}
             </button>
           )}
         </div>
         {advanced && (
           <div class="lfilters">
             <input
-              placeholder="作者或邮箱"
-              value={filters.author}
-              onInput={(e) => fields({ author: e.target.value })}
-            />
-            <input
-              placeholder="文件或目录路径"
+              placeholder={tr("文件或目录路径")}
               value={filters.path}
               onInput={(e) => fields({ path: e.target.value, follow: false })}
             />
             {['from', 'to'].map((k, i) => (
               <label>
-                {i ? '至' : '从'}
+                {i ? tr('至') : tr('从')}
                 <input type="date" value={filters[k]} onInput={(e) => fields({ [k]: e.target.value })} />
               </label>
             ))}
@@ -621,7 +589,7 @@ export function LogPanel({
                   checked={filters.follow}
                   onChange={() => fields({ follow: !filters.follow })}
                 />
-                跟随单文件重命名
+                {tr('跟随单文件重命名')}
               </label>
             )}
           </div>
@@ -669,7 +637,7 @@ export function LogPanel({
                 )}
                 <span class="lsubject clip">
                   {multi || marked.includes(c) ? (marked.includes(c) ? '☑ ' : '☐ ') : ''}
-                  {c.subject || '（无标题）'}
+                  {c.subject || tr('（无标题）')}
                 </span>
                 {c.labels && (
                   <span class={'ref clip ' + (c.labels.includes('tag: ') ? 'tagged' : '')} title={c.labels}>
@@ -684,20 +652,20 @@ export function LogPanel({
           })}
           <div style={{ height: Math.max(0, rows.length - windowRows.end) * windowRows.height }} />
           {loading ? (
-            <div class="empty">正在加载日志…</div>
+            <div class="empty">{tr('正在加载日志…')}</div>
           ) : error ? (
             <div class="empty">
               {error}
               <button class="link" onClick={() => refresh(retry + 1)}>
-                重试
+                {tr('重试')}
               </button>
             </div>
           ) : !rows.length ? (
-            <div class="empty">没有匹配的提交</div>
+            <div class="empty">{tr('没有匹配的提交')}</div>
           ) : (
             more && (
               <button class="load link" onClick={() => load(true)}>
-                加载更多提交
+                {tr('加载更多提交')}
               </button>
             )
           )}
@@ -705,7 +673,7 @@ export function LogPanel({
       </section>
       {(wide ? showRight : page === 'detail') && (
         <>
-          {wide && <Separator resize={resizeRight} side={-1} />}
+          {wide && <Divider name="logRight" label={tr("提交详情")} right />}
           <aside class="linspect flexcol">
             {current ? (
               <Inspect
@@ -720,10 +688,10 @@ export function LogPanel({
               <div class="empty">
                 {!wide && (
                   <button class="link" onClick={() => go('list')}>
-                    返回列表
+                    {tr('返回列表')}
                   </button>
                 )}
-                选择要查看的提交
+                {tr('选择要查看的提交')}
               </div>
             )}
           </aside>
@@ -733,22 +701,22 @@ export function LogPanel({
       {popup && (
         <div class="menu lmenu" role="menu" style={{ left: popup.left, top: popup.top }}>
           {[
-            ['查看变更', FileText, () => inspect(popup.row)],
-            ['复制提交哈希', Copy, () => copy(popup.row.oid)],
-            ['按作者筛选', Filter, () => navigate('', popup.row.author)],
+            [tr('查看变更'), FileText, () => inspect(popup.row)],
+            [tr('复制提交哈希'), Copy, () => copy(popup.row.oid)],
+            [tr('按作者筛选'), Filter, () => navigate('', popup.row.author)],
             [
-              '与工作区比较',
+              tr('与工作区比较'),
               ArrowLeftRight,
               () => launch({ type: 'compare', from: popup.row.oid, to: 'WORK' }),
             ],
             [
-              '与 HEAD 比较',
+              tr('与 HEAD 比较'),
               ArrowLeftRight,
               () => launch({ type: 'compare', from: popup.row.oid, to: 'HEAD' }),
             ],
-            ['AI 审查此提交', Sparkles, () => launch({ type: 'review', oid: popup.row.oid })],
-            ['拣选到当前分支', GitFork, () => command('cherryPick', popup.row)],
-            ['还原此提交', RotateCcw, () => command('revert', popup.row)],
+            [tr('AI 审查此提交'), Sparkles, () => launch({ type: 'review', oid: popup.row.oid })],
+            [tr('拣选到当前分支'), GitFork, () => command('cherryPick', popup.row)],
+            [tr('还原此提交'), RotateCcw, () => command('revert', popup.row)],
           ].map(([label, I, fn], i) => (
             <button
               role="menuitem"

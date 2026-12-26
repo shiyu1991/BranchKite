@@ -1,9 +1,10 @@
+import { tr, locale } from './i18n.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { redact, withWriter } from './safety.mjs'
 import { enforce } from './policy.mjs'
 import { backup } from './navigator.mjs'
-import { historyPlan } from './log.mjs'
+import { historyPlan, queryLog, listAuthors } from './log.mjs'
 import { branchPlan } from './operations.mjs'
 import { fetchRemote } from './fetch.mjs'
 import { execFile } from 'node:child_process'
@@ -58,6 +59,7 @@ export async function git(
               ...env,
               GTB_NODE: process.execPath.replaceAll('\\', '/'),
               GTB_HELPER: join(import.meta.dirname, 'sequence.mjs').replaceAll('\\', '/'),
+              GTB_SEQUENCE_LOCALE: locale(),
               GTB_SEQUENCE: Buffer.from(JSON.stringify(sequence)).toString('base64'),
               GIT_SEQUENCE_EDITOR: '"$GTB_NODE" "$GTB_HELPER" todo',
               GIT_EDITOR: '"$GTB_NODE" "$GTB_HELPER" message',
@@ -81,20 +83,20 @@ export async function git(
     if (e.code === 1 && args.includes('--no-index') && e.stdout) return e.stdout
     if (e.code === 1 && args[0] === 'merge-tree' && e.stdout) return e.stdout
     if (allow.includes(e.code)) return ''
-    if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error('结果过大，请缩小范围后重试。')
-    if (e.killed) throw Error('操作超时，请检查网络或仓库状态后刷新。')
+    if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error(tr('结果过大，请缩小范围后重试。'))
+    if (e.killed) throw Error(tr('操作超时，请检查网络或仓库状态后刷新。'))
     throw Error(display(e.stderr || e.message))
   }
 }
 export async function rootOf(input) {
-  if (!input || !isAbsolute(input) || !existsSync(input)) throw Error('请输入本机 Git 项目的完整目录路径。')
+  if (!input || !isAbsolute(input) || !existsSync(input)) throw Error(tr('请输入本机 Git 项目的完整目录路径。'))
   let result
   try {
     result = (await git(realpathSync(input), ['rev-parse', '--show-toplevel'])).trimEnd()
   } catch {
-    throw Error('该目录不是可用的 Git 工作区，请检查路径、权限和 Git 安装。')
+    throw Error(tr('该目录不是可用的 Git 工作区，请检查路径、权限和 Git 安装。'))
   }
-  if (!result) throw Error('需要包含工作区的 Git 仓库。')
+  if (!result) throw Error(tr('需要包含工作区的 Git 仓库。'))
   return realpathSync(result)
 }
 const lines = (s) => s.split(/\r?\n/).filter(Boolean)
@@ -176,7 +178,6 @@ const fileList = (raw) =>
   }, [])
 const diffArgs = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames']
 const summaryDiff = ['--name-status', '-z']
-const logFormat = '%H%x00%P%x00%an%x00%ct%x00%s%x00%D'
 const messages = {
   'rebase-merge': '变基',
   'rebase-apply': '变基',
@@ -219,7 +220,7 @@ export class Repository {
           label: 'git ' + cmd + ' ' + flags.join(' '),
           ok,
           ms: Date.now() - start,
-          time: new Date(start).toLocaleTimeString('zh-CN'),
+          time: new Date(start).toLocaleTimeString(locale()),
         })
         this.events.length = Math.min(80, this.events.length)
       }
@@ -251,7 +252,7 @@ export class Repository {
           continue
         }
         size += line.length
-        ensure(size < 8000000, '日志过大，请缩小范围。')
+        ensure(size < 8000000, tr('日志过大，请缩小范围。'))
         rows.push(line)
         if (rows.length >= take) break
       }
@@ -260,7 +261,7 @@ export class Repository {
       if (rows.length >= take || size >= 8000000) child.kill()
     }
     const code = await done
-    ensure(rows.length >= take || code === 0, display(error) || '日志查询中断或超时。')
+    ensure(rows.length >= take || code === 0, display(error) || tr('日志查询中断或超时。'))
     return rows.join('\n')
   }
   async operation(refresh = false) {
@@ -287,7 +288,7 @@ export class Repository {
       refs,
       current,
       oid,
-      label: current ? human(current) : oid.slice(0, 9) || '空仓库',
+      label: current ? human(current) : oid.slice(0, 9) || tr('空仓库'),
       changes,
       conflicts: changes.filter((f) => /U|AA|DD/.test(f.xy)).map((f) => f.path),
       remotes: lines(remotes),
@@ -300,7 +301,7 @@ export class Repository {
     return this.exclusive(() => fetchRemote(this, auto))
   }
   async exclusive(fn, writing = true) {
-    ensure(!this.#busy, '已有 Git 操作正在进行。')
+    ensure(!this.#busy, tr('已有 Git 操作正在进行。'))
     this.#busy = true
     try {
       if (!writing) return await fn()
@@ -312,15 +313,15 @@ export class Repository {
   }
   async plan(input, state) {
     const { ref, oid, action, stamp } = input
-    ensure(state.stamp === stamp, '工作区状态已改变，请刷新后重试。')
-    ensure(!state.operation, '请先完成正在进行的 Git 操作。')
-    ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), '请先处理冲突。')
+    ensure(state.stamp === stamp, tr('工作区状态已改变，请刷新后重试。'))
+    ensure(!state.operation, tr('请先完成正在进行的 Git 操作。'))
+    ensure(!state.changes.some((c) => /U|AA|DD/.test(c.xy)), tr('请先处理冲突。'))
     if (['cherryPick', 'revert'].includes(action)) {
       await enforce(this, state.label)
       return historyPlan(this, state, input)
     }
     const src = state.refs.find((r) => r.ref === ref)
-    ensure(src && src.oid === oid, '目标分支已更新，请刷新后重新选择。')
+    ensure(src && src.oid === oid, tr('目标分支已更新，请刷新后重新选择。'))
     if (!['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
     const local = state.refs.filter((r) => !r.remote)
     const base = ['switch', '--no-overwrite-ignore', '--no-guess']
@@ -333,41 +334,41 @@ export class Repository {
           name !== 'HEAD' &&
           !name.startsWith('@{') &&
           !/[\x00-\x20\x7f]/.test(name),
-        '分支名称不合法。',
+        tr('分支名称不合法。'),
       )
       await this.run(['check-ref-format', 'refs/heads/' + name]).catch(() => {
-        throw Error('分支名称不符合 Git 规则。')
+        throw Error(tr('分支名称不符合 Git 规则。'))
       })
-      ensure(!local.some((r) => r.name === name), '本地已经有同名分支。')
+      ensure(!local.some((r) => r.name === name), tr('本地已经有同名分支。'))
       args = [...base, '--no-track', '-c', name, src.oid]
     } else if (src.remote) {
       const remote = state.remotes
         .filter((n) => src.name.startsWith(n + '/'))
         .sort((a, b) => b.length - a.length)[0]
-      ensure(remote, '未找到远程配置，请刷新。')
+      ensure(remote, tr('未找到远程配置，请刷新。'))
       name = src.name.slice(remote.length + 1)
-      ensure(name && !name.startsWith('-') && name !== 'HEAD', '请使用“新建分支”指定其他名称。')
+      ensure(name && !name.startsWith('-') && name !== 'HEAD', tr('请使用“新建分支”指定其他名称。'))
       const tracked = local.filter((r) => r.up === src.ref)
       existing = tracked.find((r) => r.name === name)
       if (!existing && tracked.length === 1) existing = tracked[0]
       if (!existing) {
-        ensure(!tracked.length, '多个本地分支跟踪此远端，请直接选择本地分支。')
+        ensure(!tracked.length, tr('多个本地分支跟踪此远端，请直接选择本地分支。'))
         ensure(
           !local.some((r) => r.name === name),
-          '本地同名分支跟踪关系不同，请选择本地分支或新建其他名称。',
+          tr('本地同名分支跟踪关系不同，请选择本地分支或新建其他名称。'),
         )
         track = src.ref
         args = [...base, '--track', '-c', name, src.ref]
       }
     } else existing = src
     if (existing) {
-      ensure(existing.ref !== state.current, '已在该分支上。')
-      ensure(!existing.occupied, '此分支已在其他工作树检出。')
-      ensure(!existing.name.startsWith('-'), '无法安全检出此名称。')
+      ensure(existing.ref !== state.current, tr('已在该分支上。'))
+      ensure(!existing.occupied, tr('此分支已在其他工作树检出。'))
+      ensure(!existing.name.startsWith('-'), tr('无法安全检出此名称。'))
       name = existing.name
       args = [...base, name]
     }
-    ensure(!existing || !existing.occupied, '目标已被其他工作树占用。')
+    ensure(!existing || !existing.occupied, tr('目标已被其他工作树占用。'))
     return {
       args,
       name,
@@ -391,13 +392,13 @@ export class Repository {
   async apply(ticket) {
     return this.exclusive(async () => {
       const saved = this.#ticket
-      ensure(saved && saved.ticket === ticket && saved.until > Date.now(), '确认已失效，请重新选择分支。')
+      ensure(saved && saved.ticket === ticket && saved.until > Date.now(), tr('确认已失效，请重新选择分支。'))
       this.#ticket = null
       const plan = await this.plan(saved.input, await this.state())
-      ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), '目标已变化，请重新确认。')
+      ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), tr('目标已变化，请重新确认。'))
       if (['merge', 'rebase', 'cherryPick', 'revert'].includes(saved.input.action)) {
         const now = await this.state()
-        ensure(now.stamp === saved.input.stamp, '工作区已改变。')
+        ensure(now.stamp === saved.input.stamp, tr('工作区已改变。'))
         await backup(this, now.label, now.oid)
       }
       if (plan.action === 'delete') await backup(this, plan.name, plan.targetOid)
@@ -405,32 +406,15 @@ export class Repository {
       return { name: plan.name }
     })
   }
-  async history({ ref, limit = 60, all = false }) {
-    const take = Math.max(1, Math.min(Number(limit) || 60, 1500))
-    let target = ['--branches', '--remotes', 'HEAD']
-    const id = (await this.run(['rev-parse', '-q', '--verify', 'HEAD'], { allow: [1] })).trim()
-    if (!id && !ref) return { list: [], more: false }
-    if (!id) target.pop()
-    if (!all) target = [ref ? (await this.resolve(ref)).oid : id]
-    const raw = await this.run([
-      'log',
-      '--topo-order',
-      '--decorate=short',
-      '-n',
-      String(take + 1),
-      '--format=' + logFormat,
-      ...target,
-      '--',
-    ])
-    const commits = lines(raw).map((line) => {
-      const [oid, parents, author, ts, subject, labels] = line.split('\0')
-      return { oid, parents: parents.split(' ').filter(Boolean), author, at: Number(ts), subject, labels }
-    })
-    return { list: commits.slice(0, take), more: commits.length > take }
+  async history({ ref, limit = 60, all = false, author, mine, authors }) {
+    return queryLog(this, { ref: all ? '' : ref || 'HEAD', limit, author, mine, authors }, true)
+  }
+  async authors(options) {
+    return listAuthors(this, options)
   }
   async resolve(ref) {
     const item = (await listRefs(this.root)).find((r) => r.ref === ref)
-    ensure(item, '分支不存在，请刷新。')
+    ensure(item, tr('分支不存在，请刷新。'))
     return item
   }
   async working({ ref }) {
@@ -450,9 +434,9 @@ export class Repository {
     return { files: fileList(raw), left, right, pair }
   }
   async files({ oid, parent = 0 }) {
-    ensure(oidPattern.test(oid), '无效的提交。')
+    ensure(oidPattern.test(oid), tr('无效的提交。'))
     const parents = (await this.run(['show', '--no-patch', '--format=%P', oid, '--'])).trim().split(' ')
-    ensure(Number.isInteger(parent) && parent >= 0 && parent < parents.length, '父提交不存在。')
+    ensure(Number.isInteger(parent) && parent >= 0 && parent < parents.length, tr('父提交不存在。'))
     const pair = parents[parent] ? [parents[parent], oid] : [oid]
     const raw = await this.run([...this.diffCommand(pair), ...summaryDiff, '--'])
     return { files: fileList(raw), pair }
@@ -462,7 +446,7 @@ export class Repository {
       Array.isArray(pair) &&
         [1, 2].includes(pair.length) &&
         pair.every((v) => typeof v === 'string' && oidPattern.test(v)),
-      '无效的比较范围。',
+      tr('无效的比较范围。'),
     )
     return pair.length === 1
       ? [
@@ -484,15 +468,15 @@ export class Repository {
         !isAbsolute(path) &&
         !path.split(/[\\/]/).includes('..') &&
         !path.includes('\0'),
-      '路径无效。',
+      tr('路径无效。'),
     )
-    if (working) ensure(typeof working === 'string' && oidPattern.test(working), '无效提交。')
+    if (working) ensure(typeof working === 'string' && oidPattern.test(working), tr('无效提交。'))
     const base = working
       ? [...diffArgs, working]
       : pair
         ? this.diffCommand(pair)
         : [...diffArgs, ...(staged ? ['--cached'] : [])]
-    ensure(['', 'eol', 'all'].includes(space) && [0, 3, 10, 100000].includes(context), '差异选项无效。')
+    ensure(['', 'eol', 'all'].includes(space) && [0, 3, 10, 100000].includes(context), tr('差异选项无效。'))
     const options = [
       '-U' + context,
       ...(space === 'all' ? ['-w'] : space === 'eol' ? ['--ignore-cr-at-eol'] : []),

@@ -1,3 +1,5 @@
+import { tr } from './i18n.js'
+import { Divider, DiffColumns } from './columns.jsx'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import {
   FileText,
@@ -66,7 +68,7 @@ function patchRows(text) {
 }
 function Diff({ preview, item, choose }) {
   const [split, setSplit] = useState(false)
-  if (!preview) return <div class="empty">选择文件查看差异</div>
+  if (!preview) return <div class="empty">{tr('选择文件查看差异')}</div>
   if (preview.error) return <p class="failure">{preview.error}</p>
   const rows = patchRows(preview.text),
     edits = rows.filter((r) => ['del', 'add'].includes(r.kind)),
@@ -102,9 +104,9 @@ function Diff({ preview, item, choose }) {
     return r ? (
       <div key={r.i} class={'cline ' + r.kind}>
         {r.kind === 'hunk'
-          ? box(fields.get(r.i), '选择代码块 ' + r.i)
+          ? box(fields.get(r.i), tr('选择代码块 ') + r.i)
           : fields.has(r.hunk) && ['del', 'add'].includes(r.kind)
-            ? box([r.i], '选择差异行 ' + r.i)
+            ? box([r.i], tr('选择差异行 ') + r.i)
             : null}
         {r.kind !== 'hunk' && (
           <span class="lineno">{split ? r.left || r.right : r.left + ' ' + r.right}</span>
@@ -157,14 +159,16 @@ function Diff({ preview, item, choose }) {
         <span class="minus">−{edits.filter((r) => r.kind === 'del').length}</span>
         <Icon
           icon={split ? AlignLeft : Columns2}
-          title={split ? '统一视图' : '并排视图'}
+          title={split ? tr('统一视图') : tr('并排视图')}
           onClick={() => setSplit(!split)}
         />
       </div>
-      <div class="scroll codebody">
-        {preview.text ? result : <div class="empty">没有文本差异</div>}
-        {preview.shortened && <p>差异过长，当前仅预览部分内容。</p>}
-      </div>
+      <DiffColumns split={split && !!preview.text}>
+        <div class="scroll codebody">
+          {preview.text ? result : <div class="empty">{tr('没有文本差异')}</div>}
+          {preview.shortened && <p>{tr('差异过长，当前仅预览部分内容。')}</p>}
+        </div>
+      </DiffColumns>
     </>
   )
 }
@@ -247,11 +251,11 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
         >
           <Icon
             icon={hidden ? ChevronRight : ChevronDown}
-            title={label + '展开或收起'}
+            title={label + tr('展开或收起')}
             onClick={() => collapse(hidden ? fold.filter((s) => s !== label) : [...fold, label])}
           />
           <Box
-            aria-label={'全选' + label}
+            aria-label={tr('全选') + label}
             checked={!!list.length && all}
             disabled={!list.length}
             mixed={!all && list.some((f) => chosen.has(f.path))}
@@ -266,7 +270,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
           </b>
           {g?.thread && (
             <small class="muted" title={g.thread}>
-              {g.thread === lists.thread ? '当前会话' : '已关联'}
+              {g.thread === lists.thread ? tr('当前会话') : tr('已关联')}
             </small>
           )}
           {g && (
@@ -277,10 +281,10 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                 disabled={!list.length}
                 onClick={() => set(new Map(list.map((f) => [f.path, { path: f.path }])))}
               >
-                仅选此组
+                {tr('仅选此组')}
               </button>
               <button class="link" onClick={() => lists.edit({ group: g })}>
-                编辑
+                {tr('编辑')}
               </button>
             </>
           )}
@@ -299,7 +303,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
               class={'crow ' + (file === f ? 'active' : '')}
             >
               <Box
-                aria-label={'选择 ' + f.path}
+                aria-label={tr('选择 ') + f.path}
                 mixed={!!chosen.get(f.path)?.lines}
                 checked={chosen.has(f.path) && !chosen.get(f.path).lines}
                 onChange={() => {
@@ -314,15 +318,15 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                     (f.xy.includes('D') ? 'minus' : isNew(f) || f.xy.includes('A') ? 'good' : '')
                   }
                 >
-                  {f.recreated && !stage ? '重建' : f.xy.trim()}
+                  {f.recreated && !stage ? tr('重建') : f.xy.trim()}
                 </span>
                 <span class="clip">{f.path.split('/').at(-1)}</span>
                 <small class="clip muted">{f.path.split('/').slice(0, -1).join('/')}</small>
                 <i />
                 {chosen.get(f.path)?.lines ? (
-                  <small>部分</small>
+                  <small>{tr('部分')}</small>
                 ) : (
-                  stagedFile(f) && <small>{f.xy[1] === ' ' ? '已暂存' : '部分暂存'}</small>
+                  stagedFile(f) && <small>{f.xy[1] === ' ' ? tr('已暂存') : tr('部分暂存')}</small>
                 )}
               </button>
             </div>
@@ -351,7 +355,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
         const res = await call('commit.draftGenerate', { ticket: plan.ticket, style })
         if (msg) setHistory([msg, ...history].slice(0, 10))
         draft(res.message)
-        notify('已填入草稿，请核对后提交')
+        notify(tr('已填入草稿，请核对后提交'))
       })
     }
     task('正在执行…', async () => {
@@ -373,21 +377,21 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
         try {
           await push(done.oid)
         } catch (e) {
-          throw Error(done.notice + '，未推送。' + e.message)
+          throw Error(done.notice + tr('，未推送。') + e.message)
         }
     })
   }
   const actions = [
-    ['stage', Plus, '暂存所选', !items.length || stage],
+    ['stage', Plus, tr('暂存所选'), !items.length || stage],
     [
       'unstage',
       Minus,
-      '取消暂存',
+      tr('取消暂存'),
       !items.length || partial || items.some((i) => !stagedFile(files.find((f) => f.path === i.path))),
     ],
-    ['restore', Undo2, '撤销所选（保留储藏）', !items.length || partial || stage],
-    ['stash', Archive, '储藏所选', !items.length || partial || stage],
-    ['applyStash', ArchiveRestore, '恢复最近储藏', !!repo.changes.length],
+    ['restore', Undo2, tr('撤销所选（保留储藏）'), !items.length || partial || stage],
+    ['stash', Archive, tr('储藏所选'), !items.length || partial || stage],
+    ['applyStash', ArchiveRestore, tr('恢复最近储藏'), !!repo.changes.length],
   ]
   const diff = (
     <Diff preview={preview} item={chosen.get(file?.path)} choose={(data) => toggle(file.path, data)} />
@@ -398,14 +402,14 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
       <section class="cside">
         <div class="ctools">
           <Icon
-            title="刷新更改"
+            title={tr("刷新更改")}
             icon={RefreshCw}
             disabled={busy}
             onClick={() => task('正在刷新…', () => reload())}
           />
           <Icon
             icon={Sparkles}
-            title="AI 审查所选差异"
+            title={tr("AI 审查所选差异")}
             disabled={!items.length || blocked || amend}
             onClick={() => launch({ type: 'review', items, staged: stage, stamp: repo.stamp })}
           />
@@ -422,13 +426,13 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                 set(new Map())
               }}
             />
-            仅暂存
+            {tr('仅暂存')}
           </label>
         </div>
         <div class="scroll cfiles">
           <div class="listTools">
             <button class="link" disabled={!lists.ready} onClick={() => lists.edit({})}>
-              ＋ 新建变更列表
+              {tr('＋ 新建变更列表')}
             </button>
             <i />
             <button
@@ -436,7 +440,7 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
               disabled={!lists.ready || !items.length}
               onClick={() => lists.edit({ paths: items.map((i) => i.path) })}
             >
-              移动所选…
+              {tr('移动所选…')}
             </button>
           </div>
           {lists.groups.map((g) =>
@@ -447,19 +451,19 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
             ),
           )}
           {group(
-            '更改',
+            tr('更改'),
             normal.filter((f) => !isNew(f)),
           )}
-          {group('未跟踪', normal.filter(isNew))}
+          {group(tr('未跟踪'), normal.filter(isNew))}
           {!files.length && (
             <div class="empty">
               <Check size={18} />
-              {stage ? '没有已暂存的文件' : '工作区干净'}
+              {stage ? tr('没有已暂存的文件') : tr('工作区干净')}
             </div>
           )}
         </div>
         <div class="composer">
-          <div class="line">
+          <div class="line draftTools">
             <label>
               <input
                 type="checkbox"
@@ -478,15 +482,25 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                     })
                 }}
               />
-              修正上次提交
+              {tr('修正上次提交')}
             </label>
-            <i />
-            <span class="muted">{items.length} 项已选</span>
+            <button
+              class="link"
+              disabled={!items.length || blocked || amend}
+              title={amend ? tr('修正提交请手动填写') : tr('让 Codex 根据所选差异生成提交信息')}
+              onClick={() =>
+                task('提取选中差异…', async () =>
+                  confirm(await call('commit.draftPreview', { items, staged: stage, stamp: repo.stamp })),
+                )
+              }
+            >
+              <Sparkles size={13} />{tr('生成提交信息')}
+            </button>
           </div>
           <textarea
-            aria-label="提交说明"
-            placeholder="提交说明"
-            title="储藏所选文件时也可用作储藏说明"
+            aria-label={tr("提交说明")}
+            placeholder={tr("提交说明")}
+            title={tr("储藏所选文件时也可用作储藏说明")}
             value={msg}
             disabled={!!busy}
             onInput={(e) => draft(e.target.value)}
@@ -500,17 +514,19 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
               disabled={!items.length || busy}
               onClick={() =>
                 draft(
-                  '更新 ' +
+                  tr('更新 ') +
                     items
                       .slice(0, 3)
                       .map((i) => i.path.split('/').at(-1))
-                      .join('、') +
-                    (items.length > 3 ? ' 等 ' + items.length + ' 个文件' : ''),
+                      .join(tr('、')) +
+                    (items.length > 3 ? tr(' 等 ') + items.length + tr(' 个文件') : ''),
                 )
               }
             >
-              生成草稿
+              {tr('按文件名起草')}
             </button>
+            <i />
+            <span class="muted">{items.length}{tr(' 项已选')}</span>
             {history.length > 0 && (
               <button
                 class="link"
@@ -519,37 +535,25 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                   setHistory(history.slice(1))
                 }}
               >
-                恢复上稿
+                {tr('恢复上稿')}
               </button>
             )}
-            <button
-              class="link"
-              disabled={!items.length || blocked || amend}
-              title={amend ? '修正提交请手动填写' : '根据选中差异生成并填入提交说明'}
-              onClick={() =>
-                task('提取选中差异…', async () =>
-                  confirm(await call('commit.draftPreview', { items, staged: stage, stamp: repo.stamp })),
-                )
-              }
-            >
-              <Sparkles size={13} />
-              {msg ? 'AI 重新起草' : 'AI 起草'}
-            </button>
           </div>
           <div class="buttons">
             <button class="primary" disabled={disabled} onClick={() => prepare('commit')}>
-              {amend ? '修正提交' : '提交'}
+              {amend ? tr('修正提交') : tr('提交')}
             </button>
             <button
-              title={canPush ? '提交后单独确认推送' : '需要远程且不落后，修正提交后不能直接推送'}
+              title={canPush ? tr('提交后单独确认推送') : tr('需要远程且不落后，修正提交后不能直接推送')}
               disabled={disabled || !canPush}
               onClick={() => prepare('commit', true)}
             >
-              提交并推送…
+              {tr('提交并推送…')}
             </button>
           </div>
         </div>
       </section>
+      <Divider name="commitLeft" label={tr("更改列表")} />
       <section class="cdiff flexcol">{diff}</section>
       {lists.form && <ListDialog key={lists.form.group?.name} model={lists} />}
       {plan && (
@@ -559,11 +563,11 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
             if (e.key === 'Escape' && !busy) confirm(null)
           }}
         >
-          <div class="modal commitcheck" ref={dialog} role="dialog" aria-label="核对操作" tabIndex="-1">
+          <div class="modal commitcheck" ref={dialog} role="dialog" aria-label={tr("核对操作")} tabIndex="-1">
             <div class="dialog-title">
               {plan.summary}
               <i />
-              <Icon icon={X} title="关闭" disabled={busy} onClick={() => confirm(null)} />
+              <Icon icon={X} title={tr("关闭")} disabled={busy} onClick={() => confirm(null)} />
             </div>
             <div class="line">
               <GitBranch size={14} />
@@ -575,18 +579,17 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
             {plan.action === 'ai' && (
               <>
                 <p>
-                  通过本机 Codex CLI
-                  将下方所选差异（含上下文）发送给模型，使用账号额度。只回填草稿，不会提交。
+                  {tr('通过本机 Codex CLI 将下方所选差异（含上下文）发送给模型，使用账号额度。只回填草稿，不会提交。')}
                 </p>
-                <select aria-label="草稿格式" value={style} onChange={(e) => setStyle(e.target.value)}>
-                  <option value="auto">中文 · 参考最近提交</option>
-                  <option value="zh">中文</option>
+                <select aria-label={tr("草稿格式")} value={style} onChange={(e) => setStyle(e.target.value)}>
+                  <option value="auto">{tr('中文 · 参考最近提交')}</option>
+                  <option value="zh">{tr('中文')}</option>
                   <option value="en">English</option>
                   <option value="conventional">Conventional Commits</option>
                 </select>
                 {style === 'auto' && plan.examples?.length > 0 && (
                   <details>
-                    <summary>随差异发送的参考标题</summary>
+                    <summary>{tr('随差异发送的参考标题')}</summary>
                     <pre class="outgoing">{plan.examples.join('\n')}</pre>
                   </details>
                 )}
@@ -596,31 +599,31 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
             {plan.stat && <p class="muted">{plan.stat.trim().split('\n').at(-1)}</p>}
             {['ai', 'commit', 'stage', 'unstage', 'restore', 'stash'].includes(plan.action) && plan.text && (
               <details>
-                <summary>检查本次差异</summary>
+                <summary>{tr('检查本次差异')}</summary>
                 <pre class="outgoing">
                   {plan.text}
-                  {plan.shortened ? '…（已截断）' : ''}
+                  {plan.shortened ? tr('…（已截断）') : ''}
                 </pre>
               </details>
             )}
             {plan.risks?.length > 0 && (
               <label class="warn">
                 <input type="checkbox" checked={ack} onChange={() => accept(!ack)} />
-                已检查敏感项 {plan.risks.join('、')}
+                {tr('已检查敏感项 ')}{plan.risks.join(tr('、'))}
               </label>
             )}
             {plan.send && (
               <p>
-                下一步将单独确认推送到 {head?.up?.replace('refs/remotes/', '') || '所选远程分支'}
-                ，包括此前领先的 {head?.ahead || 0} 个提交。
+                {tr('下一步将单独确认推送到 ')}{head?.up?.replace('refs/remotes/', '') || tr('所选远程分支')}
+                {tr('，包括此前领先的 ')}{head?.ahead || 0}{tr(' 个提交。')}
               </p>
             )}
             <div class="buttons right">
               <button disabled={busy} onClick={() => confirm(null)}>
-                取消
+                {tr('取消')}
               </button>
               <button class="primary" disabled={busy || (!!plan.risks?.length && !ack)} onClick={execute}>
-                确认{titles[plan.action]}
+                {tr('确认{0}', tr(titles[plan.action]))}
               </button>
             </div>
           </div>

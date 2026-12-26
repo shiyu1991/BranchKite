@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { useEffect, useRef } from 'preact/hooks'
 import { version } from './bridge.js'
 export function useBackground({ repo, call, prefs, hub, setHub, notify, live, gate, fetching, chooseTab }) {
@@ -33,9 +34,9 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
         if (!item || item.version.localeCompare('v' + version, 'en', { numeric: true }) <= 0) return
         if (live.current.repo?.root !== repo.root) return
         if (prefs.download && !result.local.includes(item.version)) await call('updates.download', item)
-        if (live.current.repo?.root === repo.root) notify('发现 ' + item.version + ' · 请到任务 → 版本查看')
+        if (live.current.repo?.root === repo.root) notify(tr('发现 ') + item.version + tr(' · 请到任务 → 版本查看'))
       })
-      .catch(() => notify('版本检查失败，请到任务 → 版本重试'))
+      .catch(() => notify(tr('版本检查失败，请到任务 → 版本重试')))
   }, [repo?.root, prefs.updates])
   useEffect(() => {
     if (!repo) return
@@ -54,9 +55,9 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
       running = true
       try {
         const r = await call('tasks.tick')
-        if (!closed && r.oid) notify('已保存定时快照')
+        if (!closed && r.oid) notify(tr('已保存定时快照'))
       } catch (e) {
-        if (!closed) notify('定时快照未保存 · ' + e.message)
+        if (!closed) notify(tr('定时快照未保存 · ') + e.message)
       } finally {
         running = false
       }
@@ -103,8 +104,8 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
               x.reviewers?.includes(hub.info.account) &&
               !hub.board.prs.some((y) => x.id === y.id && y.reviewers?.includes(hub.info.account)),
           )
-          if (changed) notify('流水线 #' + changed.id + ' · ' + changed.status)
-          else if (assigned) notify('新的审查请求 · ' + assigned.title)
+          if (changed) notify(tr('流水线 #') + changed.id + ' · ' + changed.status)
+          else if (assigned) notify(tr('新的审查请求 · ') + assigned.title)
         }
         if (!closed)
           setHub((old) =>
@@ -114,7 +115,7 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
           )
       } catch (e) {
         if (!closed) {
-          notify('协作刷新失败 · ' + e.message)
+          notify(tr('协作刷新失败 · ') + e.message)
           timer = setTimeout(poll, Math.min(300000, 30000 * 2 ** retries++))
         }
       }

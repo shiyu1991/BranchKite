@@ -4,15 +4,17 @@
 
 **BranchKite** puts Git branches, history, and worktrees beside your Codex conversation. Inspect a change while you work, choose the lines to commit, or compare two worktrees before combining parallel tasks.
 
-**Windows · v1.1.4 · Chinese interface**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
+**Windows · v1.2.0 · English and Simplified Chinese**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
 
-![Open history, inspect a file diff, select a change and preview a commit in a sample repository](docs/media/tour.gif)
+![Open history, inspect a file diff, select a change and preview a commit in a sample repository](docs/media/tour-en.gif)
 
 *The recording uses the offline demo. A single click browses a branch. A double click opens a checkout confirmation.*
 
 ## Get started
 
-**[Download for Windows](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-windows.zip)** · [Download offline demo](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-demo.html) · [Release notes and checksums](https://github.com/shiyu1991/BranchKite/releases/tag/v1.1.4)
+**[Download the current source with the prebuilt Windows plugin](https://github.com/shiyu1991/BranchKite/archive/refs/heads/main.zip)** · [Published packages and offline demo](https://github.com/shiyu1991/BranchKite/releases/latest) · [Changes in this version](docs/release-notes.md)
+
+**Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
 **Try the offline demo.** Open `BranchKite.html` from the Windows package in a browser. It uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
 
@@ -29,23 +31,29 @@ If a new conversation has no directory yet, the Windows Store build can match th
 
 ## Three workflows
 
-| Goal | Steps in the Chinese UI |
+In the branch history pane or the log, choose **Me** to filter by the repository’s configured Git email. Type a name or email to search, or select multiple authors. Drag a divider to resize a pane and double-click it to reset. [Git feature coverage and limitations (Chinese)](docs/git-coverage.md)
+
+| Goal | Steps |
 | --- | --- |
-| Inspect another branch | Select a branch in **分支**. Browse commits and files in **日志**. Choose **比较** to compare with the current HEAD. |
-| Commit part of a change | In **提交**, select files or individual hunks and lines in ordinary unstaged text. Use **仅暂存** to commit the index version when a file has both staged and unstaged edits. |
-| Work on parallel tasks | Create a separate worktree in **任务**, then open a conversation there. Return to the target worktree to check overlapping edits and preview a merge. |
+| Inspect another branch | Select a branch in **Branches**. Browse commits and files in **Log**. Choose **Compare** to compare with the current HEAD. |
+| Commit part of a change | In **Commit**, select files or individual hunks and lines in ordinary unstaged text. Use **Staged only** to commit the index version when a file has both staged and unstaged edits. |
+| Work on parallel tasks | Create a separate worktree in **Tasks**, then open a conversation there. Return to the target worktree to check overlapping edits and preview a merge. |
 
 ### Follow a change through history
 
-![Dark theme with a branch filter, commit graph, and file details](docs/media/history.png)
+![Dark theme with a branch filter, commit graph, and file details](docs/media/history-en.png)
 
 Filter by branch, author, date, or path. Compare commits, inspect line authorship, or trace a file through history. The remote tree shows locally fetched refs. Use the cloud button to query the server.
 
 ### Find the conversation for a worktree
 
-![Worktree details, related conversations, and uncommitted files](docs/media/worktrees.png)
+![Worktree details, related conversations, and uncommitted files](docs/media/worktrees-en.png)
 
 Check which conversations share a worktree, save local snapshots, and preview a restore. Snapshots and recovery points live in Git refs. Keep separate backups of important files.
+
+### Draft a commit message
+
+In **Commit**, select the changes to include and choose **Generate message** beside **Amend last commit**. Review the diff before confirming. By default the local Codex CLI is asked to write in the panel language. You can request Chinese or English for a single draft. Edit the result or choose **Restore draft**. Committing and pushing require separate confirmation.
 
 ## Connections and data
 

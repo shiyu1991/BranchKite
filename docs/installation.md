@@ -4,9 +4,9 @@
 
 ## 安装前 / Before installation
 
-在 PowerShell 中确认以下命令能输出版本号。请准备 Node.js 22.13 以上版本、Git 2.38 以上版本和支持本地插件的 Codex 桌面端及 CLI。插件界面为中文。
+在 PowerShell 中确认以下命令能输出版本号。请准备 Node.js 22.13 以上版本、Git 2.38 以上版本和支持本地插件的 Codex 桌面端及 CLI。界面默认跟随 Codex，在「设置 → 界面语言」可以固定使用简体中文或英文。
 
-In PowerShell, check that each command prints a version. Use Node.js 22.13+, Git 2.38+, and Codex Desktop and CLI with local plugin support. The plugin UI is in Chinese.
+In PowerShell, check that each command prints a version. Use Node.js 22.13+, Git 2.38+, and Codex Desktop and CLI with local plugin support. Open **Settings → Display language** to follow Codex (default) or select Simplified Chinese or English.
 
 ```powershell
 node --version

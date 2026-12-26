@@ -1,3 +1,4 @@
+import { tr } from './i18n.mjs'
 import { sensitive, secret } from './safety.mjs'
 import { mkdtemp, unlink, rmdir, lstat, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -40,11 +41,11 @@ async function safeFile(r, p) {
 }
 export async function capture(r) {
   const s = await r.state()
-  check(s.oid && !s.operation, '请先完成首次提交及进行中的 Git 操作。')
+  check(s.oid && !s.operation, tr('请先完成首次提交及进行中的 Git 操作。'))
   const paths = parts(
     await r.run(['status', '--porcelain=v1', '--no-renames', '--untracked-files=all', '-z']),
   ).map((v) => v.slice(3))
-  check(paths.length <= 2500, '改动超过 2500 项，请缩小范围。')
+  check(paths.length <= 2500, tr('改动超过 2500 项，请缩小范围。'))
   const selected = [],
     excluded = []
   for (const p of paths) ((await safeFile(r, p)) ? selected : excluded).push(p)
@@ -105,7 +106,7 @@ export async function snapshots(r, path, branch) {
     .sort((x, y) => y.at - x.at || y.ref.localeCompare(x.ref))
 }
 export async function save(r, c, title) {
-  check(c.path === r.root && c.tree, '快照目标不符。')
+  check(c.path === r.root && c.tree, tr('快照目标不符。'))
   const oid = await materialize(r, c, title.slice(0, 120))
   const changed = parts(await r.run(['diff', '--name-only', '--no-renames', '-z', c.oid, c.tree, '--']))
   let bytes = 0
@@ -120,14 +121,14 @@ export async function snapshotPlan(r, d) {
     p = await rules(r)
   if (d.action === 'snapshot') {
     const title =
-      String(d.title || '手动快照')
+      String(d.title || tr('手动快照'))
         .trim()
-        .slice(0, 110) || '手动快照'
+        .slice(0, 110) || tr('手动快照')
     return {
       c,
       title,
       summary:
-        '保存「' + title + '」 · ' + c.selected.length + ' 个工作区文件，排除 ' + c.excluded.length + ' 项。',
+        tr('保存「') + title + tr('」 · ') + c.selected.length + tr(' 个工作区文件，排除 ') + c.excluded.length + tr(' 项。'),
     }
   }
   if (d.action === 'trim') {
@@ -136,41 +137,41 @@ export async function snapshotPlan(r, d) {
       size += x.size
       return i > 0 && (i >= p.limit || size > p.mb * 1048576 || Date.now() - x.at > p.days * 86400000)
     })
-    check(drop.length, '没有超过保留策略的快照。')
+    check(drop.length, tr('没有超过保留策略的快照。'))
     return {
       drop,
       summary:
-        '移除 ' +
+        tr('移除 ') +
         drop.length +
-        ' 个快照引用，保留最新一份。Git 对象占用不会立即释放。\n' +
+        tr(' 个快照引用，保留最新一份。Git 对象占用不会立即释放。\n') +
         drop.map((x) => x.title + ' · ' + x.oid.slice(0, 9)).join('\n'),
     }
   }
   const snap = all.find((x) => x.ref === d.ref && x.oid === d.oid)
-  check(snap, '快照已变化。')
+  check(snap, tr('快照已变化。'))
   if (d.action === 'forget')
-    return { drop: [snap], summary: '删除快照引用 ' + snap.title + ' · ' + snap.oid.slice(0, 9) }
+    return { drop: [snap], summary: tr('删除快照引用 ') + snap.title + ' · ' + snap.oid.slice(0, 9) }
   check(
     d.action === 'restore' && snap.parent === c.oid,
-    '当前 HEAD 与快照基线不同，请先比较或在独立分支恢复。',
+    tr('当前 HEAD 与快照基线不同，请先比较或在独立分支恢复。'),
   )
   let paths = parts(await r.run(['diff', '--name-only', '--no-renames', '-z', c.tree, snap.tree, '--']))
   if (d.file) paths = paths.filter((p) => p === d.file)
-  check(paths.length && paths.join(' ').length < 20000, '没有可恢复差异或路径过多，请逐文件恢复。')
+  check(paths.length && paths.join(' ').length < 20000, tr('没有可恢复差异或路径过多，请逐文件恢复。'))
   const ignored = new Set(
     parts(await r.run(['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ...paths])),
   )
   for (const p of paths)
     check(
       !ignored.has(p) && !c.excluded.includes(p) && (await safeFile(r, p)),
-      '检测到忽略文件、敏感内容或特殊路径，停止恢复。',
+      tr('检测到忽略文件、敏感内容或特殊路径，停止恢复。'),
     )
   const stat = await r.run(['diff', '--no-renames', '--name-status', c.tree, snap.tree, '--', ...paths])
   return {
     c,
     snap,
     paths,
-    summary: '恢复 ' + snap.title + '。先备份当前工作区，保留暂存区。D 表示将移除的文件。\n' + stat,
+    summary: tr('恢复 ') + snap.title + tr('。先备份当前工作区，保留暂存区。D 表示将移除的文件。\n') + stat,
   }
 }
 export async function applySnapshot(r, p) {
@@ -178,10 +179,10 @@ export async function applySnapshot(r, p) {
     for (const x of p.drop) await r.run(['update-ref', '-d', x.ref, x.oid], { write: true })
     return
   }
-  await save(r, p.c, p.title || '恢复前自动备份')
+  await save(r, p.c, p.title || tr('恢复前自动备份'))
   if (!p.snap) return
   const now = await capture(r)
-  check(now.tree === p.c.tree && now.stamp === p.c.stamp, '工作区已变化，请重新预览。')
+  check(now.tree === p.c.tree && now.stamp === p.c.stamp, tr('工作区已变化，请重新预览。'))
   await temp(r, async (run) => {
     await run(['read-tree', p.c.tree])
     await run(['restore', '--worktree', '--source=' + p.snap.tree, '--', ...p.paths])
@@ -198,5 +199,5 @@ export async function automatic(r) {
   if (Date.now() - (all[0]?.at || 0) < p.snapshotMinutes * 60000) return { skip: true }
   const c = await capture(r)
   if (c.tree === c.base || c.tree === all[0]?.tree) return { skip: true }
-  return save(r, c, '定时快照')
+  return save(r, c, tr('定时快照'))
 }

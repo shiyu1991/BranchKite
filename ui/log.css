@@ -7,23 +7,11 @@
   overflow: hidden;
 }
 .logview .lbranches {
-  flex: 0 0 var(--lw);
+  flex: 0 0 clamp(200px, var(--logLeft, 245px), 28.5%);
   background: var(--soft);
 }
 .logview .linspect {
-  flex: 0 0 var(--rw);
-}
-.logview .divider {
-  width: 5px;
-  flex: none;
-  position: relative;
-  cursor: col-resize;
-  touch-action: none;
-  background: linear-gradient(90deg, transparent 2px, var(--border) 2px 3px, transparent 3px);
-}
-.divider:hover,
-.divider:focus {
-  background: var(--selected);
+  flex: 0 0 clamp(200px, var(--logRight, 295px), 32%);
 }
 .logview i {
   flex: 1;
@@ -49,6 +37,111 @@
 .logbar .scopeTitle {
   padding: 4px;
   max-width: 70%;
+}
+.historyHead,
+.logScope {
+  flex: none;
+  flex-wrap: wrap;
+  min-height: 40px;
+  height: auto;
+  gap: 5px;
+  padding-block: 5px;
+  position: relative;
+  z-index: 2;
+}
+.historyTitle, .logScope .scopeTitle {
+  max-width: 40%;
+}
+.historyTitle {
+  margin-right: 8px;
+}
+.authorFilter {
+  display: flex;
+  align-items: center;
+  flex: 0 1 325px;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+.authorFilter > button {
+  height: 26px;
+  padding: 0 8px;
+  flex: none;
+  color: var(--muted);
+}
+.authorFilter > button[aria-pressed=true] {
+  background: var(--selected);
+  color: var(--blue);
+  font-weight: 600;
+}
+.authorField {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  margin-left: 6px;
+}
+.authorField .search {
+  margin: 0;
+  height: 28px;
+  gap: 5px;
+  cursor: text;
+}
+.authorField .picked {
+  max-width: 55%;
+  color: var(--blue);
+}
+.authorList {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max(100%, min(310px, 100% + 63px));
+  max-height: min(222px, 38vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+.authorList button {
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+  justify-content: start;
+}
+.authorList .highlight,
+.authorList [aria-selected=true] {
+  background: var(--selected);
+}
+.authorList small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.authorList > small {
+  display: block;
+  padding: 5px;
+}
+.authorList button small:last-child {
+  margin-left: auto;
+}
+.ownAuthor {
+  color: var(--blue);
+  font-weight: 600;
+}
+@container (max-width: 580px) {
+  .logScope .authorFilter {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .logScope .scopeTitle {
+    max-width: calc(100% - 160px);
+  }
+}
+.log { container-type: inline-size; }
+@container (max-width: 490px) {
+  .historyHead .authorFilter { flex: 1 0 100%; }
+  .historyTitle { max-width: 100%; }
 }
 .lscope {
   padding: 6px;
@@ -83,23 +176,23 @@
   flex: 1;
   min-width: 0;
 }
-.lbranches .tools {
+:is(.lbranches, .main-col) .tools {
   padding: 7px;
   gap: 0;
 }
-.lbranches .search {
+:is(.lbranches, .main-col) .search {
   padding-left: 4px;
 }
-.lbranches .search kbd {
+:is(.lbranches, .main-col) .search kbd {
   display: none;
 }
-.lbranches .tree {
+:is(.lbranches, .main-col) .tree {
   padding-inline: 1px;
 }
-.lbranches .leaf .clip {
+:is(.lbranches, .main-col) .leaf .clip {
   font-size: 12px;
 }
-.lbranches .leaf {
+:is(.lbranches, .main-col) .leaf {
   gap: 3px;
 }
 .logsearch {

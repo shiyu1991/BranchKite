@@ -25,14 +25,15 @@ assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Re
 
 // Do not collect arbitrary files from the local marketplace or the developer's checkout.
 const modules = [
-  'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
+  'en', 'messages', 'i18n', 'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
   'log', 'navigator', 'operations', 'organize', 'policy', 'refs', 'safety', 'sequence',
   'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'updates', 'worktrees',
 ]
 const files = [
   '.agents/plugins/marketplace.json', 'Install.cmd', 'README.md', 'README.en.md',
   'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/guide.zh-CN.md', 'docs/installation.md',
-  'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/media/cover.svg', 'docs/media/tour.gif',
+  'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/git-coverage.md', 'docs/media/cover.svg', 'docs/media/tour.gif',
+  'docs/media/history-en.png', 'docs/media/worktrees-en.png', 'docs/media/tour-en.gif',
   'docs/media/history.png', 'docs/media/worktrees.png', 'BranchKite.html',
   ...[
     ...modules.map((name) => name + '.mjs'),

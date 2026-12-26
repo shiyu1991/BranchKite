@@ -4,7 +4,7 @@
 
 **BranchKite** 把 Git 分支、提交记录和工作树放进 Codex 桌面端的右侧面板。可以一边与 Codex 协作，一边检查它改了哪些行、选择要提交的内容，或比较两个并行任务的工作树。
 
-**Windows · v1.1.4 · 中文界面**　独立开发，原名 GitToolBox。与 OpenAI、JetBrains 及其平台上的同名第三方插件无隶属关系。
+**Windows · v1.2.0 · 简体中文 / English**　独立开发，原名 GitToolBox。与 OpenAI、JetBrains 及其平台上的同名第三方插件无隶属关系。
 
 ![在样例仓库中浏览日志、打开文件差异、勾选文件并预览提交](docs/media/tour.gif)
 
@@ -12,7 +12,9 @@
 
 ## 从哪里开始
 
-**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-windows.zip)** · [下载离线演示](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-demo.html) · [版本与校验值](https://github.com/shiyu1991/BranchKite/releases/tag/v1.1.4)
+**[下载当前源码（含已构建的 Windows 插件）](https://github.com/shiyu1991/BranchKite/archive/refs/heads/main.zip)** · [已发布的安装包与离线演示](https://github.com/shiyu1991/BranchKite/releases/latest) · [本版更新](docs/release-notes.md)
+
+**界面语言**　默认跟随 Codex。打开右上角「设置 → 界面语言」，可选「跟随 Codex」、简体中文或 English。切换立即生效，自动保存在本机。宿主未提供可识别的语言时，面板会参考浏览器语言，仍无法匹配时使用英文。提交原文、文件名和用户输入保持不变。
 
 **先试用**　安装包中的 `BranchKite.html` 可以直接用浏览器打开。它只使用内置样例，提交、协作和 AI 回复均为模拟，关闭页面不会影响你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
 
@@ -28,6 +30,8 @@
 > 首次显示面板时默认会抓取已配置的远程，之后默认每 5 分钟抓取。可在面板设置关闭。抓取会更新远程跟踪记录，不会合并代码。希望完全离线体验时，请使用独立的演示文件。
 
 ## 三个常用场景
+
+在「分支」的历史栏或「日志」顶部点「我」，按当前仓库的 Git 邮箱筛选。也可输入姓名或邮箱并选择多位作者。左右拖动分隔线调整列宽，双击复位。[查看 Git 功能覆盖与限制](docs/git-coverage.md)
 
 | 我想做什么 | 在面板中操作 |
 | --- | --- |
