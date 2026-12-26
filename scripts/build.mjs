@@ -31,7 +31,7 @@ const css = [
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n')
 const html =
-  '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitToolBox</title><style>' +
+  '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BranchKite</title><style>' +
   css +
   '</style></head><body><div id="app"></div><script>' +
   js +
@@ -57,4 +57,5 @@ const licenses = [...packages].map((name) => {
   return name + '\n\n' + readFileSync(path.join(folder, file), 'utf8')
 })
 writeFileSync(out + 'THIRD-PARTY-NOTICES.txt', licenses.join('\n\n----------------\n\n'))
-console.log('GitToolBox UI', Buffer.byteLength(html), 'bytes', ...packages)
+writeFileSync(out + 'LICENSE', readFileSync('LICENSE'))
+console.log('BranchKite UI', Buffer.byteLength(html), 'bytes', ...packages)

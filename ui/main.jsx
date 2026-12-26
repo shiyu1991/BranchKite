@@ -241,7 +241,7 @@ function Panel({ connection }) {
     [selected, select] = useState(''),
     [tab, setTab] = useState('branches')
   const [screen, setScreen] = useState(null),
-    [busy, working] = useState('连接 GitToolBox…'),
+    [busy, working] = useState('连接 BranchKite…'),
     [notice, notify] = useState(''),
     [menu, popup] = useState(null),
     [dialog, modal] = useState(null)
@@ -916,7 +916,7 @@ function Panel({ connection }) {
         </>
       ) : dialog?.kind !== 'project' ? (
         <div class="welcome">
-          <img class={probe ? 'gtb-probe-' + probe : undefined} alt="GitToolBox" src={__MARK__} />
+          <img class={probe ? 'gtb-probe-' + probe : undefined} alt="BranchKite" src={__MARK__} />
           {unbound ? (
             <>
               <h2>未获取到当前项目目录</h2>
@@ -930,7 +930,7 @@ function Panel({ connection }) {
             </>
           ) : (
             <>
-              <h2>GitToolBox</h2>
+              <h2>BranchKite</h2>
               <p>{busy || '选择项目'}</p>
             </>
           )}
@@ -986,8 +986,8 @@ function Host() {
   if (connection && !error) return <Panel key={connection.id} connection={connection} />
   return (
     <div class="welcome">
-      <img alt="GitToolBox" src={__MARK__} />
-      <p>{error || '连接 GitToolBox…'}</p>
+      <img alt="BranchKite" src={__MARK__} />
+      <p>{error || '连接 BranchKite…'}</p>
       {error && <button class="primary" onClick={() => location.reload()}>重试</button>}
     </div>
   )

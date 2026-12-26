@@ -53,7 +53,7 @@ export async function connect(ready, fail) {
   await app.connect()
   theme(app.getHostContext())
   setTimeout(() => {
-    if (!session) fail('没有收到会话信息，请从侧边面板重新打开 GitToolBox。')
+    if (!session) fail('没有收到会话信息，请从侧边面板重新打开 BranchKite。')
   }, 9000)
 }
 async function request(session, op, data) {

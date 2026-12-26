@@ -150,7 +150,7 @@ export function transport(target, token, send = fetch) {
     : 'https://' + host + '/api/v4'
   const base = gh ? '/repos/' + project : '/projects/' + enc(project)
   const headers = {
-    'User-Agent': 'GitToolBox',
+    'User-Agent': 'BranchKite',
     Accept: gh ? 'application/vnd.github+json' : 'application/json',
   }
   if (token) {

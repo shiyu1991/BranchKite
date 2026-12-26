@@ -248,7 +248,7 @@ async function execute(repo, plan, run) {
       '-m',
       action === 'stash' && plan.message
         ? plan.message.slice(0, 240)
-        : 'GitToolBox ' + plan.branch + ' ' + action,
+        : 'BranchKite ' + plan.branch + ' ' + action,
       '--',
       ...paths,
     ])

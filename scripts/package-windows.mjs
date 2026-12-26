@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+
+const read = (file) => readFileSync(file, 'utf8')
+const { version } = JSON.parse(read('package.json'))
+assert.match(version, /^\d+\.\d+\.\d+$/)
+const plugin = 'plugins/gittoolbox/'
+const manifest = JSON.parse(read(plugin + 'plugin.json'))
+assert.equal(manifest.version, version)
+assert.equal(manifest.name, 'gittoolbox')
+assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, version)
+for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs', 'README.md', 'README.en.md',
+  plugin + 'panel.html', 'docs/release-notes.md', 'test-results/BranchKite.html']) {
+  assert.ok(read(file).includes(version), file + ' does not include ' + version)
+}
+assert.equal(read(plugin + 'LICENSE'), read('LICENSE'), 'Run npm run build before packaging')
+const offline = read('test-results/BranchKite.html')
+const encodedPanel = JSON.stringify(read(plugin + 'panel.html')).replaceAll('<', '\\u003c')
+assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Rebuild the offline demo')
+
+// Do not collect arbitrary files from the local marketplace or the developer's checkout.
+const modules = [
+  'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
+  'log', 'navigator', 'operations', 'organize', 'policy', 'refs', 'safety', 'sequence',
+  'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'updates', 'worktrees',
+]
+const files = [
+  '.agents/plugins/marketplace.json', 'Install.cmd', 'README.md', 'README.en.md',
+  'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/guide.zh-CN.md', 'docs/installation.md',
+  'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/media/cover.svg', 'docs/media/tour.gif',
+  'docs/media/history.png', 'docs/media/worktrees.png', 'BranchKite.html',
+  ...[
+    ...modules.map((name) => name + '.mjs'),
+    'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'mark.svg', 'mcp.json', 'panel.html', 'plugin.json',
+    'ProjectContext.cs', 'skills/gittoolbox/SKILL.md', 'skills/gittoolbox/agents/openai.yaml',
+  ].map((file) => plugin + file),
+]
+const prefix = 'BranchKite-v' + version
+const out = resolve('dist')
+mkdirSync(out, { recursive: true })
+const stage = mkdtempSync(resolve('test-results', 'package-'))
+const archive = prefix + '-windows.zip'
+const demo = prefix + '-demo.html'
+const tar = (args) => execFileSync('tar.exe', args, { cwd: stage, encoding: 'utf8', windowsHide: true })
+try {
+  for (const file of files) {
+    const source = file === 'BranchKite.html' ? 'test-results/' + file : file
+    assert.ok(lstatSync(source).isFile(), source)
+    const target = join(stage, 'BranchKite', file)
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(source, target)
+  }
+  tar(['-a', '-cf', archive, 'BranchKite'])
+  const contents = tar(['-tf', archive]).split(/\r?\n/).filter((name) => name && !name.endsWith('/'))
+  assert.deepEqual(contents.sort(), files.map((file) => 'BranchKite/' + file).sort())
+  copyFileSync(join(stage, archive), join(out, archive))
+  copyFileSync(join(stage, 'BranchKite', 'BranchKite.html'), join(out, demo))
+  const hashes = [archive, demo].map((file) =>
+    createHash('sha256').update(readFileSync(join(out, file))).digest('hex') + '  ' + file)
+  writeFileSync(join(out, 'SHA256SUMS.txt'), hashes.join('\n') + '\n')
+  console.log('Packaged', contents.length, 'files in', join(out, archive))
+} finally {
+  if (dirname(stage) === resolve('test-results')) rmSync(stage, { recursive: true, force: true })
+}

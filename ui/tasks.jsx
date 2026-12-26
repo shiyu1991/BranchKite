@@ -391,7 +391,7 @@ function Updates({ call, perform, prefs, settings, notify }) {
   return (
     <>
       <div class="tbar">
-        <strong>GitToolBox v{version}</strong>
+        <strong>BranchKite v{version}</strong>
         <i />
         <button class="link" onClick={() => check('check')}>
           检查 GitHub 更新

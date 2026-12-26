@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 pushd "%~dp0" || exit /b 1
-echo GitToolBox for Codex 1.1.4
+echo BranchKite for Codex 1.1.4
 echo This adds the local marketplace and installs the plugin into Codex.
 where node.exe >nul 2>&1 || goto needs
 where git.exe >nul 2>&1 || goto needs
@@ -13,7 +13,7 @@ node -e "process.exit(process.versions.node.split('.')[0] > 22 || (process.versi
 if not exist "plugins\gittoolbox\panel.html" goto error
 call %CODEX_CLI% plugin marketplace add "%CD%" || goto error
 call %CODEX_CLI% plugin add gittoolbox@gittoolbox-local || goto error
-echo Ready. Open a local Git project, then Side panel ^> + ^> GitToolBox.
+echo Ready. Open a local Git project, then Side panel ^> + ^> BranchKite.
 echo Restart Codex after active tasks finish if the panel is missing.
 popd
 if /i not "%~1"=="--quiet" pause

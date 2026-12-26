@@ -1,0 +1,56 @@
+![BranchKite · Git for the Codex side panel](docs/media/cover.svg)
+
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong>　 |　 <a href="docs/installation.md">Setup</a> · <a href="docs/guide.zh-CN.md">Chinese manual</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT</a></p>
+
+**BranchKite** puts Git branches, history, and worktrees beside your Codex conversation. Inspect a change while you work, choose the lines to commit, or compare two worktrees before combining parallel tasks.
+
+**Windows · v1.1.4 · Chinese interface**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
+
+![Open history, inspect a file diff, select a change and preview a commit in a sample repository](docs/media/tour.gif)
+
+*The recording uses the offline demo. A single click browses a branch. A double click opens a checkout confirmation.*
+
+## Get started
+
+**Try the offline demo.** Open `BranchKite.html` from the Windows package in a browser. It uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
+
+**Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.
+
+1. Extract the entire Windows bundle or source archive to a permanent folder. Keep both `.agents` and `plugins`.
+2. Run `Install.cmd`. The UI is bundled, so installing the plugin does not require npm dependencies.
+3. Open a trusted local Git project in Codex. Click **＋** in the right panel, then choose **BranchKite** on the new tab. Check the repository and branch in the upper left before making changes.
+
+If a new conversation has no directory yet, the Windows Store build can match the selected sidebar project to the project name on the home screen. Keep both visible. If names or roots are ambiguous, verify the directory manually. See [installation and troubleshooting](docs/installation.md).
+
+> [!IMPORTANT]
+> By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
+
+## Three workflows
+
+| Goal | Steps in the Chinese UI |
+| --- | --- |
+| Inspect another branch | Select a branch in **分支**. Browse commits and files in **日志**. Choose **比较** to compare with the current HEAD. |
+| Commit part of a change | In **提交**, select files or individual hunks and lines in ordinary unstaged text. Use **仅暂存** to commit the index version when a file has both staged and unstaged edits. |
+| Work on parallel tasks | Create a separate worktree in **任务**, then open a conversation there. Return to the target worktree to check overlapping edits and preview a merge. |
+
+### Follow a change through history
+
+![Dark theme with a branch filter, commit graph, and file details](docs/media/history.png)
+
+Filter by branch, author, date, or path. Compare commits, inspect line authorship, or trace a file through history. The remote tree shows locally fetched refs. Use the cloud button to query the server.
+
+### Find the conversation for a worktree
+
+![Worktree details, related conversations, and uncommitted files](docs/media/worktrees.png)
+
+Check which conversations share a worktree, save local snapshots, and preview a restore. Snapshots and recovery points live in Git refs. Keep separate backups of important files.
+
+## Connections and data
+
+- Local operations use Node.js and your system Git. Repository hooks, filters, and credential helpers may run. Open only repositories you trust.
+- Connect a GitHub or GitLab project to work with pull requests, merge requests, issues, reviews, and pipelines. AI drafts and reviews call the local Codex CLI after confirmation and can consume account quota.
+- The plugin ID remains `gittoolbox@gittoolbox-local` and the bundled skill remains `$gittoolbox:gittoolbox`. Existing users can keep their repository settings and snapshots.
+
+[Release notes](docs/release-notes.md) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
+
+BranchKite is licensed under the [MIT License](LICENSE).

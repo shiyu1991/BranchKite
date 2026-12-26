@@ -17,7 +17,7 @@ try {
   tab.on('console', (m) => {
     if (m.type() === 'error') console.error(m.text().slice(0, 220))
   })
-  await tab.goto(pathToFileURL(resolve(process.argv[2] || 'test-results/GitToolBox.html')).href)
+  await tab.goto(pathToFileURL(resolve(process.argv[2] || 'test-results/BranchKite.html')).href)
   const ui = tab.frameLocator('iframe')
   await ui.locator('html[data-theme=dark]').waitFor({ state: 'attached' })
   await tab.emulateMedia({ colorScheme: 'light' })

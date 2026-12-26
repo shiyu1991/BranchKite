@@ -81,13 +81,13 @@ async function marketVersion(root) {
   const file = join(root, 'plugins', 'gittoolbox', 'plugin.json')
   const manifest = JSON.parse(await readFile(file, 'utf8'))
   const version = 'v' + manifest.version
-  check(manifest.name === 'gittoolbox' && valid(version), 'GitToolBox 市场的插件清单无效。')
+  check(manifest.name === 'gittoolbox' && valid(version), 'BranchKite 市场的插件清单无效。')
   return version
 }
 async function available(home, cli) {
   const data = JSON.parse(await cli('marketplace', 'list', '--json'))
   const root = data.marketplaces.find((x) => x.name === market)?.root
-  check(root, '当前没有本地 GitToolBox 市场。')
+  check(root, '当前没有本地 BranchKite 市场。')
   const folder = join(home, 'gittoolbox-releases')
   const records = await readFile(join(folder, 'previous.json'), 'utf8')
     .then(JSON.parse)

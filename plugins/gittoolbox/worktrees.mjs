@@ -262,7 +262,7 @@ export async function treePlan(repo, ctx, d) {
   const base = { action, path: r.path, oid: r.oid, name: r.branch }
   if (action === 'lock' || action === 'unlock') {
     check(r.locked === (action === 'unlock'), '锁定状态已改变。')
-    const reason = String(d.reason || 'GitToolBox')
+    const reason = String(d.reason || 'BranchKite')
       .trim()
       .slice(0, 160)
     return {

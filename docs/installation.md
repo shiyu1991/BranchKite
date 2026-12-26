@@ -1,0 +1,58 @@
+# BranchKite · Windows 安装指南 / Windows setup
+
+[简体中文首页](../README.md) · [English home](../README.en.md) · [使用手册](guide.zh-CN.md)
+
+## 安装前 / Before installation
+
+在 PowerShell 中确认以下命令能输出版本号。请准备 Node.js 22.13 以上版本、Git 2.38 以上版本和支持本地插件的 Codex 桌面端及 CLI。插件界面为中文。
+
+In PowerShell, check that each command prints a version. Use Node.js 22.13+, Git 2.38+, and Codex Desktop and CLI with local plugin support. The plugin UI is in Chinese.
+
+```powershell
+node --version
+git --version
+codex --version
+```
+
+## 安装 / Install
+
+1. 解压完整目录，例如 `D:\Tools\BranchKite`。在 `Install.cmd` 旁应当能看到 `.agents` 和 `plugins`。不要直接在压缩包中运行。
+   Extract the entire folder to a permanent location. Keep `.agents` and `plugins` beside `Install.cmd`. Do not run the installer from inside the ZIP.
+2. 双击 `Install.cmd`。看到 `Ready` 后再关闭窗口。既有用户如要换目录，先阅读下方升级说明。
+   Double-click `Install.cmd` and wait for `Ready`. If moving an existing installation, see the upgrade section first.
+3. 在 Codex 中打开可信 Git 项目，点右侧标签栏的 **＋**，在新标签页的「打开」区域选择 **BranchKite**。若未显示，查看「…」更多工具，将它固定为快捷方式。
+   Open a trusted local Git project in Codex. Click **＋** on the right tab bar, then select **BranchKite** under **Open**. Check **…** for more tools and pin the shortcut if needed.
+4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取，要求完全离线时请改用安装包中的 `BranchKite.html`。
+   Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. For a fully offline tour, open `BranchKite.html` in the Windows bundle.
+
+也可在安装目录运行以下命令。技术标识沿用旧版。
+Alternatively, run these commands in the extracted directory. The legacy identifier is intentional.
+
+```powershell
+codex plugin marketplace add (Get-Location).Path
+codex plugin add gittoolbox@gittoolbox-local
+codex plugin list --marketplace gittoolbox-local
+```
+
+## 排错 / Troubleshooting
+
+| 现象 / Symptom | 处理 / What to check |
+| --- | --- |
+| 只有聊天内嵌卡片 / Inline card only | 使用右侧新标签页入口，无需发消息。 / Use the right panel's new tab page. No message is required. |
+| 未获取到当前项目目录 / No project directory | 展开左栏并显示项目首页，点「重新识别」。同名、多根目录或系统不支持时，点「手动指定目录」输入完整路径。 / Show both the sidebar and project home screen, then retry. For ambiguous projects, enter an absolute path. |
+| 未能显示面板 / Panel unavailable | 核对 CLI、Node.js 与 Git 均可用。在设置中确认已启用插件。关闭旧标签页，等任务完成后重启 Codex。 / Check the CLI, Node.js, Git, and plugin status. Close old tabs and restart Codex after active tasks finish. |
+| 分支不全 / Missing branches | 点云朵查询服务器，确认权限和抓取范围。 / Use the cloud button to query the server. Check permissions and fetch refspecs. |
+
+## 升级和卸载 / Upgrade and uninstall
+
+同一路径升级时，先保留一份完整旧目录，更新文件后重新运行安装程序。切换目录时先记录原路径，在任务完成后用以下命令移除旧注册，再从新目录安装。回退时从保留的旧目录重新安装。
+
+For an in-place upgrade, keep a complete backup, update the files and run the installer again. When changing directories, note the original path and remove the old registration after active tasks finish. Install from the new directory. To roll back, reinstall from the saved folder.
+
+```powershell
+codex plugin remove gittoolbox@gittoolbox-local
+codex plugin marketplace remove gittoolbox-local
+```
+
+以上操作移除插件和本地市场注册。保留源码、仓库和 Git 快照。如需彻底卸载，到此停止。
+These commands remove the plugin and marketplace registration. They leave source files, repositories and Git snapshots in place. Stop here to uninstall.

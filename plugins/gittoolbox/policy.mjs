@@ -15,7 +15,7 @@ export function decodeSetting(raw) {
   try {
     return JSON.parse(Buffer.from(raw.trim(), 'base64').toString())
   } catch {
-    throw Error('无法解析本地 GitToolBox 设置。')
+    throw Error('无法解析本地 BranchKite 设置。')
   }
 }
 export function writeSetting(repo, k, value) {

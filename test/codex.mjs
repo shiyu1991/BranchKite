@@ -70,7 +70,7 @@ try {
     .flatMap((d) => d.skills)
     .find((s) => s.name === 'gittoolbox' || s.name.endsWith(':gittoolbox'))
   console.log('Skill discovery:', skill?.name, skill?.enabled)
-  assert.ok(skill?.enabled, 'GitToolBox skill not found')
+  assert.ok(skill?.enabled, 'BranchKite skill not found')
   const threadId = start.thread.id
   await req('thread/inject_items', {
     threadId,
@@ -156,7 +156,7 @@ try {
     uri: tool._meta.ui.resourceUri,
     threadId,
   })
-  assert.ok(html.contents[0].text.includes('GitToolBox'))
+  assert.ok(html.contents[0].text.includes('BranchKite'))
   console.log(
     'PASS · actual Codex app-server discovered the thread entry and loaded',
     html.contents[0].text.length,

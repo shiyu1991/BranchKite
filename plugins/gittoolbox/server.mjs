@@ -25,13 +25,13 @@ const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
   mimeType: 'image/svg+xml',
 }
-const resource = { uri, name: 'GitToolBox', mimeType: 'text/html;profile=mcp-app', icons: [icon] }
+const resource = { uri, name: 'BranchKite', mimeType: 'text/html;profile=mcp-app', icons: [icon] }
 const tools = [
   {
     name: 'open_gittoolbox',
-    title: 'GitToolBox',
+    title: 'BranchKite',
     description:
-      'Open the local GitToolBox branch panel in this Codex thread. Visible panels fetch configured remotes by default unless disabled.',
+      'Open the local BranchKite branch panel in this Codex thread. Visible panels fetch configured remotes by default unless disabled.',
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     icons: [icon],
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -42,8 +42,8 @@ const tools = [
   },
   {
     name: 'gittoolbox_panel',
-    title: 'GitToolBox 操作',
-    description: 'Private operations from the GitToolBox panel.',
+    title: 'BranchKite 操作',
+    description: 'Private operations from the BranchKite panel.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -142,13 +142,13 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
     sessions.set(session, { thread, suggested, marker, epoch: 0 })
     return {
-      content: [{ type: 'text', text: 'GitToolBox 已打开，请在面板中检查仓库和操作。' }],
+      content: [{ type: 'text', text: 'BranchKite 已打开，请在面板中检查仓库和操作。' }],
       _meta: { gittoolbox: { session, marker } },
     }
   }
   const slot = sessions.get(a.session)
   if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
-    throw Error('会话失效，请重新打开 GitToolBox。')
+    throw Error('会话失效，请重新打开 BranchKite。')
   const data = a.data || {}
   const epoch = data.epoch ?? 0
   if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error('旧项目请求已失效。')

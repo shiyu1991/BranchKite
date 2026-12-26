@@ -28,7 +28,7 @@ export function Diagnostics({ call }) {
   return (
     <div class="checks">
       <div class="line">
-        <strong>GitToolBox v{version}</strong>
+        <strong>BranchKite v{version}</strong>
         <i />
         <Icon icon={RefreshCw} title="重新自检" onClick={() => refresh(tick + 1)} />
       </div>

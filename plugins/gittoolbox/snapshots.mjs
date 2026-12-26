@@ -72,7 +72,7 @@ export async function materialize(r, c, title) {
     await r.run(
       [
         '-c',
-        'user.name=GitToolBox',
+        'user.name=BranchKite',
         '-c',
         'user.email=snapshot@local.invalid',
         'commit-tree',
@@ -80,7 +80,7 @@ export async function materialize(r, c, title) {
         '-p',
         c.oid,
         '-m',
-        title || 'GitToolBox preview',
+        title || 'BranchKite preview',
       ],
       { write: true },
     )

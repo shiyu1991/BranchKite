@@ -110,7 +110,7 @@ test('MCP 面板协议与权限边界', async (t) => {
     await m.close()
     f.clean()
   })
-  assert.ok(m.html.includes('GitToolBox'))
+  assert.ok(m.html.includes('BranchKite'))
   assert.equal(m.entry._meta['openai/ui'].entrypoints[0].type, 'thread')
   assert.deepEqual(m.tools[1]._meta.ui.visibility, ['app'])
   const args = { session: m.session, op: 'open', data: {} }

@@ -338,7 +338,7 @@ try {
   await click('抓取')
   await ui.getByText('已更新远程分支').waitFor()
   await click('设置')
-  await ui.getByText('GitToolBox v1.1.4').waitFor()
+  await ui.getByText('BranchKite v1.1.4').waitFor()
   await ui.getByText('MCP 服务').waitFor()
   await shot('diagnose8')
   await ui.locator('select').selectOption('15')

@@ -8,6 +8,7 @@ try {
   f.change('theme.css', 'body { color: #416; }\n')
   f.change('draft.ts', '// draft')
   const data = {
+    mark: 'data:image/svg+xml;base64,' + readFileSync('plugins/gittoolbox/mark.svg').toString('base64'),
     state: await repo.state(),
     log: (await repo.history({ all: true })).list,
     changes: {},
@@ -60,9 +61,14 @@ try {
   }
   const template = readFileSync('scripts/demo-template.html', 'utf8')
   const html = readFileSync('plugins/gittoolbox/panel.html', 'utf8')
-  const app = template.replace('/*SAMPLE*/', () => JSON.stringify({ html, ...data }).replace(/</g, '\\u003c'))
+  const notices = ['LICENSE', 'THIRD-PARTY-NOTICES.txt']
+    .map((file) => readFileSync('plugins/gittoolbox/' + file, 'utf8'))
+    .join('\n\n')
+  const app = template
+    .replace('/*SAMPLE*/', () => JSON.stringify({ html, ...data }).replace(/</g, '\\u003c'))
+    .replace('<!--LICENSES-->', () => notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
   mkdirSync('test-results', { recursive: true })
-  writeFileSync('test-results/GitToolBox.html', app)
+  writeFileSync('test-results/BranchKite.html', app)
 } finally {
   f.clean()
 }

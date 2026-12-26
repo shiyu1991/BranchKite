@@ -375,7 +375,7 @@ export function Trees({ repo, call, task, reload, open, busy, notify, initial, c
                     onClick={() => chat(undefined, true)}
                   />
                   <button
-                    title="仅切换 GitToolBox 面板，不移动聊天"
+                    title="仅切换 BranchKite 面板，不移动聊天"
                     disabled={busy || active.current}
                     onClick={() => open(active.path)}
                   >
