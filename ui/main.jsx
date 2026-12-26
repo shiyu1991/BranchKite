@@ -228,6 +228,8 @@ function Panel() {
       [{ label, ok, ms: Date.now() - at, time: new Date().toLocaleTimeString('zh-CN') }, ...xs].slice(0, 60),
     )
   const [treeStart, startTree] = useState(null)
+  const [unbound, setUnbound] = useState(false)
+  const probe = useRef()
   const [chatRoot, setChatRoot] = useState('')
   const [logScope, scope] = useState('')
   const [quick, setQuick] = useState(false)
@@ -264,10 +266,10 @@ function Panel() {
     }
   }
   function project(error = '') {
-    modal({ kind: 'project', root: live.current.repo?.root, cancel: !!live.current.repo, error })
+    modal({ kind: 'project', root: live.current.repo?.root, cancel: !!live.current.repo || unbound, error })
   }
   function close() {
-    if (!gate.current && repo) modal(null)
+    if (!gate.current && (repo || unbound)) modal(null)
   }
   function setRepo(r, reset = false) {
     update(r)
@@ -308,11 +310,13 @@ function Panel() {
     }
   }
   function open(path) {
+    const marker = !path && !document.hidden ? probe.current : undefined
     return task(
-      '读取本地仓库…',
+      marker ? '正在识别当前项目…' : '读取本地仓库…',
       async () => {
-        const r = await rpc('open', { path })
-        if (r.select) return project()
+        const r = await rpc('open', { path, marker })
+        if (r.select) return setUnbound(true)
+        setUnbound(false)
         modal(null)
         if (!path) setChatRoot(r.root)
         setRepo(r, true)
@@ -391,7 +395,10 @@ function Panel() {
       working('')
       modal({ kind: 'error', error: String(error), cancel: false })
     }
-    connect(() => open(), fail).catch((e) => fail(e.message))
+    connect((marker) => {
+      probe.current = marker
+      open()
+    }, fail).catch((e) => fail(e.message))
     return () => removeEventListener('resize', size)
   }, [])
   useEffect(() => {
@@ -888,13 +895,28 @@ function Panel() {
             )}
           </footer>
         </>
-      ) : (
+      ) : dialog?.kind !== 'project' ? (
         <div class="welcome">
-          <img src={__MARK__} />
-          <h2>GitToolBox</h2>
-          <p>{busy || '选择项目'}</p>
+          <img class={probe.current ? 'gtb-probe-' + probe.current : undefined} alt="GitToolBox" src={__MARK__} />
+          {unbound ? (
+            <>
+              <h2>未获取到当前项目目录</h2>
+              <p>请展开左侧项目栏，确保选中的项目和首页项目名同时可见，再点「重新识别」。也可手动指定目录。</p>
+              <div class="buttons">
+                <button disabled={!!busy} onClick={() => project()}>手动指定目录</button>
+                <button class="primary" disabled={!!busy} onClick={() => open()}>
+                  {busy || '重新识别'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>GitToolBox</h2>
+              <p>{busy || '选择项目'}</p>
+            </>
+          )}
         </div>
-      )}
+      ) : null}
       {flow && repo && (
         <Flow
           collaborate={collaboration}

@@ -5,6 +5,75 @@ import { launch } from './transport.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { draftRoot } from '../plugins/gittoolbox/draft-project.mjs'
+test('Windows 空白页只接受同一面板的唯一可见本机项目', async (t) => {
+  const f = fixture()
+  const db = new DatabaseSync(join(f.dir, 'state_5.sqlite'))
+  t.after(() => {
+    db.close()
+    f.clean()
+  })
+  db.exec('CREATE TABLE projects(id TEXT, name TEXT); CREATE TABLE project_roots(project_id TEXT, path TEXT)')
+  const register = db.prepare('INSERT INTO projects VALUES (?,?)')
+  const addRoot = db.prepare('INSERT INTO project_roots VALUES (?,?)')
+  register.run('one', 'atlas-web')
+  addRoot.run('one', f.cwd)
+  register.run('other', 'previous')
+  addRoot.run('other', join(f.dir, 'other'))
+  const marker = randomUUID()
+  const detect = (name) => draftRoot(f.dir, marker, async (id) => {
+    assert.equal(id, marker)
+    return name
+  })
+  assert.equal(await detect('atlas-web'), f.cwd)
+  assert.equal(await detect(''), '')
+  assert.equal(await detect('previous'), '')
+  assert.equal(await detect('unknown'), '')
+  assert.equal(await draftRoot(f.dir, '', async () => 'atlas-web'), '')
+  register.run('duplicate', 'atlas-web')
+  addRoot.run('duplicate', join(f.dir, 'duplicate'))
+  assert.equal(await detect('atlas-web'), '')
+  db.exec("DELETE FROM projects WHERE id='duplicate'")
+  addRoot.run('one', join(f.dir, 'second-root'))
+  assert.equal(await detect('atlas-web'), '')
+})
+test('空白页只认当前上下文，不能泄露或自动打开其他项目', async (t) => {
+  const f = fixture()
+  const m = await launch(f)
+  const state = new DatabaseSync(join(f.dir, 'state_5.sqlite'))
+  const settings = new DatabaseSync(join(f.dir, '.codex-global-state.sqlite'))
+  t.after(async () => {
+    state.close()
+    settings.close()
+    await m.close()
+    f.clean()
+  })
+  state.exec('CREATE TABLE project_roots(project_id TEXT, path TEXT)')
+  const id = randomUUID(), stale = randomUUID()
+  const add = state.prepare('INSERT INTO project_roots VALUES (?,?)')
+  add.run(stale, join(f.dir, 'gittoolbox'))
+  add.run(id, f.cwd)
+  settings.exec('CREATE TABLE settings(scope TEXT,key TEXT,value TEXT)')
+  settings.prepare("INSERT INTO settings VALUES ('global',?,?)").run(
+    'electron-owner-value:selected-project:test', JSON.stringify({ type: 'local', projectId: stale }),
+  )
+  const open = async (meta = {}, data = {}) => {
+    const start = await m.call('open_gittoolbox', {}, meta)
+    const session = start._meta.gittoolbox.session
+    const result = await m.call('gittoolbox_panel', { session, op: 'open', data }, meta)
+    return result._meta.gittoolbox
+  }
+  assert.deepEqual(await open(), { select: true })
+  assert.deepEqual(await open({ threadId: randomUUID() }), { select: true })
+  assert.equal((await open({ projectId: id })).root, f.cwd)
+  assert.equal((await open({}, { context: { projectId: id } })).root, f.cwd)
+  assert.equal((await open({}, { context: { cwd: f.cwd } })).root, f.cwd)
+  assert.equal((await open({ cwd: f.cwd }, { context: { cwd: f.dir } })).root, f.cwd)
+  add.run(id, join(f.dir, 'second'))
+  assert.deepEqual(await open({ projectId: id }), { select: true })
+  assert.deepEqual(await open({ projectId: randomUUID() }), { select: true })
+  assert.equal((await open({}, { path: f.cwd })).root, f.cwd)
+})
 test('MCP 面板协议与权限边界', async (t) => {
   const f = fixture(),
     m = await launch(f)

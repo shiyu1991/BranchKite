@@ -1,7 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { join, resolve } from 'node:path'
-import { mkdirSync, existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { fixture } from './fixture.mjs'
@@ -87,6 +87,50 @@ try {
   assert.ok(registered, 'No MCP registration')
   const tool = registered.tools.open_gittoolbox
   assert.equal(tool._meta['openai/ui'].entrypoints[0].type, 'thread')
+  // app-server requires an ID even for a transient, unpersisted workspace.
+  await req('project/create', {
+    name: 'atlas-web',
+    roots: [{ path: fixtureRepo.cwd }],
+    idempotencyKey: crypto.randomUUID(),
+  })
+  const transient = await req('thread/start', {
+    cwd: fixtureRepo.cwd,
+    approvalPolicy: 'never',
+    ephemeral: true,
+    sandbox: 'read-only',
+  })
+  const blankCall = (tool, args) =>
+    req('mcpServer/tool/call', { server: 'gittoolbox', threadId: transient.thread.id, tool, arguments: args })
+  const blank = await blankCall('open_gittoolbox', {})
+  const picker = await blankCall('gittoolbox_panel', {
+    session: blank._meta.gittoolbox.session,
+    op: 'open',
+    data: {},
+  })
+  assert.deepEqual(picker._meta.gittoolbox, { select: true })
+  console.log('PASS · transient thread does not reveal an unrelated repository')
+  if (process.platform === 'win32') {
+    // Only the isolated copy gets a simulated accessible project label. Exercise
+    // the real compiler, marker handoff, project lookup and Git repository open.
+    const adapter = join(dirname(entry.transport.args[0]), 'ProjectContext.cs')
+    const original = readFileSync(adapter)
+    const { marker, session } = blank._meta.gittoolbox
+    assert.match(marker, /^[0-9a-f-]{36}$/)
+    assert.notEqual(marker, session)
+    const probe = (value) => blankCall('gittoolbox_panel', { session, op: 'open', data: { marker: value } })
+    try {
+      writeFileSync(adapter, `class ProjectContext {
+        static void Main(string[] args) {
+          if (args.Length == 1 && args[0] == "${marker}") System.Console.Write("atlas-web");
+        }
+      }`)
+      assert.deepEqual((await probe(crypto.randomUUID()))._meta.gittoolbox, { select: true })
+      assert.equal((await probe(marker))._meta.gittoolbox.root, fixtureRepo.cwd)
+      console.log('PASS · simulated Windows selector opens the registered root without a chat')
+    } finally {
+      writeFileSync(adapter, original)
+    }
+  }
   const call = (name, args) =>
     req('mcpServer/tool/call', { server: 'gittoolbox', threadId, tool: name, arguments: args })
   const dbPath = join(home, 'state_5.sqlite')
@@ -161,7 +205,7 @@ try {
   assert.ok((await query('updates.local', {})).current)
   console.log('PASS · task overview, pinned projects and local version detection')
   const diagnosis = await query('diagnose', {})
-  assert.equal(diagnosis.version, '1.1.0')
+  assert.equal(diagnosis.version, '1.1.3')
   assert.equal(diagnosis.manifest, diagnosis.version)
   assert.ok((await query('studio.compare', { from: 'refs/heads/main', to: 'HEAD' })).files.length)
   assert.ok((await query('organize.list', {})).list.length)

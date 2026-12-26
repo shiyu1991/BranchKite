@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.1.0'
+export const version = '1.1.3'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 let session
 export async function connect(ready, fail) {
@@ -11,7 +11,7 @@ export async function connect(ready, fail) {
     const key = result._meta?.gittoolbox?.session
     if (!key) return
     session = key
-    ready()
+    ready(result._meta.gittoolbox.marker)
   }
   app.ontoolcancelled = () => fail('打开面板的操作已取消。')
   await app.connect()
@@ -21,6 +21,11 @@ export async function connect(ready, fail) {
   }, 9000)
 }
 export async function rpc(op, data = {}) {
+  if (op === 'open' && !data.path) {
+    const host = app.getHostContext() ?? {}
+    const { cwd, workspaceRoot, projectId } = host
+    data = { ...data, context: { cwd, workspaceRoot, projectId } }
+  }
   const result = await app.callServerTool(
     { name: 'gittoolbox_panel', arguments: { session, op, data } },
     { timeout: op === 'team.execute' || op.startsWith('updates.') || op === 'team.search' ? 120000 : 65000 },

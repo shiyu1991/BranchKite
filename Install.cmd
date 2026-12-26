@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 pushd "%~dp0" || exit /b 1
-echo GitToolBox for Codex 1.1.0
+echo GitToolBox for Codex 1.1.3
 echo This adds the local marketplace and installs the plugin into Codex.
 where node.exe >nul 2>&1 || goto needs
 where git.exe >nul 2>&1 || goto needs

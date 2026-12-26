@@ -4,6 +4,7 @@ import { launch } from './transport.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 const f = fixture(),
   m = await launch(f)
 const out = process.env.GTB_SCREEN_DIR || 'test-results'
@@ -33,7 +34,10 @@ try {
   page.on('console', (msg) => {
     if (msg.type() === 'error') console.log('Browser:', msg.text().slice(0, 200))
   })
-  await page.exposeFunction('sendRPC', (p) => m.call(p.name, p.arguments))
+  let blankSession
+  await page.exposeFunction('sendRPC', (p) =>
+    m.call(p.name, p.arguments, p.arguments.session === blankSession ? {} : m.meta),
+  )
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -44,6 +48,10 @@ try {
   await page.evaluate(
     ({ html, open }) => {
       const frame = document.querySelector('iframe')
+      window.reopen = (next) => {
+        open = next
+        frame.srcdoc = html
+      }
       const send = (obj) => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...obj }, '*')
       window.changeContext = (params) => send({ method: 'ui/notifications/host-context-changed', params })
       window.dark = () => window.changeContext({ theme: 'dark' })
@@ -330,7 +338,7 @@ try {
   await click('抓取')
   await ui.getByText('已更新远程分支').waitFor()
   await click('设置')
-  await ui.getByText('GitToolBox v1.1.0').waitFor()
+  await ui.getByText('GitToolBox v1.1.3').waitFor()
   await ui.getByText('MCP 服务').waitFor()
   await shot('diagnose8')
   await ui.locator('select').selectOption('15')
@@ -478,6 +486,38 @@ try {
   await click('项目')
   await click('固定当前项目')
   await ui.getByText('取消固定').waitFor()
+  const state = new DatabaseSync(join(f.dir, 'state_5.sqlite'))
+  state.exec('CREATE TABLE IF NOT EXISTS project_roots(project_id TEXT, path TEXT)')
+  state.prepare('INSERT INTO project_roots(project_id,path) VALUES (?,?)').run('project', f.cwd)
+  state.close()
+  const settings = new DatabaseSync(join(f.dir, '.codex-global-state.sqlite'))
+  settings.exec('CREATE TABLE settings(scope TEXT,key TEXT,value TEXT)')
+  settings.prepare('INSERT INTO settings VALUES (?,?,?)').run(
+    'global', 'electron-owner-value:selected-project:test', JSON.stringify({ type: 'local', projectId: 'project' }),
+  )
+  settings.close()
+  const blank = await m.call('open_gittoolbox', {}, {})
+  blankSession = blank._meta.gittoolbox.session
+  await page.evaluate((next) => window.reopen(next), blank)
+  if (process.platform === 'win32') {
+    const { marker } = blank._meta.gittoolbox
+    assert.notEqual(marker, blankSession)
+    await ui.locator('img.gtb-probe-' + marker).waitFor()
+    assert.equal(await ui.locator('body').evaluate((el, key) => el.outerHTML.includes(key), blankSession), false)
+  }
+  await ui.getByText('未获取到当前项目目录').waitFor()
+  assert.ok(!(await ui.locator('body').innerText()).includes('atlas-web'))
+  assert.equal(await ui.getByRole('dialog').count(), 0)
+  await page.setViewportSize({ width: 320, height: 600 })
+  await shot('project-unbound')
+  await click('手动指定目录')
+  assert.equal(await ui.getByRole('dialog').locator('input').inputValue(), '')
+  await click('取消')
+  await context({ cwd: f.cwd })
+  await click('重新识别')
+  await search.waitFor()
+  assert.equal(await ui.locator('.project strong').innerText(), 'atlas-web')
+  console.log('PASS · no unrelated choices on a blank tab, retry uses the host directory')
   assert.deepEqual(errors, [])
   console.log(
     'PASS · Codex theme priority, live variables, branch selection, menu, dialog, diff, Git actions, 3 widths',

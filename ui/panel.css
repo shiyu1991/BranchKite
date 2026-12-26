@@ -557,6 +557,9 @@ footer {
 }
 .welcome {
   height: 100%;
+  overflow: auto;
+  max-width: 390px;
+  margin: auto;
 }
 .welcome img {
   width: 42px;

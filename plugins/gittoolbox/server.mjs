@@ -17,8 +17,9 @@ import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
+import { draftRoot } from './draft-project.mjs'
 
-const version = '1.1.0'
+const version = '1.1.3'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -65,19 +66,28 @@ function codexHome() {
   return process.env.CODEX_HOME || join(homedir(), '.codex')
 }
 function workspace(meta, thread) {
+  if (!meta || typeof meta !== 'object') return ''
   for (const key of ['cwd', 'workspaceRoot', 'codex/cwd']) {
     if (typeof meta[key] === 'string' && meta[key]) return meta[key]
   }
-  // Some hosts only provide a thread id. Read only this workspace path during panel initialization.
-  if (thread && /^[\da-f-]{32,40}$/i.test(thread)) {
+  // Only resolve identifiers supplied for this panel. Global selection may refer to a different window.
+  const project = meta.projectId || meta['codex/projectId']
+  const valid = (id) => typeof id === 'string' && /^[\da-f-]{32,40}$/i.test(id)
+  if (valid(thread) || valid(project)) {
     const location = join(codexHome(), 'state_5.sqlite')
     if (existsSync(location)) {
       let db
       try {
         const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
         db = new DatabaseSync(location, { readOnly: true })
-        const row = db.prepare('SELECT cwd FROM threads WHERE id=? LIMIT 1').get(thread)
-        if (row?.cwd) return row.cwd
+        if (valid(thread)) {
+          const row = db.prepare('SELECT cwd FROM threads WHERE id=? LIMIT 1').get(thread)
+          if (row?.cwd) return row.cwd
+        }
+        if (valid(project)) {
+          const roots = db.prepare('SELECT path FROM project_roots WHERE project_id=? LIMIT 2').all(project)
+          if (roots.length === 1) return roots[0].path
+        }
       } catch {
         /* manual selection is always available */
       } finally {
@@ -89,15 +99,17 @@ function workspace(meta, thread) {
 }
 const response = (value) => ({ content: [], _meta: { gittoolbox: value } })
 async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
-  const thread = meta.threadId || meta['codex/threadId'] || ''
+  const thread = meta.threadId || meta['codex/threadId'] || meta.thread_id || ''
   if (name === 'open_gittoolbox') {
     const session = randomUUID()
     const suggested = workspace(meta, thread)
+    // This public window marker is never the private session key.
+    const marker = !suggested && process.platform === 'win32' ? randomUUID() : undefined
     if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
-    sessions.set(session, { thread, suggested })
+    sessions.set(session, { thread, suggested, marker })
     return {
       content: [{ type: 'text', text: 'GitToolBox 已打开，请在面板中检查仓库和操作。' }],
-      _meta: { gittoolbox: { session } },
+      _meta: { gittoolbox: { session, marker } },
     }
   }
   const slot = sessions.get(a.session)
@@ -105,9 +117,12 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     throw Error('会话失效，请重新打开 GitToolBox。')
   const data = a.data || {}
   if (a.op === 'open') {
-    const path = data.path || slot.suggested
+    let path = data.path || workspace(meta, thread) || slot.suggested || workspace(data.context)
+    const detect = !path && slot.marker && data.marker === slot.marker
+    if (detect) path = await draftRoot(codexHome(), slot.marker)
     if (!path) return response({ select: true })
     const root = await rootOf(path)
+    if (detect && root !== path) return response({ select: true })
     const repo = new Repository(root)
     const initial = await repo.state()
     slot.repo = repo
