@@ -1,4 +1,4 @@
-# GitToolBox
+# BranchKite
 
 面向 Codex 会话侧栏的独立 Git 面板。主代码目录为 plugins/gittoolbox，Preact 来源在 ui。使用随包的 Skill 解释操作，避免在模型端复现面板私有 API。
 

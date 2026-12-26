@@ -153,7 +153,11 @@ test('从隔离标签安装包校验下载与过期保护', async (t) => {
     git: async (...args) =>
       execFileSync(
         'git',
-        args.map((a) => (a.startsWith('https://') ? mirror : a)),
+        args.map((a) => {
+          if (!a.startsWith('https://')) return a
+          assert.equal(a, 'https://github.com/shiyu1991/BranchKite.git')
+          return mirror
+        }),
         { encoding: 'utf8', cwd: f.dir, env: { ...process.env, GIT_ALLOW_PROTOCOL: 'file' } },
       ),
   }

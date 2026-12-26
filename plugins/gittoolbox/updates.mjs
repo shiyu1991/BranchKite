@@ -6,7 +6,7 @@ import { readFile, readdir, mkdir, mkdtemp, rename, lstat, writeFile, rm } from 
 import { randomUUID, createHash } from 'node:crypto'
 import { cliPath } from './draft.mjs'
 import { check } from './policy.mjs'
-const origin = 'https://github.com/shiyu1991/gittoolbox.git'
+const origin = 'https://github.com/shiyu1991/BranchKite.git'
 const exec = promisify(execFile)
 const valid = (v) => /^v\d+\.\d+\.\d+$/.test(v)
 const newest = (a, b) => b.localeCompare(a, 'en', { numeric: true })

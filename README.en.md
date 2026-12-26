@@ -12,6 +12,8 @@
 
 ## Get started
 
+**[Download for Windows](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-windows.zip)** · [Download offline demo](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-demo.html) · [Release notes and checksums](https://github.com/shiyu1991/BranchKite/releases/tag/v1.1.4)
+
 **Try the offline demo.** Open `BranchKite.html` from the Windows package in a browser. It uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
 
 **Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.

@@ -12,6 +12,8 @@
 
 ## 从哪里开始
 
+**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-windows.zip)** · [下载离线演示](https://github.com/shiyu1991/BranchKite/releases/download/v1.1.4/BranchKite-v1.1.4-demo.html) · [版本与校验值](https://github.com/shiyu1991/BranchKite/releases/tag/v1.1.4)
+
 **先试用**　安装包中的 `BranchKite.html` 可以直接用浏览器打开。它只使用内置样例，提交、协作和 AI 回复均为模拟，关闭页面不会影响你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
 
 **安装插件**　准备好 Node.js 22.13+、Git 2.38+、Codex CLI 和支持 MCP Apps 面板的 Codex 桌面端。
