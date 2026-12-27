@@ -24,12 +24,12 @@ The plugin ID, local settings and snapshot locations are unchanged.
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| `BranchKite-v1.2.0-windows.zip` | 解压后运行 `Install.cmd`，含离线演示。 / Extract and run `Install.cmd`. Includes the demo. |
-| `BranchKite-v1.2.0-demo.html` | 浏览器直接打开，使用内置样例。 / Open in a browser to try the sample project. |
+| `BranchKite-windows.zip` | 解压后运行 `Install.cmd`，含离线演示。 / Extract and run `Install.cmd`. Includes the demo. |
+| `BranchKite-demo.html` | 浏览器直接打开，使用内置样例。 / Open in a browser to try the sample project. |
 | `SHA256SUMS.txt` | 对照下载文件的 SHA-256 摘要。 / Compare the SHA-256 values with your downloads. |
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\BranchKite-v1.2.0-windows.zip
+Get-FileHash -Algorithm SHA256 .\BranchKite-windows.zip
 ```
 
 首次打开面板默认抓取远程。空白项目识别依赖 Windows 商店版 Codex 的界面结构。项目同名、根目录不唯一或控件不可见时，请核对后手动指定路径。

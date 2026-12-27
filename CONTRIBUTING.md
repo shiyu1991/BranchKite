@@ -37,6 +37,10 @@ Edit the UI in `ui/` and the plugin in `plugins/gittoolbox/`. Rebuild and includ
 
 Open `test-results/BranchKite.html` after building the demo. To refresh screenshots and the animated walkthrough, install FFmpeg and run `npm.cmd run docs:media`. After building and testing the plugin and demo, run `npm.cmd run package:windows` on Windows to create the ZIP, offline demo and checksums in `dist/`.
 
+发布正式版时，先将 `dist/` 中的 `BranchKite-windows.zip`、`BranchKite-demo.html` 和 `SHA256SUMS.txt` 原名上传到 Release 草稿，核对附件后再发布为最新版本。两份 README 使用 GitHub 的 `releases/latest` 链接，无需逐版修改。
+
+Upload `BranchKite-windows.zip`, `BranchKite-demo.html` and `SHA256SUMS.txt` from `dist/` to the draft release without renaming them. Verify the assets before publishing it as the latest stable release. Both READMEs use GitHub’s `releases/latest` links and need no version edits.
+
 ## 提交改动 / Pull requests
 
 说明原问题、复现条件、验证结果和仍未覆盖的场景。界面改动请附使用样例数据的截图。提交前检查作者邮箱和截图内容。请勿提交本机配置、私有项目路径、真实对话、令牌或个人日志。

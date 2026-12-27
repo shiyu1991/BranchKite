@@ -4,7 +4,7 @@
 
 **BranchKite** 把 Git 分支、提交记录和工作树放进 Codex 桌面端的右侧面板。可以一边与 Codex 协作，一边检查它改了哪些行、选择要提交的内容，或比较两个并行任务的工作树。
 
-**Windows · v1.2.0 · 简体中文 / English**　独立开发，原名 GitToolBox。与 OpenAI、JetBrains 及其平台上的同名第三方插件无隶属关系。
+**Windows · 简体中文 / English**　独立开发，原名 GitToolBox。与 OpenAI、JetBrains 及其平台上的同名第三方插件无隶属关系。
 
 ![在样例仓库中浏览日志、打开文件差异、勾选文件并预览提交](docs/media/tour.gif)
 
@@ -12,11 +12,11 @@
 
 ## 从哪里开始
 
-**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/download/v1.2.0/BranchKite-v1.2.0-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKite/releases/download/v1.2.0/BranchKite-v1.2.0-demo.html)** · [v1.2.0 版本说明](https://github.com/shiyu1991/BranchKite/releases/tag/v1.2.0)
+**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKite/releases/latest)
 
 **界面语言**　默认跟随 Codex。打开右上角「设置 → 界面语言」，可选「跟随 Codex」、简体中文或 English。切换立即生效，自动保存在本机。宿主未提供可识别的语言时，面板会参考浏览器语言，仍无法匹配时使用英文。提交原文、文件名和用户输入保持不变。
 
-**先试用**　用浏览器打开单独下载的 `BranchKite-v1.2.0-demo.html` 或安装包中的 `BranchKite.html`。演示只使用内置样例，提交、协作和 AI 回复均为模拟，不会修改你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
+**先试用**　用浏览器打开单独下载的 `BranchKite-demo.html` 或安装包中的 `BranchKite.html`。演示只使用内置样例，提交、协作和 AI 回复均为模拟，不会修改你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
 
 **安装插件**　准备好 Node.js 22.13+、Git 2.38+、Codex CLI 和支持 MCP Apps 面板的 Codex 桌面端。
 
@@ -57,6 +57,6 @@
 - GitHub / GitLab 协作支持 PR、MR、议题、代码审查和流水线。连接项目后才读取平台数据。AI 起草和审查会在确认后调用本机 Codex CLI，可能消耗账号额度。
 - 兼容旧版的插件标识为 `gittoolbox@gittoolbox-local`，随包技能为 `$gittoolbox:gittoolbox`。现有用户不需要修改仓库配置或迁移快照。
 
-[完整使用手册](docs/guide.zh-CN.md) · [版本说明](docs/release-notes.md) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
+[完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKite/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
 BranchKite 源码采用 [MIT 许可证](LICENSE)。

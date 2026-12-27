@@ -14,9 +14,20 @@ const manifest = JSON.parse(read(plugin + 'plugin.json'))
 assert.equal(manifest.version, version)
 assert.equal(manifest.name, 'gittoolbox')
 assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, version)
-for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs', 'README.md', 'README.en.md',
+for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs',
   plugin + 'panel.html', 'docs/release-notes.md', 'test-results/BranchKite.html']) {
   assert.ok(read(file).includes(version), file + ' does not include ' + version)
+}
+// GitHub resolves the release tag, but the asset names must stay the same.
+const archive = 'BranchKite-windows.zip'
+const demo = 'BranchKite-demo.html'
+const latest = 'https://github.com/shiyu1991/BranchKite/releases/latest'
+for (const file of ['README.md', 'README.en.md']) {
+  const text = read(file)
+  for (const url of [latest, latest + '/download/' + archive, latest + '/download/' + demo]) {
+    assert.ok(text.includes('](' + url + ')'), file + ' is missing ' + url)
+  }
+  assert.doesNotMatch(text, /\/releases\/(?:download|tag)\/v\d|BranchKite-v\d/, file + ' pins a release')
 }
 assert.equal(read(plugin + 'LICENSE'), read('LICENSE'), 'Run npm run build before packaging')
 const offline = read('test-results/BranchKite.html')
@@ -41,12 +52,9 @@ const files = [
     'ProjectContext.cs', 'skills/gittoolbox/SKILL.md', 'skills/gittoolbox/agents/openai.yaml',
   ].map((file) => plugin + file),
 ]
-const prefix = 'BranchKite-v' + version
 const out = resolve('dist')
 mkdirSync(out, { recursive: true })
 const stage = mkdtempSync(resolve('test-results', 'package-'))
-const archive = prefix + '-windows.zip'
-const demo = prefix + '-demo.html'
 const tar = (args) => execFileSync('tar.exe', args, { cwd: stage, encoding: 'utf8', windowsHide: true })
 try {
   for (const file of files) {

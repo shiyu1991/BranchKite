@@ -4,7 +4,7 @@
 
 **BranchKite** puts Git branches, history, and worktrees beside your Codex conversation. Inspect a change while you work, choose the lines to commit, or compare two worktrees before combining parallel tasks.
 
-**Windows · v1.2.0 · English and Simplified Chinese**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
+**Windows · English and Simplified Chinese**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
 
 ![Open history, inspect a file diff, select a change and preview a commit in a sample repository](docs/media/tour-en.gif)
 
@@ -12,11 +12,11 @@
 
 ## Get started
 
-**[Download the Windows package](https://github.com/shiyu1991/BranchKite/releases/download/v1.2.0/BranchKite-v1.2.0-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKite/releases/download/v1.2.0/BranchKite-v1.2.0-demo.html)** · [v1.2.0 release notes](https://github.com/shiyu1991/BranchKite/releases/tag/v1.2.0)
+**[Download the Windows package](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKite/releases/latest)
 
 **Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
-**Try the offline demo.** In a browser, open the standalone `BranchKite-v1.2.0-demo.html` or `BranchKite.html` from the Windows package. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
+**Try the offline demo.** In a browser, open the standalone `BranchKite-demo.html` or `BranchKite.html` from the Windows package. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
 
 **Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.
 
@@ -61,6 +61,6 @@ In **Commit**, select the changes to include and choose **Generate message** bes
 - Connect a GitHub or GitLab project to work with pull requests, merge requests, issues, reviews, and pipelines. AI drafts and reviews call the local Codex CLI after confirmation and can consume account quota.
 - The plugin ID remains `gittoolbox@gittoolbox-local` and the bundled skill remains `$gittoolbox:gittoolbox`. Existing users can keep their repository settings and snapshots.
 
-[Release notes](docs/release-notes.md) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
+[Release notes](https://github.com/shiyu1991/BranchKite/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
 BranchKite is licensed under the [MIT License](LICENSE).
