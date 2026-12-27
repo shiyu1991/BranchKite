@@ -41,6 +41,8 @@ jobs:
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '1CED3037C27AB68BD7E53E7EF5801293FEA743EC7474B6318D2788C8D0BBF9A2') {
             throw 'Unexpected Codex executable'
           }
+          # The MCP subprocess may receive PATH without the parent CLI's CODEX_EXE.
+          Split-Path -Parent $exe | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
           $homeDir = New-Item -ItemType Directory -Force -Path 'test-results/codex-home'
           @(
             "CODEX_EXE=$exe"
@@ -58,7 +60,9 @@ jobs:
       - name: Test the panel in Chromium
         run: npm.cmd run test:ui
       - name: Verify plugin and skill discovery in Codex
-        run: node test/codex.mjs
+        run: |
+          if ((Get-Command codex.exe).Source -ne $env:CODEX_EXE) { throw 'Unexpected Codex on PATH' }
+          node test/codex.mjs
       - name: Build offline demo
         run: npm.cmd run demo
       - name: Test offline demo in both languages
