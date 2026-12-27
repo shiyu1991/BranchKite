@@ -1,5 +1,8 @@
 // Chinese source messages are the stable lookup keys. Values are English UI copy.
 export default {
+  "面板与插件版本不匹配。请重新安装完整的 BranchKite 安装包并重启 Codex。": "Panel and plugin versions do not match. Reinstall the complete BranchKite package and restart Codex.",
+  "面板版本已变化，请关闭并重新打开 BranchKite。": "The panel version has changed. Close and reopen BranchKite.",
+  "1.2.2 · 升级时校验面板版本和文件内容，自动恢复与本地安装源匹配的界面。": "1.2.2 · Verify the panel version and contents on upgrade and recover the matching UI from the local installation.",
   "语言设置自动保存": "Language changes are saved automatically",
   "待处理 Issue · 第 {0} 页": "Open issues · Page {0}",
   "按提交人筛选": "Filter by author",

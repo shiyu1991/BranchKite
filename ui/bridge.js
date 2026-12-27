@@ -2,7 +2,7 @@ import { tr, locale, followLocale } from './i18n.js'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.2.1'
+export const version = '1.2.2'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
 function projectContext(host = {}) {
@@ -62,7 +62,7 @@ export async function connect(ready, fail) {
 }
 async function request(session, op, data) {
   const result = await app.callServerTool(
-    { name: 'gittoolbox_panel', arguments: { session, op, data: { ...data, uiLocale: locale() } } },
+    { name: 'gittoolbox_panel', arguments: { session, op, data: { ...data, uiLocale: locale(), uiVersion: version } } },
     { timeout: op === 'team.execute' || op.startsWith('updates.') || op === 'team.search' ? 120000 : 65000 },
   )
   if (result.isError || !result._meta?.gittoolbox)

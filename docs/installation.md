@@ -29,8 +29,10 @@ codex --version
 Alternatively, run these commands in the extracted directory. The legacy identifier is intentional.
 
 ```powershell
+node plugins/gittoolbox/panel.mjs --source
 codex plugin marketplace add (Get-Location).Path
 codex plugin add gittoolbox@gittoolbox-local
+node plugins/gittoolbox/panel.mjs --installed
 codex plugin list --marketplace gittoolbox-local
 ```
 
@@ -44,6 +46,10 @@ codex plugin list --marketplace gittoolbox-local
 | 分支不全 / Missing branches | 点云朵查询服务器，确认权限和抓取范围。 / Use the cloud button to query the server. Check permissions and fetch refspecs. |
 
 ## 升级和卸载 / Upgrade and uninstall
+
+升级后重新打开面板。若缓存的面板文件与清单不符，BranchKite 会从已注册的本地安装目录恢复匹配的文件。若提示版本不匹配，请完整解压同一版本的安装包并运行 `Install.cmd`，不要单独复制文件。已打开的会话仍使用旧服务时，待任务完成后重启 Codex。
+
+Reopen the panel after an upgrade. If the cached panel fails validation, BranchKite checks the registered local installation for a matching copy. If a mismatch persists, extract the full package and run `Install.cmd`. Restart Codex after active tasks finish if an open session still uses the old service.
 
 同一路径升级时，先保留一份完整旧目录，更新文件后重新运行安装程序。切换目录时先记录原路径，在任务完成后用以下命令移除旧注册，再从新目录安装。回退时从保留的旧目录重新安装。
 

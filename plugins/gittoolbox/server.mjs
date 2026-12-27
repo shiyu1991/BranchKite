@@ -19,9 +19,11 @@ import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
+import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.2.1'
-const uri = 'ui://gittoolbox/branches-' + version + '.html'
+const version = '1.2.2'
+const build = panelBuild(import.meta.dirname, version)
+const uri = 'ui://gittoolbox/branches-' + version + '-' + build.digest + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
   mimeType: 'image/svg+xml',
@@ -150,7 +152,9 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   const slot = sessions.get(a.session)
   if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
     throw Error(tr('会话失效，请重新打开 BranchKite。'))
-  const { uiLocale, ...data } = a.data || {}
+  const { uiLocale, uiVersion, ...data } = a.data || {}
+  if (uiVersion != null && uiVersion !== version)
+    throw Error(tr('面板版本已变化，请关闭并重新打开 BranchKite。'))
   const epoch = data.epoch ?? 0
   if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error(tr('旧项目请求已失效。'))
   if (a.op === 'open') return openRepository(slot, meta, data, epoch)
@@ -271,7 +275,7 @@ async function dispatch(method, p) {
       return { resourceTemplates: [] }
     case 'resources/read': {
       if (p.uri !== uri) throw Error(tr('资源不存在。'))
-      const text = readFileSync(new URL('panel.html', import.meta.url), 'utf8')
+      const text = await servePanel(import.meta.dirname, codexHome(), build)
       return {
         contents: [
           {

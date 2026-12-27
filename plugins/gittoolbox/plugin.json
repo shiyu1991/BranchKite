@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "gittoolbox",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "BranchKite brings Git branches, commit history and worktrees into the Codex side panel.",
   "extensions": {
     "com.openai": {
@@ -23,6 +23,9 @@
         "composerIcon": "./mark.svg",
         "logo": "./mark.svg"
       }
+    },
+    "org.branchkite.build": {
+      "panelSha256": "0e75c849dfe7bfd8f7af38778eb5c14956cdd7e9a59be56464c692b9ea8034be"
     }
   }
 }

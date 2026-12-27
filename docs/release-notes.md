@@ -1,22 +1,18 @@
-# BranchKite v1.2.1 · Windows
+# BranchKite v1.2.2 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 中英文首页的下载链接会自动指向最新正式版。安装包与离线演示使用固定文件名，均可通过 `SHA256SUMS.txt` 校验。
-- 推送稳定版本标签后，GitHub Actions 自动验证 Git 操作、面板界面、Codex 插件识别和中英文离线演示。测试通过后才会打包，上传的附件校验通过后才会公开发布。
-- 离线演示从项目清单读取版本号，避免升级后仍显示旧版本。
-
-插件标识沿用 `gittoolbox@gittoolbox-local`，保留原有设置和本地快照路径。
+- 修复升级后显示旧版面板的问题。构建过程在界面准备好后才写入新版清单，安装及更新会核对界面版本和文件摘要。
+- 打开面板时若缓存不完整，插件会从已注册的本地安装目录恢复匹配的界面。若没有匹配文件，会提示重新安装。
+- 升级后请重新打开面板。已在运行的旧服务如未刷新，请在任务结束后重启 Codex。
 
 ## Changes
 
-- Both READMEs now link directly to the latest stable downloads. The Windows package and offline demo have fixed filenames and matching entries in `SHA256SUMS.txt`.
-- Stable tags trigger GitHub Actions tests for Git operations, the panel, Codex plugin discovery and the bilingual demo. Packaging starts after the tests pass. GitHub publishes the release after verifying the uploaded files.
-- The offline demo reads the version from the project manifest so it stays in sync with the plugin.
-
-The plugin ID, local settings and snapshot locations are unchanged.
+- The build publishes the versioned manifest after the panel is ready. Installation and updates verify the panel version and file digest.
+- When the cached panel is missing or out of date, BranchKite restores a matching copy from the registered local installation. If no copy matches, the panel requests a reinstall.
+- Reopen the panel after upgrading. If the previous service is still running, restart Codex after active tasks finish.
 
 ## 文件选择 / Downloads
 

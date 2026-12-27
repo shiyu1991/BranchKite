@@ -1,7 +1,31 @@
 import { build } from 'esbuild'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+import pkg from '../package.json' with { type: 'json' }
+import { panelDigest, versionMarker } from '../plugins/gittoolbox/panel.mjs'
 import path from 'node:path'
 const out = 'plugins/gittoolbox/'
+const { version } = pkg
+const manifest = JSON.parse(readFileSync(out + 'plugin.json', 'utf8'))
+assert.match(version, /^\d+\.\d+\.\d+$/)
+for (const file of ['ui/bridge.js', out + 'server.mjs']) {
+  const declared = readFileSync(file, 'utf8').match(/^(?:export )?const version = '([^']+)'/m)
+  assert.equal(declared?.[1], version, file + ' version must match package.json')
+}
+function publish(file, contents) {
+  const target = path.resolve(out, file)
+  if (existsSync(target) && readFileSync(target).equals(Buffer.from(contents))) return
+  // Stage outside the plugin so Codex cannot copy an unfinished file.
+  const tmp = path.resolve(out, '..', '.' + file + '.' + randomUUID())
+  writeFileSync(tmp, contents, { flag: 'wx' })
+  try {
+    renameSync(tmp, target)
+  } catch (error) {
+    unlinkSync(tmp)
+    throw error
+  }
+}
 const mark = 'data:image/svg+xml;base64,' + readFileSync(out + 'mark.svg').toString('base64')
 const bundle = await build({
   entryPoints: ['ui/main.jsx'],
@@ -31,12 +55,12 @@ const css = [
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n')
 const html =
-  '<!doctype html><html lang="und"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BranchKite</title><style>' +
+  '<!doctype html><html lang="und"><head><meta charset="utf-8">' + versionMarker(version) +
+  '<meta name="viewport" content="width=device-width,initial-scale=1"><title>BranchKite</title><style>' +
   css +
   '</style></head><body><div id="app"></div><script>' +
   js +
   '</script></body></html>'
-writeFileSync(out + 'panel.html', html)
 const packages = new Set()
 for (const input of Object.keys(bundle.metafile.inputs)) {
   const match = input.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)
@@ -56,6 +80,11 @@ const licenses = [...packages].map((name) => {
   if (!file) throw Error('License not found: ' + name)
   return name + '\n\n' + readFileSync(path.join(folder, file), 'utf8')
 })
-writeFileSync(out + 'THIRD-PARTY-NOTICES.txt', licenses.join('\n\n----------------\n\n'))
-writeFileSync(out + 'LICENSE', readFileSync('LICENSE'))
+publish('THIRD-PARTY-NOTICES.txt', licenses.join('\n\n----------------\n\n'))
+publish('LICENSE', readFileSync('LICENSE'))
+publish('panel.html', html)
+// Changing the manifest version can immediately trigger a Codex cache refresh.
+manifest.version = version
+manifest.extensions['org.branchkite.build'] = { panelSha256: panelDigest(html) }
+publish('plugin.json', JSON.stringify(manifest, null, 2) + '\n')
 console.log('BranchKite UI', Buffer.byteLength(html), 'bytes', ...packages)

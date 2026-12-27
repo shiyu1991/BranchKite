@@ -1,6 +1,6 @@
 {
   "name": "gittoolbox-local",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/release.test.mjs test/language.test.mjs test/maintenance.test.mjs test/tasks.test.mjs test/team.test.mjs test/studio.test.mjs test/flow.test.mjs test/worktrees.test.mjs test/log.test.mjs test/commit.test.mjs test/branches.test.mjs test/git.test.mjs test/mcp.test.mjs",
+    "test": "node --test test/panel.test.mjs test/release.test.mjs test/language.test.mjs test/maintenance.test.mjs test/tasks.test.mjs test/team.test.mjs test/studio.test.mjs test/flow.test.mjs test/worktrees.test.mjs test/log.test.mjs test/commit.test.mjs test/branches.test.mjs test/git.test.mjs test/mcp.test.mjs",
     "test:ui": "node test/host.mjs",
     "demo": "node scripts/demo.mjs",
     "docs:media": "node scripts/media.mjs",

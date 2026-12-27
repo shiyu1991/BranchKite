@@ -7,6 +7,7 @@ import { readFile, readdir, mkdir, mkdtemp, rename, lstat, writeFile, rm } from 
 import { randomUUID, createHash } from 'node:crypto'
 import { cliPath } from './draft.mjs'
 import { check } from './policy.mjs'
+import { needsPanelBuild, panelBuild, readPanel, verifyInstalledPanel } from './panel.mjs'
 const origin = 'https://github.com/shiyu1991/BranchKite.git'
 const exec = promisify(execFile)
 const valid = (v) => /^v\d+\.\d+\.\d+$/.test(v)
@@ -57,9 +58,14 @@ async function validate(root, version) {
   )
   for (const name of ['server.mjs', 'panel.html', 'mcp.json'])
     check((await lstat(join(dir, name))).isFile(), tr('缺少安装文件'))
+  // Releases through 1.2.1 have no panel fingerprint. Keep rollback to them available.
+  if (needsPanelBuild(config.version)) {
+    check((await lstat(join(dir, 'panel.mjs'))).isFile(), tr('缺少安装文件'))
+    readPanel(dir, panelBuild(dir, config.version))
+  }
   return digest.digest('hex')
 }
-export async function switchMarket(cli, old, target) {
+export async function switchMarket(cli, old, target, verify) {
   async function add(root) {
     await cli('marketplace', 'add', root)
     await cli('add', id)
@@ -68,6 +74,7 @@ export async function switchMarket(cli, old, target) {
   try {
     await cli('marketplace', 'remove', market)
     await add(target)
+    await verify?.()
   } catch {
     try {
       await cli('marketplace', 'remove', market).catch(() => {})
@@ -132,7 +139,12 @@ export async function updates(repo, home, op, d, service = tools(home)) {
         const saved = [{ path: root, version: current }, ...previous.filter((item) => item?.path !== root)]
         await writeFile(join(folder, 'previous.json'), JSON.stringify(saved))
       }
-      await switchMarket(cli, root, p.path)
+      const dir = join(p.path, 'plugins', 'gittoolbox')
+      const build = needsPanelBuild(p.version.slice(1))
+        ? panelBuild(dir, p.version.slice(1)) : null
+      await switchMarket(cli, root, p.path, () => {
+        if (build) verifyInstalledPanel(dir, home, build)
+      })
       return { ok: true }
     })
   if (op === 'preview') {

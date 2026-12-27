@@ -122,6 +122,14 @@ test('升级失败恢复旧市场', async () => {
   assert.deepEqual(calls.at(-2), ['marketplace', 'add', 'previous'])
   assert.equal(calls.at(-1)[0], 'add')
 })
+test('面板校验失败时不能报告安装成功，恢复原市场', async () => {
+  const { switchMarket } = await import('../plugins/gittoolbox/updates.mjs')
+  const calls = []
+  await assert.rejects(switchMarket(async (...args) => calls.push(args), 'previous', 'target', () => {
+    throw Error('stale panel')
+  }), /回退/)
+  assert.deepEqual(calls.at(-2), ['marketplace', 'add', 'previous'])
+})
 test('从隔离标签安装包校验下载与过期保护', async (t) => {
   const { updates } = await import('../plugins/gittoolbox/updates.mjs')
   const { execFileSync } = await import('node:child_process')

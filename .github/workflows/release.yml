@@ -55,6 +55,10 @@ jobs:
           ) | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
       - name: Build panel
         run: npm.cmd run build
+      - name: Verify the tag contains the exact built panel and manifest
+        run: |
+          git diff --quiet HEAD -- plugins/gittoolbox/panel.html plugins/gittoolbox/plugin.json
+          if ($LASTEXITCODE -ne 0) { throw 'Run npm run build and commit the panel and plugin manifest together.' }
       - name: Test Git workflows, localization and release safeguards
         run: npm.cmd test
       - name: Test the panel in Chromium

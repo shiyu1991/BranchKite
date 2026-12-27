@@ -6,6 +6,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { checkPrivacy } from './release.mjs'
+import { panelBuild, readPanel } from '../plugins/gittoolbox/panel.mjs'
 
 const read = (file) => readFileSync(file, 'utf8')
 const { version } = JSON.parse(read('package.json'))
@@ -32,13 +33,13 @@ for (const file of ['README.md', 'README.en.md']) {
 }
 assert.equal(read(plugin + 'LICENSE'), read('LICENSE'), 'Run npm run build before packaging')
 const offline = read('test-results/BranchKite.html')
-const encodedPanel = JSON.stringify(read(plugin + 'panel.html')).replaceAll('<', '\\u003c')
+const encodedPanel = JSON.stringify(readPanel(plugin, panelBuild(plugin, version))).replaceAll('<', '\\u003c')
 assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Rebuild the offline demo')
 
 // Do not collect arbitrary files from the local marketplace or the developer's checkout.
 const modules = [
   'en', 'messages', 'i18n', 'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
-  'log', 'navigator', 'operations', 'organize', 'policy', 'refs', 'safety', 'sequence',
+  'log', 'navigator', 'operations', 'organize', 'panel', 'policy', 'refs', 'safety', 'sequence',
   'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'updates', 'worktrees',
 ]
 const files = [
@@ -66,6 +67,8 @@ try {
     mkdirSync(dirname(target), { recursive: true })
     copyFileSync(source, target)
   }
+  const staged = join(stage, 'BranchKite', plugin)
+  assert.equal(readPanel(staged, panelBuild(staged, version)), read(plugin + 'panel.html'))
   tar(['-a', '-cf', archive, 'BranchKite'])
   const contents = tar(['-tf', archive]).split(/\r?\n/).filter((name) => name && !name.endsWith('/'))
   assert.deepEqual(contents.sort(), files.map((file) => 'BranchKite/' + file).sort())

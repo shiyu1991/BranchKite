@@ -23,7 +23,7 @@ To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 v
 **Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.
 
 1. Extract the entire Windows bundle or source archive to a permanent folder. Keep both `.agents` and `plugins`.
-2. Run `Install.cmd`. The UI is bundled, so installing the plugin does not require npm dependencies.
+2. Run `Install.cmd`. The installer checks the bundled UI and the local cache. No npm dependencies are required. Reopen the panel after an upgrade.
 3. Open a trusted local Git project in Codex. Click **＋** in the right panel, then choose **BranchKite** on the new tab. Check the repository and branch in the upper left before making changes.
 
 If a new conversation has no directory yet, the Windows Store build can match the selected sidebar project to the project name on the home screen. Keep both visible. If names or roots are ambiguous, verify the directory manually. See [installation and troubleshooting](docs/installation.md).

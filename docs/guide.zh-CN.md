@@ -1,4 +1,4 @@
-# BranchKite for Codex · 1.2.1
+# BranchKite for Codex · 1.2.2
 
 [返回项目首页](../README.md) · [English](../README.en.md) · [安装与排错](installation.md)
 

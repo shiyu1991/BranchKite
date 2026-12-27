@@ -30,6 +30,13 @@ try {
   console.log(cli('plugin', 'add', 'gittoolbox@gittoolbox-local').split('\n')[0])
   const entry = JSON.parse(cli('mcp', 'list', '--json')).find((x) => x.name === 'gittoolbox')
   assert.ok(entry?.enabled && entry.transport.args[0].startsWith(home))
+  const installed = join(home, 'plugins', 'cache', 'gittoolbox-local', 'gittoolbox', pkg.version)
+  assert.equal(resolve(entry.transport.args[0]), join(installed, 'server.mjs'))
+  const cachedPanel = join(installed, 'panel.html')
+  const expectedPanel = readFileSync(join(root, 'plugins', 'gittoolbox', 'panel.html'), 'utf8')
+  assert.ok(readFileSync(cachedPanel, 'utf8') === expectedPanel, 'Installed panel differs from source')
+  // Simulate a client which cached the old UI while its marketplace was being updated.
+  writeFileSync(cachedPanel, '<!doctype html><title>BranchKite stale panel</title>')
   server = spawn(codex, ['app-server', '--stdio'], { ...opts, stdio: ['pipe', 'pipe', 'pipe'] })
   const requests = new Map()
   let seq = 0
@@ -157,7 +164,9 @@ try {
     uri: tool._meta.ui.resourceUri,
     threadId,
   })
-  assert.ok(html.contents[0].text.includes('BranchKite'))
+  assert.ok(html.contents[0].text === expectedPanel, 'Codex served stale HTML from the new plugin cache')
+  assert.ok(readFileSync(cachedPanel, 'utf8') === expectedPanel, 'The stale cached file was not repaired')
+  console.log('PASS · stale cached UI recovered from the matching marketplace build')
   console.log(
     'PASS · actual Codex app-server discovered the thread entry and loaded',
     html.contents[0].text.length,
