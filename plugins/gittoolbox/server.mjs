@@ -20,7 +20,7 @@ import { homedir } from 'node:os'
 import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 
-const version = '1.2.0'
+const version = '1.2.1'
 const uri = 'ui://gittoolbox/branches-' + version + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),

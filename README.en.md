@@ -14,6 +14,8 @@
 
 **[Download the Windows package](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKite/releases/latest)
 
+To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 value with the entry for that file in [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKite/releases/latest/download/SHA256SUMS.txt).
+
 **Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
 **Try the offline demo.** In a browser, open the standalone `BranchKite-demo.html` or `BranchKite.html` from the Windows package. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).

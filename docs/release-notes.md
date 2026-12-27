@@ -1,22 +1,20 @@
-# BranchKite v1.2.0 · Windows
+# BranchKite v1.2.1 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 新增简体中文与英文界面。默认跟随 Codex，在「设置 → 界面语言」可以随时切换并自动保存。面板会保留勾选的文件、正在编辑的草稿和 Git 原文。
-- 提交信息草稿、审查与分析默认使用面板语言。生成提交信息时可指定语言，发送给模型和提交到 Git 分别确认。
-- 分支历史与日志支持直接按「我」、姓名或邮箱筛选，支持多选作者。分栏可拖动调整，双击分隔线复位。
-- 抓取显示进度，拉取与推送并排显示。分支和工作树操作更紧凑，操作记录在弹窗内滚动。
+- 中英文首页的下载链接会自动指向最新正式版。安装包与离线演示使用固定文件名，均可通过 `SHA256SUMS.txt` 校验。
+- 推送稳定版本标签后，GitHub Actions 自动验证 Git 操作、面板界面、Codex 插件识别和中英文离线演示。测试通过后才会打包，上传的附件校验通过后才会公开发布。
+- 离线演示从项目清单读取版本号，避免升级后仍显示旧版本。
 
 插件标识沿用 `gittoolbox@gittoolbox-local`，保留原有设置和本地快照路径。
 
 ## Changes
 
-- The new Simplified Chinese and English interface follows Codex by default. Switch instantly in **Settings → Display language**. Selected files, unsubmitted drafts and Git data keep their original content.
-- AI drafts, reviews and analysis use the panel language by default. Choose a different language for a commit draft when needed. Sending a diff to the model and creating a Git commit require separate confirmation.
-- Use **Me**, names or email addresses to filter history by one or more authors in **Branches** and **Log**. Drag a divider to resize a pane or double-click it to reset.
-- Fetch shows progress. Pull and push use paired arrows. Branch and worktree actions take up less space, and long activity logs scroll within the dialog.
+- Both READMEs now link directly to the latest stable downloads. The Windows package and offline demo have fixed filenames and matching entries in `SHA256SUMS.txt`.
+- Stable tags trigger GitHub Actions tests for Git operations, the panel, Codex plugin discovery and the bilingual demo. Packaging starts after the tests pass. GitHub publishes the release after verifying the uploaded files.
+- The offline demo reads the version from the project manifest so it stays in sync with the plugin.
 
 The plugin ID, local settings and snapshot locations are unchanged.
 

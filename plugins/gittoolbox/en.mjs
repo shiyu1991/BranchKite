@@ -1284,6 +1284,7 @@ export default {
   "跟随 Codex": "Follow Codex",
   "简体中文": "Simplified Chinese",
   "仅在此面板中保留语言选择": "Language preference is limited to this panel",
+  "1.2.1 · 下载链接跟随最新正式版，发布前自动测试并校验安装包和离线演示。": "1.2.1 · Download links follow the latest stable release. Automated tests and checksum checks run before publication.",
   "1.2.0 · 中英文界面，默认跟随 Codex，可在设置中切换。": "1.2.0 · The interface follows Codex by default. Switch between English and Simplified Chinese in Settings.",
   "确认{0}": "Confirm {0}",
   "预览{0}": "Preview {0}",

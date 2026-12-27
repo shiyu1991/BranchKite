@@ -14,6 +14,8 @@
 
 **[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKite/releases/latest)
 
+可用 PowerShell 的 `Get-FileHash` 计算下载文件的 SHA-256，再与 [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKite/releases/latest/download/SHA256SUMS.txt) 中同名文件的值核对。
+
 **界面语言**　默认跟随 Codex。打开右上角「设置 → 界面语言」，可选「跟随 Codex」、简体中文或 English。切换立即生效，自动保存在本机。宿主未提供可识别的语言时，面板会参考浏览器语言，仍无法匹配时使用英文。提交原文、文件名和用户输入保持不变。
 
 **先试用**　用浏览器打开单独下载的 `BranchKite-demo.html` 或安装包中的 `BranchKite.html`。演示只使用内置样例，提交、协作和 AI 回复均为模拟，不会修改你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
