@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import pkg from '../package.json' with { type: 'json' }
 const f = fixture(),
   m = await launch(f)
 const out = process.env.GTB_SCREEN_DIR || 'test-results'
@@ -363,7 +364,7 @@ try {
   await ui.getByText('已更新远程分支').waitFor()
   await ui.getByRole('button', { name: '抓取', exact: true }).waitFor()
   await click('设置')
-  await ui.getByText('BranchKite v1.2.0').waitFor()
+  await ui.getByText('BranchKite v' + pkg.version, { exact: true }).waitFor()
   await ui.getByText('MCP 服务').waitFor()
   await shot('diagnose8')
   await ui.getByLabel('自动抓取远程分支').selectOption('15')

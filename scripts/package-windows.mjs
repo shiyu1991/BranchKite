@@ -5,6 +5,7 @@ import {
   copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { checkPrivacy } from './release.mjs'
 
 const read = (file) => readFileSync(file, 'utf8')
 const { version } = JSON.parse(read('package.json'))
@@ -60,6 +61,7 @@ try {
   for (const file of files) {
     const source = file === 'BranchKite.html' ? 'test-results/' + file : file
     assert.ok(lstatSync(source).isFile(), source)
+    checkPrivacy(read(source))
     const target = join(stage, 'BranchKite', file)
     mkdirSync(dirname(target), { recursive: true })
     copyFileSync(source, target)

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { fixture } from './fixture.mjs'
 import assert from 'node:assert/strict'
+import pkg from '../package.json' with { type: 'json' }
 
 const fixtureRepo = fixture(true)
 const codex = process.env.CODEX_EXE || 'codex'
@@ -211,11 +212,11 @@ try {
   assert.ok((await query('tasks.board', {})).items.some((x) => x.here))
   assert.ok((await query('projects.pin', {})).items.length)
   const versions = await query('updates.local', {})
-  assert.equal(versions.current, 'v1.2.0')
+  assert.equal(versions.current, 'v' + pkg.version)
   assert.ok(versions.local.includes(versions.current))
   console.log('PASS · task overview, pinned projects and local version detection')
   const diagnosis = await query('diagnose', {})
-  assert.equal(diagnosis.version, '1.2.0')
+  assert.equal(diagnosis.version, pkg.version)
   assert.equal(diagnosis.manifest, diagnosis.version)
   assert.ok((await query('studio.compare', { from: 'refs/heads/main', to: 'HEAD' })).files.length)
   assert.ok((await query('organize.list', {})).list.length)

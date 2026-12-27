@@ -84,7 +84,7 @@ function simulate({op,data:d}){
  if(op==='tasks.preview')return {summary:copy('仅演示，不会修改仓库 · ','Preview only · ')+d.action}
  if(op==='tasks.execute')throw Error(copy('离线演示不会写入仓库。','The demo cannot modify a repository.'))
  if(op==='projects.list')return {items:[{path:state.root,branch:state.label,dirty:2}]}
- if(op==='updates.local'||op==='updates.check')return {current:'v1.2.0',local:['v1.2.0'],releases:[]}
+ if(op==='updates.local'||op==='updates.check')return {current:'v'+sample.version,local:['v'+sample.version],releases:[]}
  if(op==='team.watch')return {board:{prs,runs},focus:{prs,runs}}
  if(op==='team.search')return {prs,runs,next:2}
  if(op==='team.pipeline')return {run:runs[0],jobs:[{id:107,name:'单元测试',status:'failed'}]}
@@ -106,7 +106,7 @@ function simulate({op,data:d}){
  throw Error(copy('离线演示不会执行写操作。','The demo cannot apply changes.'))
  }
 
- if(op==='diagnose')return {version:'1.2.0',manifest:'1.2.0',git:copy('Git 示例','Git (demo)'),node:copy('示例','demo'),cli:copy('离线演示','Offline demo'),identity:true,remotes:1}
+ if(op==='diagnose')return {version:sample.version,manifest:sample.version,git:copy('Git 示例','Git (demo)'),node:copy('示例','demo'),cli:copy('离线演示','Offline demo'),identity:true,remotes:1}
  if(op==='studio.tags')return {tags:[]}
  if(op==='studio.compare')return {from:d.from,to:d.to,working:state.oid,files:[{path:'theme.css',xy:'M'}]}
  if(op==='studio.preview')return {text:sample.patches['work|theme.css|false'].text,paths:['theme.css']}

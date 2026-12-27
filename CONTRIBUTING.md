@@ -37,9 +37,22 @@ Edit the UI in `ui/` and the plugin in `plugins/gittoolbox/`. Rebuild and includ
 
 Open `test-results/BranchKite.html` after building the demo. To refresh screenshots and the animated walkthrough, install FFmpeg and run `npm.cmd run docs:media`. After building and testing the plugin and demo, run `npm.cmd run package:windows` on Windows to create the ZIP, offline demo and checksums in `dist/`.
 
-发布正式版时，先将 `dist/` 中的 `BranchKite-windows.zip`、`BranchKite-demo.html` 和 `SHA256SUMS.txt` 原名上传到 Release 草稿，核对附件后再发布为最新版本。两份 README 使用 GitHub 的 `releases/latest` 链接，无需逐版修改。
+## 自动发版 / Automated releases
 
-Upload `BranchKite-windows.zip`, `BranchKite-demo.html` and `SHA256SUMS.txt` from `dist/` to the draft release without renaming them. Verify the assets before publishing it as the latest stable release. Both READMEs use GitHub’s `releases/latest` links and need no version edits.
+1. 同步更新 `package.json`、`package-lock.json`、`plugins/gittoolbox/plugin.json`、`plugins/gittoolbox/server.mjs`、`ui/bridge.js` 和 `Install.cmd` 的版本，更新 `docs/release-notes.md` 的标题和中英文说明。构建后提交并推送。提交和附注标签在推送前请核对 Git 身份，使用 GitHub 提供的 noreply 邮箱。
+2. 可先在 **Actions → Release BranchKite → Run workflow** 手动试跑。试跑只测试和打包，不发布。正式发布时，在已核对的提交上创建并推送与项目版本一致的稳定版标签，例如以下命令。
+
+Update the version in the six files above and the bilingual notes in `docs/release-notes.md`. Rebuild, commit and push using your GitHub noreply identity. Run **Actions → Release BranchKite → Run workflow** for a test build without publishing. To publish, push a new stable tag matching the tested commit’s version.
+
+```powershell
+$tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
+git tag -a $tag -m "BranchKite $tag"
+if ($LASTEXITCODE -eq 0) { git push origin "refs/tags/$tag" }
+```
+
+只有新推送的 `vX.Y.Z` 标签会发布。Windows 测试通过后，工作流用 GitHub 内置令牌上传 `BranchKite-windows.zip`、`BranchKite-demo.html` 和 `SHA256SUMS.txt`，核对草稿中的三个文件后公开。下载链接保持不变。上传中断可重跑失败的发布任务，若文件摘要不符，请先检查草稿。不要移动已发布的标签。
+
+Only a new `vX.Y.Z` tag can publish. After the Windows tests pass, the workflow uses the built-in GitHub token to upload the three files and verify their digests before publication. Both README download links stay valid. Rerun a failed publish job after an interrupted upload. Inspect the draft first if any digest differs. Never move a published tag.
 
 ## 提交改动 / Pull requests
 

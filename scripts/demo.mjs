@@ -2,12 +2,14 @@ import { details, health } from '../plugins/gittoolbox/log.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fixture } from '../test/fixture.mjs'
 import { Repository } from '../plugins/gittoolbox/git.mjs'
+import pkg from '../package.json' with { type: 'json' }
 const f = fixture()
 try {
   const repo = new Repository(f.cwd)
   f.change('theme.css', 'body { color: #416; }\n')
   f.change('draft.ts', '// draft')
   const data = {
+    version: pkg.version,
     mark: 'data:image/svg+xml;base64,' + readFileSync('plugins/gittoolbox/mark.svg').toString('base64'),
     state: await repo.state(),
     log: (await repo.history({ all: true })).list,
