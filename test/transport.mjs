@@ -42,11 +42,11 @@ export async function launch(f) {
   })
   mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
   const { tools } = await request('tools/list')
-  const entry = tools.find((t) => t.name === 'open_gittoolbox')
+  const entry = tools.find((t) => t.name === 'open_branchkite')
   const uri = entry._meta.ui.resourceUri
   const { contents } = await request('resources/read', { uri })
   const open = await call(entry.name)
-  const session = open._meta.gittoolbox.session
+  const session = open._meta.branchkite.session
   async function close() {
     if (mcp.exitCode !== null) return
     const exit = once(mcp, 'exit')

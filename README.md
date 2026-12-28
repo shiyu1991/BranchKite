@@ -2,7 +2,7 @@
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a>　 |　 <a href="docs/installation.md">安装与排错</a> · <a href="docs/guide.zh-CN.md">使用手册</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="LICENSE">MIT</a></p>
 
-**BranchKite** 把 Git 分支、提交记录和工作树放进 Codex 桌面端的右侧面板。可以一边与 Codex 协作，一边检查它改了哪些行、选择要提交的内容，或比较两个并行任务的工作树。
+**BranchKite for Codex** 把 Git 分支、提交记录和工作树放进 Codex 桌面端的右侧面板。可以一边与 Codex 协作，一边检查它改了哪些行、选择要提交的内容，或比较两个并行任务的工作树。
 
 **Windows · 简体中文 / English**　独立开发，原名 GitToolBox。与 OpenAI、JetBrains 及其平台上的同名第三方插件无隶属关系。
 
@@ -24,7 +24,7 @@
 
 1. 将安装包或源码完整解压到固定目录，保留 `.agents` 和 `plugins` 两个目录。
 2. 双击 `Install.cmd`。安装程序会校验面板及本地缓存，无需安装 npm 依赖。升级后重新打开面板。
-3. 在 Codex 打开可信的本地 Git 项目，点右侧 **＋ → 新标签页 → BranchKite**。先核对面板左上角仓库和当前分支。
+3. 在 Codex 打开可信的本地 Git 项目，点右侧 **＋ → 新标签页 → BranchKite for Codex**。先核对面板左上角仓库和当前分支。
 
 桌面端未提供会话目录时，Windows 商店版可通过同一窗口的项目首页和左栏选中项识别仓库。请保持这两处可见。遇到同名项目或多个根目录时，请手动核对路径。[安装、升级与卸载](docs/installation.md)
 
@@ -32,6 +32,8 @@
 > 首次显示面板时默认会抓取已配置的远程，之后默认每 5 分钟抓取。可在面板设置关闭。抓取会更新远程跟踪记录，不会合并代码。希望完全离线体验时，请使用独立的演示文件。
 
 **插件更新**　在右上角「设置」或「任务 → 版本」选择更新方式，所有项目共用。默认每天在面板可见且空闲时检查一次 GitHub 正式版，发现更新后在工具栏提醒。可改为仅手动检查、自动下载或退出后自动安装。也可只升级本次，安装前随时取消。最后一个插件服务正常退出后才会执行计划安装，下次打开时生效。无需中断任务或强制重启 Codex。
+
+**拉取与合并**　点工具栏 ↓，从当前分支的上游直接快进。旁边的小箭头可预览拉取。分叉后自行选择合并或变基。Git 自动整合无冲突的内容。确认时默认勾选 Codex 智能合并，遇到文本冲突才发送相对路径、冲突块及少量上下文，可能消耗额度。草稿需核对后保存，调用失败时可直接手动处理。
 
 ## 三个常用场景
 
@@ -59,7 +61,7 @@
 
 - 本地操作使用系统 Git 和 Node.js。仓库的 Git 钩子、过滤器和凭据助手可能运行。请只打开可信仓库。
 - GitHub / GitLab 协作支持 PR、MR、议题、代码审查和流水线。连接项目后才读取平台数据。AI 起草和审查会在确认后调用本机 Codex CLI，可能消耗账号额度。
-- 兼容旧版的插件标识为 `gittoolbox@gittoolbox-local`，随包技能为 `$gittoolbox:gittoolbox`。现有用户不需要修改仓库配置或迁移快照。
+- 插件标识为 `branchkite-codex@branchkite-local`，技能为 `$branchkite-codex:branchkite-codex`。首次从 1.3.0 或更早版本升级时，请在任务结束后退出 Codex，使用新版安装包运行一次 `Install.cmd`。旧版更新器不识别新标识。
 
 [完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKite/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 

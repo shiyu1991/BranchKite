@@ -1,18 +1,18 @@
-# BranchKite v1.3.0 · Windows
+# BranchKite v1.4.0 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 在设置或「任务 → 版本」选择更新方式。默认面板可见且空闲时每天检查一次正式版，用工具栏提示新版本。
-- 支持仅手动检查、只提醒、自动下载和退出后自动安装。可以仅升级一次，也可以在安装前取消。
-- 最后一个插件服务正常退出后再切换版本。不会强制重启 Codex，安装失败时尝试恢复原版本并暂停自动安装。
+- 插件更名为 BranchKite for Codex。首次从 1.3.0 或更早版本升级，请在任务结束后退出 Codex，解压并运行新版 Install.cmd，完成新标识迁移。
+- 直接拉取只快进当前分支的上游。保留预览，历史分叉时可选合并或变基。
+- Git 自动整合无冲突的改动。可选的 Codex 智能合并会生成冲突草稿，失败时保留手动处理。设置窗口内部滚动。
 
 ## Changes
 
-- In Settings or Tasks → Versions, choose how to update. By default a visible, idle panel checks for stable releases once a day and shows a toolbar notice.
-- Choose manual checks, notifications, automatic downloads or installation on exit. Schedule one update or cancel a pending installation.
-- The last plugin service must exit normally before installation. BranchKite never forces a Codex restart. A failed installation pauses automatic installs and attempts to restore the previous version.
+- The plugin is now BranchKite for Codex. When upgrading from 1.3.0 or earlier, exit Codex after active tasks finish and run the new Install.cmd to migrate the plugin ID.
+- Quick pull fast-forwards from the current upstream. Preview a pull to choose merge or rebase if histories diverge.
+- Git handles clean merges. Optional Codex suggestions draft conflict resolutions with manual fallback. Settings scroll within a bounded window.
 
 ## 文件选择 / Downloads
 

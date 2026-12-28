@@ -1,20 +1,20 @@
 ---
-name: gittoolbox
-description: 使用 BranchKite 侧栏管理本地 Git 仓库。用户提到 BranchKite、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。Use for BranchKite Git panels, branch menus, commit history, worktrees and linked chats in English or Chinese.
+name: branchkite-codex
+description: 使用 BranchKite for Codex 侧栏管理本地 Git 仓库。用户提到 BranchKite、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。Use for BranchKite Git panels, branch menus, commit history, worktrees and linked chats in English or Chinese.
 ---
 
-# BranchKite
+# BranchKite for Codex
 
 The panel follows the Codex locale by default. Use Settings → Display language to switch between Follow Codex, 简体中文 and English. Answer in the user's language and keep Git data unchanged.
 面板默认跟随 Codex，可在「设置 → 界面语言」切换。使用用户的语言回复，保留 Git 原始内容。
 
 ## 打开面板
 
-用户要图形界面时，发现并调用此插件的 open_gittoolbox 工具一次，无参数。说明在顶部点分支名可搜索最近、收藏、本地及远程分支，在分支行右键可查看操作。不要把面板打开成功说成分支已切换。面板首次可见时默认自动抓取。若用户限定离线或禁止抓取，先使用下方只读检查，不打开可能联网的面板。
+用户要图形界面时，发现并调用此插件的 open_branchkite 工具一次，无参数。说明在顶部点分支名可搜索最近、收藏、本地及远程分支，在分支行右键可查看操作。不要把面板打开成功说成分支已切换。面板首次可见时默认自动抓取。若用户限定离线或禁止抓取，先使用下方只读检查，不打开可能联网的面板。
 
-若工具未加载，说明可从 Codex 右侧面板的加号打开 BranchKite，必要时重新开启项目会话。独立安装本 Skill 不含面板。不要调用仅供界面的 gittoolbox_panel，不索取会话令牌。
+若工具未加载，说明可从 Codex 右侧面板的加号打开 BranchKite for Codex，必要时重新开启项目会话。独立安装本 Skill 不含面板。不要调用仅供界面的 branchkite_panel，不索取会话令牌。
 
-右侧「＋」打开新标签页，在「打开」中选择 BranchKite。Windows 暂无聊天时，保持左侧项目栏和项目首页可见。面板会核对同一窗口的选中项和首页项目名，有唯一对应的本地 Git 根目录时直接打开。无法确认时可点「重新识别」或手动指定目录。不要用全局最近项目推断当前项目。
+右侧「＋」打开新标签页，在「打开」中选择 BranchKite for Codex。Windows 暂无聊天时，保持左侧项目栏和项目首页可见。面板会核对同一窗口的选中项和首页项目名，有唯一对应的本地 Git 根目录时直接打开。无法确认时可点「重新识别」或手动指定目录。不要用全局最近项目推断当前项目。
 
 切换项目后，先核对面板显示的仓库。宿主项目变化会重置旧确认，Windows 空白页可能需要等下一次窗口复核。旧项目中已经发出的命令不会自动撤销。
 
@@ -81,9 +81,9 @@ AI 审查先让用户检查要发送的差异和路径，确认后才会使用�
 
 ## 同步、冲突和储藏
 
-面板可见且空闲时会检查本地状态。远程更新需另行抓取。首次发布从工具栏进入推送，核对远程、目标分支、上游关系及待发提交。拉取优先仅快进，出现分叉时解释合并和变基的影响，尊重用户选择。
+面板可见且空闲时会检查本地状态。远程更新需另行抓取。首次发布从工具栏进入推送，核对远程、目标分支、上游关系及待发提交。点 ↓ 直接从当前上游快进，点旁边的小箭头预览拉取。出现分叉时解释合并和变基的影响，尊重用户选择。
 
-按文件核对冲突双方，变基时注意基底与重放提交的区别。用户只要求建议时仅解释差异。检查结果后再标记解决，区分继续和中止。储藏先看差异，优先应用并保留，弹出失败后复查列表和冲突，避免重复应用。删除前核对储藏编号与内容。
+合并确认时默认勾选智能合并，可在设置中关闭。仅文本冲突发送相对路径、冲突片段和附近代码，可能消耗额度。建议仅回填草稿，失败时保留手动编辑。按文件核对冲突双方，变基时注意基底与重放提交的区别。用户只要求建议时仅解释差异。检查结果后再标记解决，区分继续和中止。储藏先看差异，优先应用并保留，弹出失败后复查列表和冲突，避免重复应用。删除前核对储藏编号与内容。
 
 ## 维护版注意事项
 

@@ -1,4 +1,4 @@
 interface:
-  display_name: "BranchKite"
+  display_name: "BranchKite for Codex"
   short_description: "浏览分支、提交与工作树 · Browse branches, commits and worktrees"
-  default_prompt: "用 $gittoolbox:gittoolbox 打开当前仓库的分支面板。"
+  default_prompt: "用 $branchkite-codex:branchkite-codex 打开当前仓库的分支面板。"

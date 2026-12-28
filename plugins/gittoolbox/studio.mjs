@@ -159,7 +159,7 @@ export async function diagnose(repo, version) {
     repo.run(['remote']),
   ])
   const cached =
-    basename(parent) === 'gittoolbox' && /^\d+\.\d+\.\d+$/.test(basename(root))
+    basename(parent) === 'branchkite-codex' && /^\d+\.\d+\.\d+$/.test(basename(root))
       ? (await readdir(parent))
           .filter((x) => /^\d+\.\d+\.\d+$/.test(x))
           .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0]

@@ -51,17 +51,17 @@ test('空白页只认当前上下文，不能泄露或自动打开其他项目',
   state.exec('CREATE TABLE project_roots(project_id TEXT, path TEXT)')
   const id = randomUUID(), stale = randomUUID()
   const add = state.prepare('INSERT INTO project_roots VALUES (?,?)')
-  add.run(stale, join(f.dir, 'gittoolbox'))
+  add.run(stale, join(f.dir, 'branchkite-codex'))
   add.run(id, f.cwd)
   settings.exec('CREATE TABLE settings(scope TEXT,key TEXT,value TEXT)')
   settings.prepare("INSERT INTO settings VALUES ('global',?,?)").run(
     'electron-owner-value:selected-project:test', JSON.stringify({ type: 'local', projectId: stale }),
   )
   const open = async (meta = {}, data = {}) => {
-    const start = await m.call('open_gittoolbox', {}, meta)
-    const session = start._meta.gittoolbox.session
-    const result = await m.call('gittoolbox_panel', { session, op: 'open', data }, meta)
-    return result._meta.gittoolbox
+    const start = await m.call('open_branchkite', {}, meta)
+    const session = start._meta.branchkite.session
+    const result = await m.call('branchkite_panel', { session, op: 'open', data }, meta)
+    return result._meta.branchkite
   }
   assert.deepEqual(await open(), { select: true })
   assert.deepEqual(await open({ threadId: randomUUID() }), { select: true })
@@ -84,23 +84,23 @@ test('复用面板时旧请求、旧票据和已过期的宿主目录不能继�
     f.clean()
   })
   const call = (op, data, meta = m.meta) =>
-    m.call('gittoolbox_panel', { session: m.session, op, data }, meta)
-  const original = (await call('open', { epoch: 1 }))._meta.gittoolbox
+    m.call('branchkite_panel', { session: m.session, op, data }, meta)
+  const original = (await call('open', { epoch: 1 }))._meta.branchkite
   const item = original.refs.find(x => x.name === 'develop')
   const request = { epoch: 1, root: original.root, action: 'switch', stamp: original.stamp, ref: item.ref, oid: item.oid }
-  const { ticket } = (await call('prepare', request))._meta.gittoolbox
+  const { ticket } = (await call('prepare', request))._meta.branchkite
   const changed = { ...m.meta, cwd: other }
   const refused = await call('apply', { ...request, ticket }, changed)
-  assert.equal(refused._meta?.gittoolbox?.reopen, true)
+  assert.equal(refused._meta?.branchkite?.reopen, true)
   assert.equal(f.run('branch', '--show-current'), 'feature/search')
   const next = await call('open', { epoch: 2, contextChanged: true, context: { cwd: other } })
-  assert.equal(next._meta.gittoolbox.root, other)
+  assert.equal(next._meta.branchkite.root, other)
   assert.ok((await call('open', { epoch: 1 })).isError)
   assert.ok((await call('apply', { ...request, ticket })).isError)
   await call('open', { epoch: 3, contextChanged: true, context: { cwd: f.cwd } })
   assert.ok((await call('apply', { ...request, epoch: 3, ticket })).isError)
   const missing = await call('open', { epoch: 4, contextChanged: true, context: {} })
-  assert.deepEqual(missing._meta.gittoolbox, { select: true })
+  assert.deepEqual(missing._meta.branchkite, { select: true })
   assert.ok((await call('state', { root: f.cwd, epoch: 4 })).isError)
 })
 test('MCP 面板协议与权限边界', async (t) => {
@@ -117,13 +117,13 @@ test('MCP 面板协议与权限边界', async (t) => {
   assert.equal(m.entry._meta['openai/ui'].entrypoints[0].type, 'thread')
   assert.deepEqual(m.tools[1]._meta.ui.visibility, ['app'])
   const args = { session: m.session, op: 'open', data: {} }
-  const panel = (over, ctx) => m.call('gittoolbox_panel', { ...args, ...over }, ctx)
+  const panel = (over, ctx) => m.call('branchkite_panel', { ...args, ...over }, ctx)
   assert.equal((await panel({ session: 'wrong' })).isError, true)
   assert.equal((await panel({ data: { uiVersion: '0.1.0' } })).isError, true)
   assert.equal((await panel({}, { threadId: 'other' })).isError, true)
   const result = await panel({})
   assert.deepEqual(result.content, [])
-  assert.equal(result._meta.gittoolbox.root, f.cwd)
+  assert.equal(result._meta.branchkite.root, f.cwd)
   assert.equal((await panel({ op: 'state', data: { root: 'changed' } })).isError, true)
   assert.equal((await panel({ op: 'apply', data: { root: f.cwd, ticket: 'bad' } })).isError, true)
   const db = new DatabaseSync(join(f.dir, 'state_5.sqlite'))
@@ -131,16 +131,16 @@ test('MCP 面板协议与权限边界', async (t) => {
   const ctx = { threadId: randomUUID() }
   db.prepare('insert into threads values (?,?)').run(ctx.threadId, f.cwd)
   db.close()
-  const state = result._meta.gittoolbox
+  const state = result._meta.branchkite
   const ref = state.refs.find((r) => r.name === 'main')
   const pre = await panel({
     op: 'prepare',
     data: { root: f.cwd, action: 'switch', ref: ref.ref, oid: ref.oid, stamp: state.stamp },
   })
-  assert.equal(pre._meta.gittoolbox.shared, 1)
-  const start = await m.call('open_gittoolbox', {}, ctx)
+  assert.equal(pre._meta.branchkite.shared, 1)
+  const start = await m.call('open_branchkite', {}, ctx)
   assert.equal(
-    (await panel({ session: start._meta.gittoolbox.session }, ctx))._meta.gittoolbox.project,
+    (await panel({ session: start._meta.branchkite.session }, ctx))._meta.branchkite.project,
     'atlas-web',
   )
 })

@@ -31,7 +31,15 @@ const remoteInfo = async (repo, s, d) => {
   check(remoteOid || push, tr('远程分支不存在，请刷新。'))
   return { remote, dest, branch, push, remoteOid, urlHash: hash(JSON.stringify(fetchURLs)) }
 }
+export function checkDirectPull(s, d) {
+  const upstream = s.refs.find(r => r.ref === s.current)?.upstream
+  check(d.action === 'pull' && (!d.mode || d.mode === 'ff') && upstream &&
+    d.remote === upstream.remote && d.branch === upstream.branch,
+    tr('直接拉取仅支持当前分支的上游，且只能快进。请刷新或预览拉取。'))
+  check(!s.changes.length, tr('请先提交或储藏本地改动再拉取。'))
+}
 export async function syncPlan(repo, s, d, verify) {
+  if (d.direct) checkDirectPull(s, d)
   const { remote, dest, branch, push, remoteOid, urlHash } = await remoteInfo(repo, s, d)
   if (push) {
     await enforce(repo, branch)
@@ -78,6 +86,8 @@ export async function syncPlan(repo, s, d, verify) {
     range = remoteOid ? [remoteOid + '..' + s.oid] : [s.oid, '--not', '--remotes=' + remote]
   } else {
     check(!s.changes.length, tr('请先提交或储藏本地改动再拉取。'))
+    if (d.direct && (!behind || ahead))
+      return { ...p, outcome: behind ? 'diverged' : 'current' }
     check(behind, tr('当前分支已包含目标的全部提交。'))
     check(['ff', 'merge', 'rebase'].includes(mode), tr('不支持的拉取策略。'))
     check(!ahead || mode !== 'ff', tr('历史已分叉。请明确选择合并或变基。'))
@@ -105,6 +115,7 @@ export async function syncPlan(repo, s, d, verify) {
           ]
     range = [s.oid + '..' + remoteOid]
   }
+  if (d.direct) return p
   p.commits = (await repo.run(['log', '-100', '--format=%h %s', ...range, '--'])).trim()
   p.stat = remoteOid
     ? (

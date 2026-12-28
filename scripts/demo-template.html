@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">
-<title>BranchKite · 离线演示</title>
+<title>BranchKite for Codex · 离线演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;background:#e9edf3;color:#25354b;display:flex;flex-direction:column;font:13px 'Segoe UI','Microsoft YaHei UI',sans-serif;padding:0 12px 16px}
 body.dark{background:#15181d;color:#c0c8d5;color-scheme:dark}
@@ -21,9 +21,9 @@ dialog{border:1px solid #8497ad55;border-radius:10px;max-width:min(720px,90vw);m
 </style>
 </head>
 <body>
-<header><img alt=""><b>BranchKite</b><span>离线演示 · 样例仓库</span><i></i><button class="width">窄面板</button><button id="theme">深色</button><button id="reset">重置</button><button id="notices">许可</button></header>
+<header><img alt=""><b>BranchKite for Codex</b><span>离线演示 · 样例仓库</span><i></i><button class="width">窄面板</button><button id="theme">深色</button><button id="reset">重置</button><button id="notices">许可</button></header>
 <dialog><form method="dialog"><button>关闭</button></form><pre><!--LICENSES--></pre></dialog>
-<section><iframe title="BranchKite"></iframe></section>
+<section><iframe title="BranchKite for Codex"></iframe></section>
 <script>
 const sample=/*SAMPLE*/
 const systemLocale= /^zh(?:-|$)/i.test(navigator.language)?'zh-CN':'en-US'
@@ -32,7 +32,7 @@ const copy=(zh,en)=>language==='en-US'?en:zh
 function localize(next){
  language=next
  document.documentElement.lang=language
- document.title='BranchKite · '+copy('离线演示','Offline demo')
+ document.title='BranchKite for Codex · '+copy('离线演示','Offline demo')
  document.querySelector('header span').textContent=copy('离线演示 · 样例仓库','Offline demo · Sample project')
  document.querySelector('.width').textContent=document.querySelector('section.small')?copy('宽面板','Wide panel'):copy('窄面板','Narrow panel')
  document.querySelector('#theme').textContent=mode==='dark'?copy('浅色','Light'):copy('深色','Dark')
@@ -214,11 +214,11 @@ addEventListener('message',e=>{
  if(method==='ui/initialize')send({id,result:{protocolVersion:'2026-01-26',hostInfo:{name:'LocalDemo',version:'1'},hostCapabilities:{serverTools:{}},hostContext:{locale:systemLocale,theme:mode,displayMode:'inline'}}})
  else if(method==='ui/notifications/initialized'){
    send({method:'ui/notifications/tool-input',params:{arguments:{}}})
-   send({method:'ui/notifications/tool-result',params:{content:[],_meta:{gittoolbox:{session:'sample'}}}})
+   send({method:'ui/notifications/tool-result',params:{content:[],_meta:{branchkite:{session:'sample'}}}})
  }else if(method==='tools/call'){
    const next=params.arguments?.data?.uiLocale
    if(next && next!==language)localize(next)
-   try{send({id,result:{content:[],_meta:{gittoolbox:simulate(params.arguments)}}})}
+   try{send({id,result:{content:[],_meta:{branchkite:simulate(params.arguments)}}})}
    catch(err){send({id,result:{isError:true,content:[{type:'text',text:err.message}]}})}
  }else if(id!=null)send({id,result:{}})
 })

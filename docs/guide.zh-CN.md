@@ -1,8 +1,8 @@
-# BranchKite for Codex · 1.3.0
+# BranchKite for Codex · 1.4.0
 
 [返回项目首页](../README.md) · [English](../README.en.md) · [安装与排错](installation.md)
 
-BranchKite 原名 GitToolBox，保留原插件标识以兼容已有安装。
+BranchKite for Codex 使用新标识。旧用户请在任务结束后退出 Codex，运行新版 Install.cmd 完成一次迁移。
 
 ## 语言设置
 
@@ -47,7 +47,7 @@ BranchKite 原名 GitToolBox，保留原插件标识以兼容已有安装。
 
 ## 快速上手
 
-Windows 使用 Node.js 22.13+、较新的 Git（合并预演需要支持 merge-tree --write-tree 的版本）和 Codex 桌面端。解压到固定目录后运行 Install.cmd，或从旧版手动切换本地市场。打开本地项目 → 侧面板 → ＋ → BranchKite。设置中查看实际加载版本。若旧面板仍在运行，重新打开面板或在任务结束后重启客户端。
+Windows 使用 Node.js 22.13+、较新的 Git（合并预演需要支持 merge-tree --write-tree 的版本）和 Codex 桌面端。解压到固定目录后运行 Install.cmd，或从旧版手动切换本地市场。打开本地项目 → 侧面板 → ＋ → BranchKite for Codex。设置中查看实际加载版本。若旧面板仍在运行，重新打开面板或在任务结束后重启客户端。
 
 ### 从任务到合并
 
@@ -119,7 +119,11 @@ Windows 使用 Node.js 22.13+、较新的 Git（合并预演需要支持 merge-t
 - BranchKite 面板顶部固定分支、同步和工作区状态，底部可点击行数统计和抓取时间。按 HEAD 对比工作区，行数不含未跟踪文件及二进制内容。关闭面板后状态栏不显示。
 - 列表名、文件路径和可选会话 ID 存入插件数据目录中的 changelists.sqlite，未提供 PLUGIN_DATA 时使用 Codex 主目录下的 gittoolbox 子目录。多个面板同时编辑同一列表时检查版本。
 
-## 刷新、同步、冲突与储藏 · 0.6.0
+## 刷新、同步、冲突与储藏
+
+- ↓ 直接拉取当前分支的真实上游，仅允许干净工作区快进。点旁边的小箭头打开预览。没有上游时先核对来源。出现分叉要明确选合并或变基，不自动变基。
+- Git 自动合入无冲突的内容。确认合并或变基前可关闭「优先使用 Codex 智能合并」，设置中也能按项目保存。开启后，面板会在打开冲突文件时请求草稿。仅发送相对路径、冲突块和少量上下文，可能消耗额度。疑似敏感、过大、二进制或模型不可用的内容请手动处理。
+- 左右两栏显示冲突片段，可切换整份文件或查看共同祖先。选择左侧、右侧或两者保留后，可以撤销刚才的选择。核对中间合并结果，确认保存并暂存，逐个处理后点继续。变基时左侧是变基目标和已重放内容，右侧是当前重放提交。
 
 - 面板可见且空闲时约每 5 秒检查本地状态，重新聚焦时也会检查。编辑和确认期间暂停，避免打断输入。远程 Fetch 由单独的抓取设置控制，本地检查不会拉取或推送。
 - 工具栏「拉取」默认仅快进，分叉时可预览合并或变基。预览会访问远程并按需抓取。工具栏「推送」支持首次发布，核对远程、目标分支和提交范围后确认。不支持强推或读写地址不同的远程。
@@ -167,7 +171,7 @@ Windows 使用 Node.js 22.13+、较新的 Git（合并预演需要支持 merge-t
 - 支持基于所选提交创建独立工作树、设置跟踪、重命名和删除已合入当前分支的本地分支。工作树在项目同级目录创建。
 - 分支快捷菜单中的更新仅快进到已有远程跟踪记录，请先抓取。当前分支可首次推送，其他分支推送需要有效的单一上游且仅领先，不强推。合并把所选分支合入当前分支，变基将当前分支移至所选目标。冲突时停止并交由用户处理。
 - 首次显示面板可能联网。自动抓取时间戳保存在 Git 公共目录，启动 Codex 但未打开面板时不会运行。旧版本已保存的间隔继续生效。
-- 插件自带 [BranchKite Skill](../plugins/gittoolbox/skills/gittoolbox/SKILL.md)。安装后在新项目会话使用 `$gittoolbox:gittoolbox 打开分支面板`。仅安装 Skill 时可做只读诊断，面板需完整插件。
+- 插件自带 [BranchKite Skill](../plugins/gittoolbox/skills/gittoolbox/SKILL.md)。安装后在新项目会话使用 `$branchkite-codex:branchkite-codex 打开分支面板`。仅安装 Skill 时可做只读诊断，面板需完整插件。
 - 离线演示仅模拟检出、新建和提交预览，不改变真实仓库。
 
 ## 外观
@@ -180,16 +184,16 @@ Windows 使用 Node.js 22.13+、较新的 Git（合并预演需要支持 merge-t
 
 1. 保留完整目录，包括 .agents 文件夹。使用压缩包时先解压到打算长期保留的本地路径。
 2. 确认本机已安装 Node.js 22.13+、Git 2.38+、支持本地插件的 Codex CLI 和支持 MCP Apps 会话面板的桌面客户端。成品已打包，使用时无需 npm install。
-3. 双击 Install.cmd。它会注册当前目录为 gittoolbox-local 本地插件市场，并安装此插件。安装不会切换分支，不会向 Git 服务器发起请求。临时目录或整理文件后，请保留本地插件市场目录。
-4. 在 Codex 打开本地 Git 项目会话，选择右侧面板 → ＋ → BranchKite。若入口没有出现，先试新会话，等待运行中的任务完成后再重启桌面端。也可以发送一次“打开 BranchKite”调用面板。
+3. 双击 Install.cmd。它会注册当前目录为 branchkite-local 本地插件市场，并安装此插件。安装不会切换分支，不会向 Git 服务器发起请求。临时目录或整理文件后，请保留本地插件市场目录。
+4. 在 Codex 打开本地 Git 项目会话，选择右侧面板 → ＋ → BranchKite for Codex。若入口没有出现，先试新会话，等待运行中的任务完成后再重启桌面端。也可以发送一次“打开 BranchKite for Codex”调用面板。
 5. 核对左上角仓库，鼠标悬停可看完整路径。单击仓库名可输入其他可信项目的绝对路径。一个仓库有多个工作树时，选择正在开发的那份目录。
 
-也可在 `Install.cmd` 所在目录用 PowerShell 手动安装。
+首次全新安装也可在安装包目录用 PowerShell 运行以下命令。旧版迁移请直接用安装器。
 
 ```powershell
 codex plugin marketplace add (Get-Location).Path
-codex plugin add gittoolbox@gittoolbox-local
-codex plugin list --marketplace gittoolbox-local
+codex plugin add branchkite-codex@branchkite-local
+codex plugin list --marketplace branchkite-local
 ```
 
 ## 常用操作
@@ -218,8 +222,8 @@ codex plugin list --marketplace gittoolbox-local
 ## 卸载
 
 ```powershell
-codex plugin remove gittoolbox@gittoolbox-local
-codex plugin marketplace remove gittoolbox-local
+codex plugin remove branchkite-codex@branchkite-local
+codex plugin marketplace remove branchkite-local
 ```
 
 卸载只移除插件和本地市场注册。源代码和项目资料会保留。

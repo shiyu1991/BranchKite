@@ -85,7 +85,11 @@ export async function git(
     if (allow.includes(e.code)) return ''
     if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw Error(tr('结果过大，请缩小范围后重试。'))
     if (e.killed) throw Error(tr('操作超时，请检查网络或仓库状态后刷新。'))
-    throw Error(display(e.stderr || e.message))
+    const error = Error(display(e.stderr || e.message))
+    // A rejected ticket or an unrelated external conflict must not trigger AI.
+    if (write && e.code === 1 && ['merge', 'rebase'].includes(args[0]) && /CONFLICT\b/.test(e.stdout))
+      error.mergeConflict = true
+    throw error
   }
 }
 export async function rootOf(input) {
@@ -108,6 +112,8 @@ const refFormat = [
   'objectname',
   'symref',
   'upstream',
+  'upstream:remotename',
+  'upstream:remoteref',
   'upstream:track,nobracket',
   'committerdate:unix',
   'authorname',
@@ -125,7 +131,7 @@ async function listRefs(cwd) {
     'refs/remotes/',
   ])
   return lines(data).flatMap((line) => {
-    const [ref, oid, sym, up, track, at, author, subject, occupied] = line.split('\0')
+    const [ref, oid, sym, up, remoteName, remoteRef, track, at, author, subject, occupied] = line.split('\0')
     if (sym) return []
     return [
       {
@@ -134,6 +140,8 @@ async function listRefs(cwd) {
         name: stripRef(ref),
         remote: ref.startsWith('refs/remotes/'),
         up,
+        upstream: up && remoteName && remoteName !== '.' && remoteRef?.startsWith('refs/heads/')
+          ? { remote: remoteName, branch: remoteRef.slice(11) } : undefined,
         occupied,
         subject,
         author,

@@ -56,7 +56,7 @@ const css = [
   .join('\n')
 const html =
   '<!doctype html><html lang="und"><head><meta charset="utf-8">' + versionMarker(version) +
-  '<meta name="viewport" content="width=device-width,initial-scale=1"><title>BranchKite</title><style>' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1"><title>BranchKite for Codex</title><style>' +
   css +
   '</style></head><body><div id="app"></div><script>' +
   js +

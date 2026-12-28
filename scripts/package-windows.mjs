@@ -14,7 +14,9 @@ assert.match(version, /^\d+\.\d+\.\d+$/)
 const plugin = 'plugins/gittoolbox/'
 const manifest = JSON.parse(read(plugin + 'plugin.json'))
 assert.equal(manifest.version, version)
-assert.equal(manifest.name, 'gittoolbox')
+assert.equal(manifest.name, 'branchkite-codex')
+// Keep the skill path stable for in-place ZIP upgrades, and check its published ID.
+assert.match(read(plugin + 'skills/gittoolbox/SKILL.md'), /^name: branchkite-codex$/m)
 assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, version)
 for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs',
   plugin + 'panel.html', 'docs/release-notes.md', 'test-results/BranchKite.html']) {
@@ -39,10 +41,11 @@ assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Re
 // Do not collect arbitrary files from the local marketplace or the developer's checkout.
 const modules = [
   'en', 'messages', 'i18n', 'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
-  'log', 'navigator', 'operations', 'organize', 'panel', 'policy', 'refs', 'safety', 'sequence',
+  'log', 'merge-text', 'navigator', 'operations', 'organize', 'panel', 'policy', 'refs', 'safety', 'sequence',
   'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'update-manager', 'updates', 'worktrees',
 ]
 const files = [
+  'scripts/migrate.mjs',
   '.agents/plugins/marketplace.json', 'Install.cmd', 'README.md', 'README.en.md',
   'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/guide.zh-CN.md', 'docs/installation.md',
   'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/git-coverage.md', 'docs/media/cover.svg', 'docs/media/tour.gif',

@@ -13,8 +13,8 @@ const exec = promisify(execFile)
 const valid = (v) => /^v\d+\.\d+\.\d+$/.test(v)
 const newest = (a, b) => b.localeCompare(a, 'en', { numeric: true })
 const pending = new WeakMap()
-const market = 'gittoolbox-local',
-  id = 'gittoolbox@' + market
+const market = 'branchkite-local',
+  id = 'branchkite-codex@' + market
 export function tools(home) {
   const opts = {
     cwd: home,
@@ -33,7 +33,7 @@ export async function validate(root, version) {
   for (const p of [root, join(root, '.agents'), join(root, '.agents', 'plugins'), join(root, 'plugins'), dir])
     check((await lstat(p)).isDirectory(), tr('不是有效的更新目录。'))
   const config = JSON.parse(await readFile(join(dir, 'plugin.json'), 'utf8'))
-  check('v' + config.version === version && config.name === 'gittoolbox', tr('目录与插件版本不匹配。'))
+  check('v' + config.version === version && config.name === 'branchkite-codex', tr('目录与插件版本不匹配。'))
   const digest = createHash('sha256')
   async function visit(path) {
     const st = await lstat(path)
@@ -52,7 +52,7 @@ export async function validate(root, version) {
   check(
     configMarket.name === market &&
       configMarket.plugins?.length === 1 &&
-      configMarket.plugins[0].name === 'gittoolbox' &&
+      configMarket.plugins[0].name === 'branchkite-codex' &&
       configMarket.plugins[0].source?.path === './plugins/gittoolbox',
     tr('市场入口不匹配。'),
   )
@@ -90,7 +90,7 @@ async function marketVersion(root) {
   const file = join(root, 'plugins', 'gittoolbox', 'plugin.json')
   const manifest = JSON.parse(await readFile(file, 'utf8'))
   const version = 'v' + manifest.version
-  check(manifest.name === 'gittoolbox' && valid(version), tr('BranchKite 市场的插件清单无效。'))
+  check(manifest.name === 'branchkite-codex' && valid(version), tr('BranchKite 市场的插件清单无效。'))
   return version
 }
 export async function available(home, cli) {

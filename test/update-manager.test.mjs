@@ -140,8 +140,8 @@ test('two cached Codex servers defer a verified update to the final exit', {
   } }
   const run = (op, data = {}) => manage(home, 'v' + pkg.version, op, data, service)
   await cli('marketplace', 'add', process.cwd())
-  await cli('add', 'gittoolbox@gittoolbox-local')
-  const cache = join(home, 'plugins', 'cache', 'gittoolbox-local', 'gittoolbox')
+  await cli('add', 'branchkite-codex@branchkite-local')
+  const cache = join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex')
   const previous = process.env.GTB_TEST_SERVER
   process.env.GTB_TEST_SERVER = join(cache, pkg.version, 'server.mjs')
   try {

@@ -8,12 +8,12 @@ import { promisify } from 'node:util'
 import { cliPath } from './draft.mjs'
 import { tr } from './i18n.mjs'
 
-const market = 'gittoolbox-local'
+const market = 'branchkite-local'
 const extension = 'org.branchkite.build'
 export const needsPanelBuild = (version) => version.localeCompare('1.2.1', 'en', { numeric: true }) > 0
 export const panelDigest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const versionMarker = (version) => '<meta name="branchkite-version" content="' + version + '">'
-const cacheDir = (home, version) => join(home, 'plugins', 'cache', market, 'gittoolbox', version)
+const cacheDir = (home, version) => join(home, 'plugins', 'cache', market, 'branchkite-codex', version)
 const mismatch = () => Error(tr('面板与插件版本不匹配。请重新安装完整的 BranchKite 安装包并重启 Codex。'))
 
 // The manifest is the last file published by the builder. Never infer the UI
@@ -21,7 +21,7 @@ const mismatch = () => Error(tr('面板与插件版本不匹配。请重新安�
 export function panelBuild(dir, version) {
   const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8'))
   const digest = manifest.extensions?.[extension]?.panelSha256
-  if (manifest.name !== 'gittoolbox' || typeof manifest.version !== 'string' ||
+  if (manifest.name !== 'branchkite-codex' || typeof manifest.version !== 'string' ||
       !/^\d+\.\d+\.\d+$/.test(manifest.version) || (version && manifest.version !== version) ||
       typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) throw mismatch()
   return { version: manifest.version, digest }
@@ -87,7 +87,7 @@ async function alreadyInstalled(source, home, build) {
   const { stdout } = await promisify(execFile)(cliPath(), ['plugin', 'list', '--marketplace', market, '--json'], {
     env: { ...process.env, CODEX_HOME: home }, windowsHide: true, timeout: 8000,
   })
-  const current = JSON.parse(stdout).installed?.find((p) => p.pluginId === 'gittoolbox@' + market)
+  const current = JSON.parse(stdout).installed?.find((p) => p.pluginId === 'branchkite-codex@' + market)
   if (!current?.enabled || current.version !== build.version || resolve(current.source.path) !== source)
     return false
   const dest = cacheDir(home, build.version)

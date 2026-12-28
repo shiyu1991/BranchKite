@@ -1,4 +1,4 @@
-# BranchKite · Windows 安装指南 / Windows setup
+# BranchKite for Codex · Windows 安装指南 / Windows setup
 
 [简体中文首页](../README.md) · [English home](../README.en.md) · [使用手册](guide.zh-CN.md)
 
@@ -20,8 +20,8 @@ codex --version
    Extract the entire folder to a permanent location. Keep `.agents` and `plugins` beside `Install.cmd`. Do not run the installer from inside the ZIP.
 2. 双击 `Install.cmd`。看到 `Ready` 后再关闭窗口。既有用户如要换目录，先阅读下方升级说明。
    Double-click `Install.cmd` and wait for `Ready`. If moving an existing installation, see the upgrade section first.
-3. 在 Codex 中打开可信 Git 项目，点右侧标签栏的 **＋**，在新标签页的「打开」区域选择 **BranchKite**。若未显示，查看「…」更多工具，将它固定为快捷方式。
-   Open a trusted local Git project in Codex. Click **＋** on the right tab bar, then select **BranchKite** under **Open**. Check **…** for more tools and pin the shortcut if needed.
+3. 在 Codex 中打开可信 Git 项目，点右侧标签栏的 **＋**，在新标签页的「打开」区域选择 **BranchKite for Codex**。若未显示，查看「…」更多工具，将它固定为快捷方式。
+   Open a trusted local Git project in Codex. Click **＋** on the right tab bar, then select **BranchKite for Codex** under **Open**. Check **…** for more tools and pin the shortcut if needed.
 4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取，要求完全离线时请改用安装包中的 `BranchKite.html`。
    Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. For a fully offline tour, open `BranchKite.html` in the Windows bundle.
 
@@ -31,9 +31,9 @@ Alternatively, run these commands in the extracted directory. The legacy identif
 ```powershell
 node plugins/gittoolbox/panel.mjs --source
 codex plugin marketplace add (Get-Location).Path
-codex plugin add gittoolbox@gittoolbox-local
+codex plugin add branchkite-codex@branchkite-local
 node plugins/gittoolbox/panel.mjs --installed
-codex plugin list --marketplace gittoolbox-local
+codex plugin list --marketplace branchkite-local
 ```
 
 ## 排错 / Troubleshooting
@@ -46,6 +46,10 @@ codex plugin list --marketplace gittoolbox-local
 | 分支不全 / Missing branches | 点云朵查询服务器，确认权限和抓取范围。 / Use the cloud button to query the server. Check permissions and fetch refspecs. |
 
 ## 升级和卸载 / Upgrade and uninstall
+
+从 1.3.0 或更早版本切换新标识时，等待任务结束并退出 Codex，解压新版后运行一次 `Install.cmd`。安装器验证新版后移除已识别的旧插件注册。Git 恢复点、项目规则和更新设置使用原存储路径。上方 CLI 命令只适用于全新安装。
+
+For the first upgrade from 1.3.0 or earlier, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. It checks the new plugin before removing the recognized legacy registration. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
 
 从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
 
@@ -60,8 +64,8 @@ Starting with 1.3.0, Settings → Plugin updates controls all projects using the
 For an in-place upgrade, keep a complete backup, update the files and run the installer again. When changing directories, note the original path and remove the old registration after active tasks finish. Install from the new directory. To roll back, reinstall from the saved folder.
 
 ```powershell
-codex plugin remove gittoolbox@gittoolbox-local
-codex plugin marketplace remove gittoolbox-local
+codex plugin remove branchkite-codex@branchkite-local
+codex plugin marketplace remove branchkite-local
 ```
 
 以上操作移除插件和本地市场注册。保留源码、仓库和 Git 快照。如需彻底卸载，到此停止。

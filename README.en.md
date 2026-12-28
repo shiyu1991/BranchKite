@@ -2,7 +2,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong>　 |　 <a href="docs/installation.md">Setup</a> · <a href="docs/guide.zh-CN.md">Chinese manual</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT</a></p>
 
-**BranchKite** puts Git branches, history, and worktrees beside your Codex conversation. Inspect a change while you work, choose the lines to commit, or compare two worktrees before combining parallel tasks.
+**BranchKite for Codex** puts Git branches, history, and worktrees beside your Codex conversation. Inspect a change while you work, choose the lines to commit, or compare two worktrees before combining parallel tasks.
 
 **Windows · English and Simplified Chinese**　An independent project formerly called GitToolBox. It is unaffiliated with OpenAI, JetBrains, or the similarly named third-party plugin for JetBrains IDEs.
 
@@ -24,12 +24,14 @@ To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 v
 
 1. Extract the entire Windows bundle or source archive to a permanent folder. Keep both `.agents` and `plugins`.
 2. Run `Install.cmd`. The installer checks the bundled UI and the local cache. No npm dependencies are required. Reopen the panel after an upgrade.
-3. Open a trusted local Git project in Codex. Click **＋** in the right panel, then choose **BranchKite** on the new tab. Check the repository and branch in the upper left before making changes.
+3. Open a trusted local Git project in Codex. Click **＋** in the right panel, then choose **BranchKite for Codex** on the new tab. Check the repository and branch in the upper left before making changes.
 
 If a new conversation has no directory yet, the Windows Store build can match the selected sidebar project to the project name on the home screen. Keep both visible. If names or roots are ambiguous, verify the directory manually. See [installation and troubleshooting](docs/installation.md).
 
 > [!IMPORTANT]
 > By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
+
+**Pull and merge** · Use ↓ for a fast-forward from the current upstream or the adjacent chevron to preview. If histories diverge, choose merge or rebase. Git handles non-conflicting changes. Smart merge is selected by default at confirmation. Only text conflicts send relative paths, conflicting blocks and nearby code to Codex. This can use quota. Review the draft before saving, or merge manually if the request fails.
 
 **Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. Scheduled installs wait for the last plugin service to exit normally and take effect on the next launch. BranchKite never forces a Codex restart.
 
@@ -63,7 +65,7 @@ In **Commit**, select the changes to include and choose **Generate message** bes
 
 - Local operations use Node.js and your system Git. Repository hooks, filters, and credential helpers may run. Open only repositories you trust.
 - Connect a GitHub or GitLab project to work with pull requests, merge requests, issues, reviews, and pipelines. AI drafts and reviews call the local Codex CLI after confirmation and can consume account quota.
-- The plugin ID remains `gittoolbox@gittoolbox-local` and the bundled skill remains `$gittoolbox:gittoolbox`. Existing users can keep their repository settings and snapshots.
+- The plugin ID is `branchkite-codex@branchkite-local` and the bundled skill is `$branchkite-codex:branchkite-codex`. When upgrading from 1.3.0 or earlier, finish active tasks, exit Codex and run the new `Install.cmd` once. The old updater does not recognize the new ID.
 
 [Release notes](https://github.com/shiyu1991/BranchKite/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 

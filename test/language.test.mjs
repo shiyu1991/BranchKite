@@ -41,11 +41,11 @@ test('English and Chinese requests do not share locale or translate repository d
   const f = fixture()
   const m = await launch(f)
   t.after(async () => { await m.close(); f.clean() })
-  const panel = (uiLocale, op, data = {}) => m.call('gittoolbox_panel', {
+  const panel = (uiLocale, op, data = {}) => m.call('branchkite_panel', {
     session: m.session, op, data: { root: f.cwd, ...data, uiLocale },
   })
   const opened = await panel('en', 'open')
-  assert.equal(opened._meta.gittoolbox.root, f.cwd)
+  assert.equal(opened._meta.branchkite.root, f.cwd)
   const [en, zh, history] = await Promise.all([
     panel('en-US', 'log', { ref: 'refs/heads/missing' }),
     panel('zh-CN', 'log', { ref: 'refs/heads/missing' }),
@@ -53,8 +53,8 @@ test('English and Chinese requests do not share locale or translate repository d
   ])
   assert.match(en.content[0].text, /Branch missing/)
   assert.match(zh.content[0].text, /分支不存在/)
-  assert.equal(history._meta.gittoolbox.list[0].author, '林晓')
-  assert.equal(history._meta.gittoolbox.list[0].subject, '为分支列表增加收藏筛选')
+  assert.equal(history._meta.branchkite.list[0].author, '林晓')
+  assert.equal(history._meta.branchkite.list[0].subject, '为分支列表增加收藏筛选')
 })
 
 test('AI prompts use the panel language, respect explicit choices and keep severity codes stable', async () => {

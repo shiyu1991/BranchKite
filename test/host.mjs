@@ -40,14 +40,19 @@ try {
   // Keep the browser suite offline. The updater's real state machine runs
   // against local release fixtures in update-manager.test.mjs.
   const release = { mode: 'notify', update: false, snooze: 0 }
+  let suggestions = 0
   await page.exposeFunction('sendRPC', (p) => {
     const { op, data } = p.arguments
+    if (op === 'flow.suggestMerge') {
+      if (++suggestions === 1) return { isError: true, content: [{ type: 'text', text: 'quota' }] }
+      return { content: [], _meta: { branchkite: { text: 'body { color: #123; }\n', version: data.version } } }
+    }
     if (['updates.status','updates.mode','updates.poll','updates.refresh','updates.stage','updates.later'].includes(op)) {
       if (op === 'updates.mode') Object.assign(release, { mode: data.mode, queued: false })
       if (op === 'updates.refresh') Object.assign(release, { update: true, checked: Date.now(), latest: 'v9.1.0' })
       if (op === 'updates.stage') release.queued = data.confirm === true && data.version === release.latest
       if (op === 'updates.later') release.snooze = Date.now() + 60000
-      return { content: [], _meta: { gittoolbox: release } }
+      return { content: [], _meta: { branchkite: release } }
     }
     return m.call(p.name, p.arguments, p.arguments.session === blankSession ? {} : m.meta)
   })
@@ -57,7 +62,7 @@ try {
       body: '<style>*{margin:0}iframe {display:block;width:100vw;height:100vh;border:0}</style><iframe></iframe>',
     }),
   )
-  await page.goto('http://127.0.0.1/gittoolbox-test')
+  await page.goto('http://127.0.0.1/branchkite-test')
   await page.evaluate(
     ({ html, open }) => {
       const frame = document.querySelector('iframe')
@@ -121,6 +126,8 @@ try {
   await context({ locale: 'en-GB' })
   await ui.locator('html[lang="en-US"]').waitFor({ state: 'attached' })
   const englishSearch = ui.getByPlaceholder('Search branches')
+  await ui.locator('.toolbar').getByRole('button', { name: 'Quick pull', exact: true }).waitFor()
+  await ui.locator('.toolbar').getByRole('button', { name: 'Preview pull', exact: true }).waitFor()
   assert.equal(await englishSearch.inputValue(), 'main')
   await ui.getByRole('tree').getByText('Local branches', { exact: false }).first().waitFor()
   await click('Settings')
@@ -375,8 +382,17 @@ try {
   await ui.getByText('已更新远程分支').waitFor()
   await ui.getByRole('button', { name: '抓取', exact: true }).waitFor()
   await click('设置')
-  await ui.getByText('BranchKite v' + pkg.version, { exact: true }).waitFor()
+  await ui.getByText('BranchKite for Codex v' + pkg.version, { exact: true }).waitFor()
   await ui.getByText('MCP 服务').waitFor()
+  const settingsBox = ui.locator('.settingsModal')
+  assert.ok((await settingsBox.boundingBox()).height <= Math.min(620, page.viewportSize().height * 0.86) + 1)
+  const scrollArea = settingsBox.locator('.settingsBody')
+  assert.ok(await settingsBox.getByLabel('优先使用 Codex 智能合并').isChecked())
+  assert.ok(await scrollArea.evaluate(el => el.scrollHeight > el.clientHeight))
+  const buttonPosition = await settingsBox.getByText('保存', { exact: true }).boundingBox()
+  await scrollArea.evaluate(el => { el.scrollTop = el.scrollHeight })
+  assert.deepEqual(await settingsBox.getByText('保存', { exact: true }).boundingBox(), buttonPosition)
+  await scrollArea.evaluate(el => { el.scrollTop = 0 })
   await shot('diagnose8')
   const updatePanel = ui.locator('.updatePrefs').filter({ visible: true })
   const updateMode = updatePanel.getByLabel('插件更新')
@@ -445,18 +461,68 @@ try {
   await shot('stashes')
   await click('关闭')
   const current = f.run('branch', '--show-current')
+  const beforePull = f.run('rev-parse', 'HEAD')
+  const next = f.run('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', '上游提交')
+  f.run('push', 'origin', next + ':refs/heads/ui/test-new')
+  await click('预览拉取')
+  assert.equal(await ui.getByPlaceholder('输入分支名称').inputValue(), 'ui/test-new')
+  assert.equal(f.run('rev-parse', 'HEAD'), beforePull)
+  await click('关闭')
+  await click('直接拉取')
+  await ui.getByText('已快进 1 个提交', { exact: false }).waitFor()
+  assert.equal(await ui.getByRole('dialog').count(), 0)
+  assert.equal(f.run('rev-parse', 'HEAD'), next)
+  await click('直接拉取')
+  await ui.getByText('已包含上游全部提交', { exact: false }).waitFor()
+  assert.equal(f.run('branch', '--show-current'), current)
   f.run('switch', '-c', 'other-edit')
   f.change('theme.css', 'body { color: #309; }\n')
   f.run('commit', '-am', '远程调整颜色')
+  f.run('push', 'origin', 'HEAD:refs/heads/ui/test-new')
   f.run('switch', current)
   f.change('theme.css', 'body { color: #720; }\n')
   f.run('commit', '-am', '本地调整颜色')
-  assert.throws(() => f.run('merge', 'other-edit'))
-  await ui.locator('.conflictEntry').click({ timeout: 14000 })
+  f.run('config', 'merge.conflictStyle', 'diff3')
+  const localHead = f.run('rev-parse', 'HEAD')
+  await click('刷新本地状态')
+  await ui.getByText('已刷新本地状态').waitFor()
+  await click('直接拉取')
+  await ui.getByText(/分支已分叉，工作区未改动/).waitFor()
+  assert.equal(f.run('rev-parse', 'HEAD'), localHead)
+  assert.equal(f.run('status', '--porcelain'), '')
+  const form = ui.locator('.syncForm')
+  await form.getByLabel('整合方式').selectOption('merge')
+  await form.getByRole('button', { name: '预览拉取' }).click()
+  assert.ok(await ui.getByLabel('优先使用 Codex 智能合并').isChecked())
+  assert.equal(suggestions, 0)
+  await click('确认拉取')
   const edit = ui.getByLabel('合并结果', { exact: true })
   await edit.waitFor()
+  await ui.getByText(/已切换到手动合并/).waitFor()
+  assert.equal(suggestions, 1)
+  const originalConflict = await edit.inputValue()
+  assert.match(originalConflict, /<<<<<<< /)
+  await click('智能合并')
+  await ui.getByText(/已生成合并草稿/).waitFor()
+  assert.equal(await edit.inputValue(), 'body { color: #123; }\n')
+  assert.match(f.run('status', '--porcelain'), /UU theme.css/)
+  await click('撤销选择')
+  assert.equal(await edit.inputValue(), originalConflict)
+  await ui.getByText('共同祖先', { exact: true }).click()
+  assert.match(await ui.locator('.mergeBase pre').innerText(), /body/)
+  await ui.getByText('共同祖先', { exact: true }).click()
   await shot('conflicts')
-  await click('采用 2')
+  await page.setViewportSize({ width: 400, height: 740 })
+  await shot('conflict-small')
+  await click('两者保留')
+  assert.equal(await edit.inputValue(), 'body { color: #720; }\nbody { color: #309; }\n')
+  await click('撤销选择')
+  await click('采用右侧')
+  assert.equal(await edit.inputValue(), 'body { color: #309; }\n')
+  await click('撤销选择')
+  await click('采用左侧')
+  assert.equal(await edit.inputValue(), 'body { color: #720; }\n')
+  await page.setViewportSize({ width: 990, height: 720 })
   await click('保存并暂存')
   await click('确认保存并暂存')
   await ui.getByText('冲突均已解决', { exact: false }).waitFor()
@@ -590,11 +656,11 @@ try {
     'global', 'electron-owner-value:selected-project:test', JSON.stringify({ type: 'local', projectId: 'project' }),
   )
   settings.close()
-  const blank = await m.call('open_gittoolbox', {}, {})
-  blankSession = blank._meta.gittoolbox.session
+  const blank = await m.call('open_branchkite', {}, {})
+  blankSession = blank._meta.branchkite.session
   await page.evaluate((next) => window.reopen(next), blank)
   if (process.platform === 'win32') {
-    const { marker } = blank._meta.gittoolbox
+    const { marker } = blank._meta.branchkite
     assert.notEqual(marker, blankSession)
     await ui.locator('img.gtb-probe-' + marker).waitFor()
     assert.equal(await ui.locator('body').evaluate((el, key) => el.outerHTML.includes(key), blankSession), false)

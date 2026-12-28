@@ -22,21 +22,21 @@ import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.3.0'
+const version = '1.4.0'
 const build = panelBuild(import.meta.dirname, version)
 watchUpdates(codexHome(), version)
-const uri = 'ui://gittoolbox/branches-' + version + '-' + build.digest + '.html'
+const uri = 'ui://branchkite-codex/branches-' + version + '-' + build.digest + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
   mimeType: 'image/svg+xml',
 }
-const resource = { uri, name: 'BranchKite', mimeType: 'text/html;profile=mcp-app', icons: [icon] }
+const resource = { uri, name: 'BranchKite for Codex', mimeType: 'text/html;profile=mcp-app', icons: [icon] }
 const tools = [
   {
-    name: 'open_gittoolbox',
-    title: 'BranchKite',
+    name: 'open_branchkite',
+    title: 'BranchKite for Codex',
     description:
-      'Open the local BranchKite branch panel in this Codex thread. Visible panels fetch configured remotes by default unless disabled.',
+      'Open the local BranchKite for Codex branch panel in this Codex thread. Visible panels fetch configured remotes by default unless disabled.',
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     icons: [icon],
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -46,9 +46,9 @@ const tools = [
     },
   },
   {
-    name: 'gittoolbox_panel',
-    title: 'BranchKite',
-    description: 'Private operations from the BranchKite panel.',
+    name: 'branchkite_panel',
+    title: 'BranchKite for Codex',
+    description: 'Private operations from the BranchKite for Codex panel.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -102,9 +102,9 @@ function workspace(meta, thread) {
   }
   return ''
 }
-const response = (value) => ({ content: [], _meta: { gittoolbox: value } })
+const response = (value) => ({ content: [], _meta: { branchkite: value } })
 const verifyProject = new Set([
-  'project.check', 'fetch', 'apply', 'trees.apply', 'commit.apply', 'flow.prepare', 'flow.execute',
+  'project.check', 'fetch', 'apply', 'trees.apply', 'commit.apply', 'flow.prepare', 'flow.execute', 'flow.suggestMerge',
   'tasks.execute', 'tasks.tick', 'team.execute', 'organize.execute', 'projects.pin', 'projects.unpin',
   'updates.mode', 'updates.later', 'updates.stage', 'updates.install', 'updates.download', 'commit.draftGenerate', 'studio.review',
 ])
@@ -139,7 +139,7 @@ async function openRepository(slot, meta, data, epoch) {
 
 async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   const thread = meta.threadId || meta['codex/threadId'] || meta.thread_id || ''
-  if (name === 'open_gittoolbox') {
+  if (name === 'open_branchkite') {
     const session = randomUUID()
     const suggested = workspace(meta, thread)
     // This public window marker is never the private session key.
@@ -147,16 +147,16 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     if (sessions.size >= 64) sessions.delete(sessions.keys().next().value)
     sessions.set(session, { thread, suggested, marker, epoch: 0 })
     return {
-      content: [{ type: 'text', text: tr('BranchKite 已打开，请在面板中检查仓库和操作。') }],
-      _meta: { gittoolbox: { session, marker } },
+      content: [{ type: 'text', text: tr('BranchKite for Codex 已打开，请在面板中检查仓库和操作。') }],
+      _meta: { branchkite: { session, marker } },
     }
   }
   const slot = sessions.get(a.session)
-  if (name !== 'gittoolbox_panel' || !slot || slot.thread !== thread)
-    throw Error(tr('会话失效，请重新打开 BranchKite。'))
+  if (name !== 'branchkite_panel' || !slot || slot.thread !== thread)
+    throw Error(tr('会话失效，请重新打开 BranchKite for Codex。'))
   const { uiLocale, uiVersion, ...data } = a.data || {}
   if (uiVersion != null && uiVersion !== version)
-    throw Error(tr('面板版本已变化，请关闭并重新打开 BranchKite。'))
+    throw Error(tr('面板版本已变化，请关闭并重新打开 BranchKite for Codex。'))
   const epoch = data.epoch ?? 0
   if (!Number.isSafeInteger(epoch) || epoch < slot.epoch) throw Error(tr('旧项目请求已失效。'))
   if (a.op === 'open') return openRepository(slot, meta, data, epoch)
@@ -269,7 +269,7 @@ async function dispatch(method, p) {
       return {
         protocolVersion: p.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'gittoolbox', version, icons: [icon] },
+        serverInfo: { name: 'branchkite-codex', version, icons: [icon] },
       }
     case 'ping':
       return {}
@@ -296,7 +296,8 @@ async function dispatch(method, p) {
       try {
         return await invoke(p)
       } catch (e) {
-        return { isError: true, content: [{ type: 'text', text: redact(e.message) }] }
+        return { isError: true, content: [{ type: 'text', text: redact(e.message) }],
+          ...(e.mergeConflict ? { _meta: { mergeConflict: true } } : {}) }
       }
     default:
       throw Object.assign(Error('Unknown method'), { code: -32601 })

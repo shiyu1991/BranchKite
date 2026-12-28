@@ -5,6 +5,19 @@ import { useState, useEffect, useRef } from 'preact/hooks'
 import { X, RefreshCw, Sparkles } from 'lucide-preact'
 import { Icon, when } from './views.jsx'
 import { askConflict } from './bridge.js'
+import { conflictBlocks, hasMarkers } from '../plugins/gittoolbox/merge-text.mjs'
+
+export function MergeOption({ checked, change }) {
+  return (
+    <div class="mergeOption">
+      <label>
+        <input type="checkbox" checked={checked} onChange={e => change(e.currentTarget.checked)} />
+        {tr('优先使用 Codex 智能合并')}
+      </label>
+      <small class="muted">{tr('仅在冲突时向 Codex 发送文件相对路径、冲突块和附近代码，可能消耗额度。不可用时手动合并。')}</small>
+    </div>
+  )
+}
 
 export function useLocalRefresh({ repo, call, live, gate, fetching, update, notify }) {
   const previous = useRef({})
@@ -105,15 +118,16 @@ const labels = {
   resolve: '保存并暂存',
   mark: '标记已解决',
 }
-function SyncForm({ repo, mode, prepare, busy }) {
+function SyncForm({ repo, mode, prepare, busy, quickPull, diverged }) {
   const head = repo.refs.find((r) => r.ref === repo.current)
   const up = head?.up?.replace(/^refs\/remotes\//, '') || ''
-  const first = repo.remotes.filter((x) => up.startsWith(x + '/')).sort((a, b) => b.length - a.length)[0]
+  const first = head?.upstream?.remote || repo.remotes.filter((x) => up.startsWith(x + '/')).sort((a, b) => b.length - a.length)[0]
   const [remote, select] = useState(first || repo.remotes[0] || ''),
-    [branch, write] = useState(first ? up.slice(first.length + 1) : repo.label)
+    [branch, write] = useState(head?.upstream?.branch || (first ? up.slice(first.length + 1) : repo.label))
   const [method, strategy] = useState('ff'),
     [track, setTrack] = useState(!first)
   const push = mode === 'push'
+  const upstream = !push && head?.upstream?.remote === remote && head.upstream.branch === branch
   const why = repo.operation
     ? tr('请先结束当前 Git 操作。')
     : !head
@@ -135,6 +149,12 @@ function SyncForm({ repo, mode, prepare, busy }) {
         <b>{push ? repo.label : remote + '/' + branch}</b> →{' '}
         <b>{push ? remote + '/' + branch : repo.label}</b>
       </div>
+      {upstream && diverged && (
+        <p class="warn" role="status">{tr('分支已分叉，工作区未改动。请选择合并或变基后预览。')}</p>
+      )}
+      {!push && head && !head.upstream && !why && (
+        <p class="muted">{tr('当前分支未设置远程上游，请先核对拉取来源。')}</p>
+      )}
       <label>
         {tr('远程仓库')}
         <select value={remote} onChange={(e) => select(e.target.value)}>
@@ -181,9 +201,15 @@ function SyncForm({ repo, mode, prepare, busy }) {
           : tr('预览将查询远程并抓取目标提交，确认后才会整合到工作区。'))}
       </p>
       <div class="buttons right">
-        <button class="primary" disabled={!!why || busy || !branch.trim()}>
+        <button class={upstream && method === 'ff' && !diverged ? '' : 'primary'}
+          disabled={!!why || busy || !branch.trim() || (upstream && diverged && method === 'ff')}>
           {tr('预览{0}', tr(labels[mode]))}
         </button>
+        {upstream && method === 'ff' && !diverged && (
+          <button class="primary" type="button" disabled={!!why || busy} onClick={quickPull}>
+            {tr('直接拉取')}
+          </button>
+        )}
       </div>
     </form>
   )
@@ -278,55 +304,132 @@ function StashPane({ repo, call, prepare, busy }) {
     </div>
   )
 }
-const findBlockPattern = /^(<{7,})[^\n]*\n([\s\S]*?)^={7,}[ \t]*\r?\n([\s\S]*?)^>{7,}[^\n]*(?:\n|$)/m.source
-function Resolver({ file, path, repo, busy, prepare, drafts }) {
+function Resolver({ file, path, repo, call, busy, prepare, drafts, auto }) {
   const cacheKey = path + '|' + file.version
   const [text, change] = useState(drafts.current.get(cacheKey) ?? file.text ?? '')
-  function edit(v) {
-    change(v)
-    drafts.current.set(cacheKey, v)
-  }
-  const [cursor, move] = useState(0),
-    editor = useRef()
-  const blocks = [...text.matchAll(new RegExp(findBlockPattern, 'gm'))],
-    current = Math.min(cursor, Math.max(0, blocks.length - 1))
-  const block = blocks[current],
-    rebase = repo.operation === '变基'
+  const [cursor, move] = useState(0)
+  const [undo, remember] = useState(null)
+  const [status, report] = useState('')
+  const [focused, focusBlock] = useState(true)
+  const editor = useRef()
+  const request = useRef(0)
+  const blocks = conflictBlocks(text)
+  const current = Math.min(cursor, Math.max(0, blocks.length - 1))
+  const block = blocks[current]
+  const rebase = repo.operation === '变基'
   const sides = [
     ['ours', rebase ? tr('变基目标 / 已重放内容') : tr('当前版本')],
     ['theirs', rebase ? tr('正在重放的提交') : tr('引入版本')],
   ]
   const data = { path, version: file.version }
   const editable = file.text !== null && !file.ours?.binary && !file.theirs?.binary
+  const canSuggest = editable && !!file.ours && !!file.theirs && !!block && text === file.text
+  const running = status === 'running'
+  const unresolved = hasMarkers(text)
+  function edit(next, saveUndo = false) {
+    request.current++
+    remember(saveUndo ? { text, current } : null)
+    report('')
+    change(next)
+    drafts.current.set(cacheKey, next)
+  }
+  function manual() {
+    request.current++
+    auto.current.enabled = false
+    report('manual')
+  }
+  async function suggest() {
+    if (!canSuggest || busy || running) return
+    const id = ++request.current
+    auto.current.attempted.add(path)
+    report('running')
+    try {
+      const proposal = await call('flow.suggestMerge', { ...data, confirmed: true })
+      if (request.current !== id) return
+      if (proposal.version !== file.version || typeof proposal.text !== 'string' || hasMarkers(proposal.text))
+        return manual()
+      edit(proposal.text, true)
+      report('suggested')
+    } catch {
+      if (request.current === id) manual()
+    }
+  }
+  useEffect(() => {
+    if (auto.current.enabled && !auto.current.attempted.has(path) && !drafts.current.has(cacheKey))
+      suggest()
+    return () => { request.current++ }
+  }, [])
   useEffect(() => {
     if (!block || !editor.current) return
     const box = editor.current
-    const line = text.slice(0, block.index).split('\n').length
-    box.scrollTop = Math.max(0, (line - 3) * 19)
-  }, [current, block?.index, blocks.length])
-  function take(i) {
-    const ours = block[2].split(/^\|{7,}[^\n]*\n/m)[0]
-    const replacement = [ours, block[3], ours + block[3]][i]
-    edit(text.slice(0, block.index) + replacement + text.slice(block.index + block[0].length))
+    const line = text.slice(0, block.start).split('\n').length
+    box.scrollTop = Math.max(0, (line - 3) * parseFloat(getComputedStyle(box).lineHeight))
+  }, [current, blocks.length])
+  function take(value) {
+    edit(text.slice(0, block.start) + value + text.slice(block.end), true)
+    move(Math.min(current, Math.max(0, blocks.length - 2)))
   }
   function side([key, title], index) {
+    const part = file[key]
+    const snippet = focused && block && editable && part
+    const content = snippet ? (index === 0 ? block.left : block.right) : part?.text
     return (
       <section class="sideview">
         <div class="flowline">
-          <strong>
-            {index + 2} · {title}
-          </strong>
+          <strong>{title}</strong>
           <i />
           <button class="link" disabled={busy} onClick={() => prepare(key, data)}>
-            {file[key] ? tr('采用整份') : tr('按此侧删除')}
+            {part ? tr('采用整份') : tr('按此侧删除')}
           </button>
         </div>
-        <pre>{file[key] ? (file[key].binary ? tr('二进制或超大文件') : file[key].text) : tr('此侧文件已删除')}</pre>
+        <pre key={snippet ? block.start : -1} class={snippet ? (index ? 'incomingBlock' : 'localBlock') : ''}>
+          {!part ? tr('此侧文件已删除') : part.binary ? tr('二进制或超大文件') : content || tr('（空）')}
+        </pre>
       </section>
     )
   }
   return (
     <>
+      <div class="flowline mergeAssist">
+        {running ? (
+          <>
+            <RefreshCw class="spin" size={14} />
+            <span role="status">{tr('Codex 正在合并…')}</span>
+            <button class="link" onClick={manual}>{tr('改用手动合并')}</button>
+          </>
+        ) : (
+          <>
+            {canSuggest && <button class="link" disabled={busy} onClick={suggest}>
+              <Sparkles size={14} />{tr('智能合并')}
+            </button>}
+            <span role="status" class={status === 'suggested' ? 'good' : 'muted'}>
+              {status === 'manual' ? tr('已切换到手动合并，原内容已保留。')
+                : status === 'suggested' ? tr('已生成合并草稿，请核对后保存。')
+                  : canSuggest ? tr('发送相对路径、冲突块和附近代码，可能消耗额度。')
+                    : editable && !unresolved ? tr('冲突标记已清除，请核对结果。') : ''}
+            </span>
+          </>
+        )}
+        <i />
+        {undo && <button class="link" disabled={busy} onClick={() => {
+          move(undo.current)
+          edit(undo.text)
+        }}>{tr('撤销选择')}</button>}
+      </div>
+      {block && editable && (
+        <div class="flowline blocknav">
+          <button aria-label={tr('上一个冲突')} disabled={!current} onClick={() => move(current - 1)}>‹</button>
+          <span class="muted">{tr('冲突 ')}{current + 1}/{blocks.length}</span>
+          <button aria-label={tr('下一个冲突')} disabled={current + 1 === blocks.length} onClick={() => move(current + 1)}>›</button>
+          <button class="link" disabled={busy} onClick={() => take(block.left)}>{tr('采用左侧')}</button>
+          <button class="link" disabled={busy} onClick={() => take(block.right)}>{tr('采用右侧')}</button>
+          <button class="link" disabled={busy} onClick={() => take(block.left + block.right)}>{tr('两者保留')}</button>
+          <i />
+          <button class="link" onClick={() => focusBlock(!focused)}>
+            {focused ? tr('查看整份文件') : tr('仅看当前冲突块')}
+          </button>
+        </div>
+      )}
       <div class="merger">
         {side(sides[0], 0)}
         <Divider name="mergeLeft" label={tr("左侧版本")} />
@@ -334,62 +437,34 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
           <div class="flowline">
             <strong>{tr('合并结果')}</strong>
             <i />
-            <button
-              class="link"
-              title={tr("将文件路径发给当前会话，请 Codex 只读分析，不改文件")}
-              onClick={() => prepare('ai', { path })}
-            >
-              <Sparkles size={13} />
+            <button class="link" title={tr("将文件路径发给当前会话，请 Codex 只读分析，不改文件")}
+              disabled={busy || running} onClick={() => prepare('ai', { path })}>
               {tr('AI 分析')}
             </button>
           </div>
           {editable ? (
-            <textarea
-              ref={editor}
-              wrap="off"
-              aria-label={tr("合并结果")}
-              spellcheck={false}
-              value={text}
-              onInput={(e) => edit(e.target.value)}
-            />
-          ) : (
-            <p>{tr('请采用完整版本或在外部编辑器处理。')}</p>
-          )}
+            <textarea ref={editor} wrap="off" aria-label={tr("合并结果")} spellcheck={false}
+              value={text} readOnly={busy} onInput={(e) => {
+                const next = e.currentTarget.value
+                edit(file.text.includes('\r\n') && !/(^|[^\r])\n/.test(file.text)
+                  ? next.replaceAll('\n', '\r\n') : next)
+              }} />
+          ) : <p>{tr('请采用完整版本或在外部编辑器处理。')}</p>}
         </section>
         <Divider name="mergeRight" label={tr("右侧版本")} right />
         {side(sides[1], 1)}
       </div>
-      {block && (
-        <div class="flowline blocknav">
-          <button disabled={!current} onClick={() => move(current - 1)}>
-            ‹
-          </button>
-          <span class="muted">
-            {tr('冲突 ')}{current + 1}/{blocks.length}
-          </span>
-          <button disabled={current + 1 === blocks.length} onClick={() => move(current + 1)}>
-            ›
-          </button>
-          {[tr('采用 2'), tr('采用 3'), tr('两者保留')].map((s, i) => (
-            <button class="link" onClick={() => take(i)}>
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-      <div class="buttons right pads">
-        <button
-          disabled={busy || text !== file.text || !editable}
-          title={tr("将磁盘上的当前内容标记为已解决")}
-          onClick={() => prepare('mark', data)}
-        >
+      {file.base?.text !== undefined && <details class="mergeBase">
+        <summary>{tr('共同祖先')}</summary>
+        <pre>{file.base.text}</pre>
+      </details>}
+      <div class="buttons right pads mergeSave">
+        <button disabled={busy || running || unresolved || text !== file.text || !editable}
+          title={tr("将磁盘上的当前内容标记为已解决")} onClick={() => prepare('mark', data)}>
           {tr('标记已解决')}
         </button>
-        <button
-          class="primary"
-          disabled={!editable || !!block || busy}
-          onClick={() => prepare('resolve', { ...data, text })}
-        >
+        <button class="primary" disabled={!editable || unresolved || busy || running}
+          onClick={() => prepare('resolve', { ...data, text })}>
           {tr('保存并暂存')}
         </button>
       </div>
@@ -399,6 +474,7 @@ function Resolver({ file, path, repo, busy, prepare, drafts }) {
 function ConflictPane(props) {
   const { repo, call, busy, prepare } = props
   const drafts = useRef(new Map())
+  const auto = useRef({ enabled: props.autoResolve, attempted: new Set() })
   const [id, select] = useState(''),
     [rev, refresh] = useState(0)
   const paths = repo.conflicts || [],
@@ -434,7 +510,7 @@ function ConflictPane(props) {
             <Icon title={tr("重新加载磁盘版本")} icon={RefreshCw} onClick={() => refresh(rev + 1)} />
           </div>
           {file && !file.error ? (
-            <Resolver key={path + file.version + rev} {...props} file={file} path={path} drafts={drafts} />
+            <Resolver key={path + file.version + rev} {...props} file={file} path={path} drafts={drafts} auto={auto} />
           ) : (
             <p class="pads">{file?.error || tr('读取版本…')}</p>
           )}
@@ -447,6 +523,11 @@ function ConflictPane(props) {
 }
 export function Flow({
   collaborate,
+  quickPull,
+  diverged,
+  preferSmart,
+  autoResolve,
+  openConflict,
   launch,
   act,
   mode,
@@ -460,6 +541,7 @@ export function Flow({
   events,
 }) {
   const [plan, preview] = useState(null),
+    [smart, setSmart] = useState(preferSmart),
     [error, fail] = useState(''),
     [confirm, ack] = useState(false)
   const close = () => {
@@ -504,21 +586,22 @@ export function Flow({
           notify(tr('已请求 Codex 分析'))
           return
         }
-        let success = false
+        let error
         try {
           await call('flow.execute', { ticket: p.ticket })
-          success = true
-        } finally {
-          preview(null)
-          await reload(p.action === 'downloadSwitch')
+        } catch (e) {
+          error = e
         }
-        if (success) {
-          notify(tr('{0}已完成', tr(labels[p.action])))
-          if (create === true && p.action === 'push')
-            collaborate({ create: true, remote: p.remote, source: p.branch })
-          if (!['conflict', 'stash'].includes(mode) || ['continue', 'abort', 'branch'].includes(p.action))
-            setMode('')
-        }
+        preview(null)
+        const state = await reload(p.action === 'downloadSwitch')
+        if (p.action === 'pull' && error?.mergeConflict && state?.conflicts?.length)
+          return openConflict(smart && p.ahead > 0)
+        if (error) throw error
+        notify(tr('{0}已完成', tr(labels[p.action])))
+        if (create === true && p.action === 'push')
+          collaborate({ create: true, remote: p.remote, source: p.branch })
+        if (!['conflict', 'stash'].includes(mode) || ['continue', 'abort', 'branch'].includes(p.action))
+          setMode('')
       },
       (msg) => {
         preview(null)
@@ -550,7 +633,7 @@ export function Flow({
               <button
                 class="link"
                 onClick={() => {
-                  setMode('conflict')
+                  openConflict()
                   fail('')
                 }}
               >
@@ -564,6 +647,7 @@ export function Flow({
             <strong>{plan.summary}</strong>
             <p class="path">{repo.root}</p>
             {plan.path && <p class="path">{plan.path}</p>}
+            {plan.action === 'pull' && plan.ahead > 0 && <MergeOption checked={smart} change={setSmart} />}
             {plan.commits && (
               <>
                 <b>{tr('提交范围 · 最多列出 100 条')}</b>
@@ -614,12 +698,12 @@ export function Flow({
           </div>
         )}
         <div class="flowMain" hidden={!!plan}>
-          {['pull', 'push'].includes(mode) && <SyncForm {...{ repo, mode, prepare, busy }} />}
+          {['pull', 'push'].includes(mode) && <SyncForm {...{ repo, mode, prepare, busy, quickPull, diverged }} />}
           {mode === 'discover' && <BranchBrowser {...{ repo, call, busy, prepare, act }} />}
           {mode === 'recovery' && <Recovery {...{ repo, call, busy, prepare }} />}
           {mode === 'stats' && <Stats {...{ repo, call }} />}
           {mode === 'stash' && <StashPane {...{ repo, call, prepare, busy }} />}
-          {mode === 'conflict' && <ConflictPane {...{ repo, call, prepare, busy, task, notify }} />}
+          {mode === 'conflict' && <ConflictPane {...{ repo, call, prepare, busy, autoResolve }} />}
           {mode === 'activity' && (
             <div class="pads">
               {!!commands?.events?.length && (

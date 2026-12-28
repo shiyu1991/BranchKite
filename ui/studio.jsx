@@ -29,7 +29,7 @@ export function Diagnostics({ call }) {
   return (
     <div class="checks">
       <div class="line">
-        <strong>BranchKite v{version}</strong>
+        <strong>BranchKite for Codex v{version}</strong>
         <i />
         <Icon icon={RefreshCw} title={tr("重新自检")} onClick={() => refresh(tick + 1)} />
       </div>

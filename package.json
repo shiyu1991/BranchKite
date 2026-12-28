@@ -1,6 +1,6 @@
 {
-  "name": "gittoolbox-local",
-  "version": "1.3.0",
+  "name": "branchkite-local",
+  "version": "1.4.0",
   "private": true,
   "license": "MIT",
   "type": "module",

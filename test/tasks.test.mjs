@@ -140,23 +140,23 @@ test('从隔离标签安装包校验下载与过期保护', async (t) => {
   f.change(
     '.agents/plugins/marketplace.json',
     JSON.stringify({
-      name: 'gittoolbox-local',
-      plugins: [{ name: 'gittoolbox', source: { path: './plugins/gittoolbox' } }],
+      name: 'branchkite-local',
+      plugins: [{ name: 'branchkite-codex', source: { path: './plugins/gittoolbox' } }],
     }),
   )
   for (const name of ['server.mjs', 'panel.html', 'mcp.json']) f.change('plugins/gittoolbox/' + name, 'test')
-  f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'gittoolbox', version: '1.0.0' }))
+  f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'branchkite-codex', version: '1.0.0' }))
   f.run('add', '.')
   f.run('commit', '-m', 'release')
   f.run('tag', '-a', 'v1.0.0', '-m', 'annotated')
   f.run('push', 'origin', 'v1.0.0')
   const mirror = f.run('remote', 'get-url', 'origin')
   let root = f.cwd
-  f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'gittoolbox', version: '1.0.1' }))
+  f.change('plugins/gittoolbox/plugin.json', JSON.stringify({ name: 'branchkite-codex', version: '1.0.1' }))
   const service = {
     cli: async (cmd, op, path) => {
       if (cmd === 'marketplace' && op === 'add') root = path
-      return JSON.stringify({ marketplaces: [{ name: 'gittoolbox-local', root }] })
+      return JSON.stringify({ marketplaces: [{ name: 'branchkite-local', root }] })
     },
     git: async (...args) =>
       execFileSync(

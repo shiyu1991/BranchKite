@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { fixture } from './fixture.mjs'
 import { Repository } from '../plugins/gittoolbox/git.mjs'
 import { flow } from '../plugins/gittoolbox/flow.mjs'
+import { suggestMerge } from '../plugins/gittoolbox/conflicts.mjs'
 import { commitTool } from '../plugins/gittoolbox/commit.mjs'
 const setup = (t) => {
   const f = fixture()
@@ -14,6 +15,58 @@ const setup = (t) => {
   const perform = async (a, d) => execute(await prepare(a, d))
   return { ...f, r, api, prepare, execute, perform }
 }
+test('直接拉取只快进当前分支的实际上游，保留恢复点且不会重复执行', async (t) => {
+  const { run, change, r, prepare, execute, api } = setup(t)
+  const start = run('rev-parse', 'HEAD')
+  run('push', '-u', 'origin', 'HEAD:refs/heads/team/incoming')
+  run('switch', '-c', 'remote-update')
+  change('incoming.txt', 'from upstream\n')
+  run('add', 'incoming.txt')
+  run('commit', '-m', 'remote only')
+  run('push', 'origin', 'HEAD:refs/heads/team/incoming')
+  run('switch', 'feature/search')
+  const options = { direct: true, remote: 'origin', branch: 'team/incoming' }
+  await assert.rejects(prepare('pull', { ...options, branch: 'main' }), /上游/)
+  await assert.rejects(prepare('pull', { ...options, mode: 'merge' }))
+  const ready = await prepare('pull', options)
+  assert.equal(ready.behind, 1)
+  assert.ok(ready.ticket && !ready.patch)
+  assert.equal(run('rev-parse', 'HEAD'), start)
+  await execute(ready)
+  assert.equal((await r.state()).oid, run('rev-parse', 'remote-update'))
+  assert.equal(run('show', 'HEAD:incoming.txt'), 'from upstream')
+  assert.ok((await api('recovery')).list.some(x => x.oid === start && x.name === 'feature/search'))
+  await assert.rejects(execute(ready))
+  const unchanged = await prepare('pull', options)
+  assert.equal(unchanged.outcome, 'current')
+  assert.ok(!unchanged.ticket)
+})
+test('直接拉取遇到上游变更、本地修改或分叉均不改写工作区', async (t) => {
+  const { run, change, prepare, execute } = setup(t)
+  const current = run('branch', '--show-current')
+  const options = { direct: true, remote: 'origin', branch: current }
+  run('push', 'origin', 'HEAD:refs/heads/' + current)
+  const local = run('rev-parse', 'HEAD')
+  const remote = run('commit-tree', 'HEAD^{tree}', '-p', local, '-m', 'remote')
+  run('push', 'origin', remote + ':refs/heads/' + current)
+  const ready = await prepare('pull', options)
+  run('branch', '--set-upstream-to=origin/main')
+  await assert.rejects(execute(ready), /上游/)
+  run('branch', '--set-upstream-to=origin/' + current)
+  const later = await prepare('pull', options)
+  change('local.txt', 'pending')
+  await assert.rejects(execute(later), /工作区/)
+  await assert.rejects(prepare('pull', options), /本地改动/)
+  assert.equal(run('rev-parse', 'HEAD'), local)
+  run('add', '--', 'local.txt')
+  run('commit', '-m', 'different history')
+  const divergent = run('rev-parse', 'HEAD')
+  const result = await prepare('pull', options)
+  assert.equal(result.outcome, 'diverged')
+  assert.ok(!result.ticket)
+  assert.equal(run('rev-parse', 'HEAD'), divergent)
+  assert.equal(run('show', 'HEAD:local.txt'), 'pending')
+})
 test('首次发布、上游、快进、分叉和变基', async (t) => {
   const { run, change, prepare, perform, execute, api } = setup(t)
   const remote = { remote: 'origin', branch: 'topic/new', track: true }
@@ -50,6 +103,46 @@ test('首次发布、上游、快进、分叉和变基', async (t) => {
   assert.equal(run('log', '-1', '--format=%s'), 'mine')
   await assert.rejects(prepare('push', { ...remote, branch: '--all' }))
 })
+test('智能合并只生成冲突片段草稿，CLI 不可用、结果无效及文件已变时保留手动处理', async (t) => {
+  const { run, change, api, r } = setup(t)
+  const path = 'theme.css'
+  run('switch', '-c', 'incoming')
+  change(path, 'body { background: white; }\n')
+  run('commit', '-am', 'incoming')
+  run('switch', 'feature/search')
+  change(path, 'body { color: red; }\n')
+  run('commit', '-am', 'current')
+  assert.throws(() => run('merge', 'incoming'))
+  const text = 'unchanged\r\n<<<<<<< HEAD\r\nleft\r\n||||||| base\r\nold\r\n=======\r\nright\r\n>>>>>>> incoming\r\nkept\r\n<<<<<<< HEAD\r\na\r\n=======\r\nb\r\n>>>>>>> incoming\r\n'
+  change(path, text)
+  const data = async () => ({ path, confirmed: true, version: (await api('conflict', { path })).version })
+  const request = await data()
+  let calls = 0
+  const invoke = async (prompt) => {
+    calls++
+    const received = JSON.parse(prompt.split('\n').at(-1))
+    assert.equal(received.blocks[0].left, 'left\n')
+    assert.equal(received.blocks[0].base, 'old\n')
+    assert.equal(received.blocks[1].right, 'b\n')
+    return JSON.stringify(['merged', 'a\nb\n'])
+  }
+  await assert.rejects(suggestMerge(r, { ...request, confirmed: false }, invoke))
+  assert.equal(calls, 0)
+  const result = await suggestMerge(r, request, invoke)
+  assert.equal(result.text, 'unchanged\r\nmerged\r\nkept\r\na\r\nb\r\n')
+  assert.equal((await api('conflict', { path })).text, text)
+  for (const invalid of ['[]', 'not JSON', '["<<<<<<< left","ok"]', '["valid",null]', '["",""]'])
+    await assert.rejects(suggestMerge(r, request, async () => invalid))
+  await assert.rejects(suggestMerge(r, request, async () => { throw Error('quota') }))
+  await assert.rejects(suggestMerge(r, request, async () => {
+    change(path, 'manual edit')
+    return '["replacement","ok"]'
+  }), /文件已改变/)
+  change(path, text.replace('left', 'password=example_value_123'))
+  await assert.rejects(suggestMerge(r, await data(), invoke), /敏感/)
+  assert.equal(calls, 1)
+  assert.deepEqual((await r.state()).conflicts, [path])
+})
 test('冲突三方预览，过期保护、手工编辑、继续及中止', async (t) => {
   const { run, change, prepare, perform, execute, api, r } = setup(t)
   const path = '界面.ts'
@@ -66,6 +159,7 @@ test('冲突三方预览，过期保护、手工编辑、继续及中止', async
   const file = await api('conflict', { path })
   assert.equal(file.ours.text, 'right\n')
   assert.equal(file.theirs.text, 'left\n')
+  assert.equal(file.base.text, 'export const search = true\nexport const star = true\n')
   await assert.rejects(prepare('continue'))
   await assert.rejects(prepare('resolve', { path, version: file.version, text: file.text }))
   const expired = await prepare('ours', { path, version: file.version })

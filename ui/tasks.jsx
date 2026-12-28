@@ -393,7 +393,7 @@ function Updates({ call, perform, updater, notify }) {
   return (
     <>
       <div class="tbar">
-        <strong>BranchKite v{version}</strong>
+        <strong>BranchKite for Codex v{version}</strong>
         <i />
         <button class="link" onClick={() => check('check')}>
           {tr('浏览 Git 标签')}
@@ -457,6 +457,7 @@ function Updates({ call, perform, updater, notify }) {
         </div>
       )}
       <h4>{tr('更新日志')}</h4>
+      <p>{tr('1.4.0 · 新增直接拉取、Codex 智能合并与手动处理。')}</p>
       <p>{tr('1.3.0 · 新增正式版提醒、单次升级和可选的退出后自动安装。')}</p>
       <p>{tr('1.2.2 · 升级时校验面板版本和文件内容，自动恢复与本地安装源匹配的界面。')}</p>
       <p>{tr('1.2.1 · 下载链接跟随最新正式版，发布前自动测试并校验安装包和离线演示。')}</p>

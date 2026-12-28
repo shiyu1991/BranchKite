@@ -27,10 +27,10 @@ let server
 try {
   const cli = (...a) => execFileSync(codex, a, opts)
   cli('plugin', 'marketplace', 'add', root)
-  console.log(cli('plugin', 'add', 'gittoolbox@gittoolbox-local').split('\n')[0])
-  const entry = JSON.parse(cli('mcp', 'list', '--json')).find((x) => x.name === 'gittoolbox')
+  console.log(cli('plugin', 'add', 'branchkite-codex@branchkite-local').split('\n')[0])
+  const entry = JSON.parse(cli('mcp', 'list', '--json')).find((x) => x.name === 'branchkite-codex')
   assert.ok(entry?.enabled && entry.transport.args[0].startsWith(home))
-  const installed = join(home, 'plugins', 'cache', 'gittoolbox-local', 'gittoolbox', pkg.version)
+  const installed = join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex', pkg.version)
   assert.equal(resolve(entry.transport.args[0]), join(installed, 'server.mjs'))
   const cachedPanel = join(installed, 'panel.html')
   const expectedPanel = readFileSync(join(root, 'plugins', 'gittoolbox', 'panel.html'), 'utf8')
@@ -63,7 +63,7 @@ try {
       send(method, params, id)
     })
   await req('initialize', {
-    clientInfo: { name: 'gittoolbox_test', version: '1.0.0' },
+    clientInfo: { name: 'branchkite_test', version: '1.0.0' },
     capabilities: { experimentalApi: true },
   })
   send('initialized')
@@ -76,9 +76,10 @@ try {
   const inventory = await req('skills/list', { cwds: [fixtureRepo.cwd], forceReload: true })
   const skill = inventory.data
     .flatMap((d) => d.skills)
-    .find((s) => s.name === 'gittoolbox' || s.name.endsWith(':gittoolbox'))
+    .find((s) => s.name === 'branchkite-codex' || s.name.endsWith(':branchkite-codex'))
   console.log('Skill discovery:', skill?.name, skill?.enabled)
   assert.ok(skill?.enabled, 'BranchKite skill not found')
+  assert.equal(inventory.data.flatMap(d => d.skills).some(s => s.name === 'gittoolbox' || s.name.endsWith(':gittoolbox')), false)
   const threadId = start.thread.id
   await req('thread/inject_items', {
     threadId,
@@ -90,10 +91,10 @@ try {
       },
     ],
   })
-  const info = await req('mcpServerStatus/list', { threadId, serverName: 'gittoolbox' })
-  const registered = info.data.find((x) => x.name === 'gittoolbox')
+  const info = await req('mcpServerStatus/list', { threadId, serverName: 'branchkite-codex' })
+  const registered = info.data.find((x) => x.name === 'branchkite-codex')
   assert.ok(registered, 'No MCP registration')
-  const tool = registered.tools.open_gittoolbox
+  const tool = registered.tools.open_branchkite
   assert.equal(tool._meta['openai/ui'].entrypoints[0].type, 'thread')
   // app-server requires an ID even for a transient, unpersisted workspace.
   await req('project/create', {
@@ -108,47 +109,47 @@ try {
     sandbox: 'read-only',
   })
   const blankCall = (tool, args) =>
-    req('mcpServer/tool/call', { server: 'gittoolbox', threadId: transient.thread.id, tool, arguments: args })
-  const blank = await blankCall('open_gittoolbox', {})
-  const picker = await blankCall('gittoolbox_panel', {
-    session: blank._meta.gittoolbox.session,
+    req('mcpServer/tool/call', { server: 'branchkite-codex', threadId: transient.thread.id, tool, arguments: args })
+  const blank = await blankCall('open_branchkite', {})
+  const picker = await blankCall('branchkite_panel', {
+    session: blank._meta.branchkite.session,
     op: 'open',
     data: {},
   })
-  assert.deepEqual(picker._meta.gittoolbox, { select: true })
+  assert.deepEqual(picker._meta.branchkite, { select: true })
   console.log('PASS · transient thread does not reveal an unrelated repository')
   if (process.platform === 'win32') {
     // Only the isolated copy gets a simulated accessible project label. Exercise
     // the real compiler, marker handoff, project lookup and Git repository open.
     const adapter = join(dirname(entry.transport.args[0]), 'ProjectContext.cs')
     const original = readFileSync(adapter)
-    const { marker, session } = blank._meta.gittoolbox
+    const { marker, session } = blank._meta.branchkite
     assert.match(marker, /^[0-9a-f-]{36}$/)
     assert.notEqual(marker, session)
-    const probe = (value) => blankCall('gittoolbox_panel', { session, op: 'open', data: { marker: value } })
+    const probe = (value) => blankCall('branchkite_panel', { session, op: 'open', data: { marker: value } })
     try {
       writeFileSync(adapter, `class ProjectContext {
         static void Main(string[] args) {
           if (args.Length == 1 && args[0] == "${marker}") System.Console.Write("atlas-web");
         }
       }`)
-      assert.deepEqual((await probe(crypto.randomUUID()))._meta.gittoolbox, { select: true })
-      const opened = (await probe(marker))._meta.gittoolbox
+      assert.deepEqual((await probe(crypto.randomUUID()))._meta.branchkite, { select: true })
+      const opened = (await probe(marker))._meta.branchkite
       assert.equal(opened.root, fixtureRepo.cwd)
       assert.equal(opened.watchWindow, true)
-      const verify = () => blankCall('gittoolbox_panel', {
+      const verify = () => blankCall('branchkite_panel', {
         session, op: 'project.check', data: { root: opened.root },
       })
-      assert.ok((await verify())._meta.gittoolbox.ok)
+      assert.ok((await verify())._meta.branchkite.ok)
       writeFileSync(adapter, 'class ProjectContext { static void Main() { System.Console.Write("other"); } }')
-      assert.ok((await verify())._meta.gittoolbox.reopen)
+      assert.ok((await verify())._meta.branchkite.reopen)
       console.log('PASS · Windows selector opens a registered root and invalidates it when selection changes')
     } finally {
       writeFileSync(adapter, original)
     }
   }
   const call = (name, args) =>
-    req('mcpServer/tool/call', { server: 'gittoolbox', threadId, tool: name, arguments: args })
+    req('mcpServer/tool/call', { server: 'branchkite-codex', threadId, tool: name, arguments: args })
   const dbPath = join(home, 'state_5.sqlite')
   let persisted = false
   if (existsSync(dbPath)) {
@@ -157,10 +158,10 @@ try {
     console.log('Thread materialized by host:', persisted)
     db.close()
   }
-  const panel = await call('open_gittoolbox', {})
-  const session = panel._meta.gittoolbox.session
+  const panel = await call('open_branchkite', {})
+  const session = panel._meta.branchkite.session
   const html = await req('mcpServer/resource/read', {
-    server: 'gittoolbox',
+    server: 'branchkite-codex',
     uri: tool._meta.ui.resourceUri,
     threadId,
   })
@@ -172,18 +173,18 @@ try {
     html.contents[0].text.length,
     'characters',
   )
-  const get = async (data) => call('gittoolbox_panel', { session, op: 'open', data })
+  const get = async (data) => call('branchkite_panel', { session, op: 'open', data })
   const auto = await get({})
-  console.log('Codex thread auto-detected:', auto._meta?.gittoolbox?.root === fixtureRepo.cwd)
-  if (persisted) assert.equal(auto._meta?.gittoolbox?.root, fixtureRepo.cwd)
+  console.log('Codex thread auto-detected:', auto._meta?.branchkite?.root === fixtureRepo.cwd)
+  if (persisted) assert.equal(auto._meta?.branchkite?.root, fixtureRepo.cwd)
   const state = await get({ path: fixtureRepo.cwd })
   if (state.isError) throw Error(JSON.stringify(state.content))
-  assert.equal(state._meta.gittoolbox.refs.length, 133)
+  assert.equal(state._meta.branchkite.refs.length, 133)
   console.log('PASS · private panel tool received all 133 references via Codex')
   const query = async (op, data) => {
-    const result = await call('gittoolbox_panel', { session, op, data: { root: fixtureRepo.cwd, ...data } })
+    const result = await call('branchkite_panel', { session, op, data: { root: fixtureRepo.cwd, ...data } })
     if (result.isError) throw Error(result.content[0].text)
-    return result._meta.gittoolbox
+    return result._meta.branchkite
   }
   const linked = await query('trees.list', {})
   assert.ok(linked.available)

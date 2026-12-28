@@ -5,8 +5,8 @@ import { navigationPlan, navigate, recovery, discover, summary } from './navigat
 import { randomUUID, createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { syncPlan } from './sync.mjs'
-import { conflictFile, conflictPlan, resolveFile } from './conflicts.mjs'
+import { checkDirectPull, syncPlan } from './sync.mjs'
+import { conflictFile, conflictPlan, resolveFile, suggestMerge } from './conflicts.mjs'
 const pending = new WeakMap()
 function check(ok, msg) {
   if (!ok) throw Error(msg)
@@ -117,11 +117,16 @@ export async function flow(repo, op, d) {
     return { text: patch.slice(0, 180000), shortened: patch.length > 180000 }
   }
   if (op === 'conflict') return conflictFile(repo, d.path)
+  if (op === 'suggestMerge') return suggestMerge(repo, d)
   return repo.exclusive(
     async () => {
       if (op === 'prepare') {
-        const p = await plan(repo, d, false),
-          ticket = randomUUID()
+        const p = await plan(repo, d, false)
+        if (p.outcome) {
+          pending.delete(repo)
+          return p
+        }
+        const ticket = randomUUID()
         pending.set(repo, { p, d, ticket, until: Date.now() + 90000 })
         const { args, text, ...summary } = p
         return { ...summary, ticket }
@@ -132,8 +137,11 @@ export async function flow(repo, op, d) {
       pending.delete(repo)
       const p = await plan(repo, saved.d, true)
       check(JSON.stringify(p) === JSON.stringify(saved.p), tr('远程或本地状态已变化，请重新预览。'))
-      if (['push', 'pull'].includes(p.action))
-        check((await repo.state()).stamp === p.stamp, tr('网络检查期间工作区已改变。'))
+      if (['push', 'pull'].includes(p.action)) {
+        const now = await repo.state()
+        check(now.stamp === p.stamp, tr('网络检查期间工作区已改变。'))
+        if (saved.d.direct) checkDirectPull(now, saved.d)
+      }
       if (p.action === 'pull') await backup(repo, p.source, p.oid)
       if (['undo', 'download', 'downloadSwitch'].includes(p.action)) await navigate(repo, p)
       else if (p.args) await repo.run(p.args, { write: true, timeout: 45000 })

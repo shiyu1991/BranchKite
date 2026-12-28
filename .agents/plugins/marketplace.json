@@ -1,11 +1,11 @@
 {
-  "name": "gittoolbox-local",
+  "name": "branchkite-local",
   "interface": {
-    "displayName": "BranchKite"
+    "displayName": "BranchKite for Codex"
   },
   "plugins": [
     {
-      "name": "gittoolbox",
+      "name": "branchkite-codex",
       "source": {
         "source": "local",
         "path": "./plugins/gittoolbox"

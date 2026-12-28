@@ -2,8 +2,8 @@ import { tr, locale, followLocale } from './i18n.js'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.3.0'
-const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
+export const version = '1.4.0'
+const app = new App({ name: 'branchkite-codex', version }, {}, { autoResize: false })
 const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
 function projectContext(host = {}) {
   return Object.fromEntries(projectKeys.filter((k) => host[k] != null).map((k) => [k, host[k]]))
@@ -44,10 +44,10 @@ export async function connect(ready, fail) {
     if (session) bind()
   }
   app.ontoolresult = async (result) => {
-    const key = result._meta?.gittoolbox?.session
+    const key = result._meta?.branchkite?.session
     if (!key) return
     session = key
-    marker = result._meta.gittoolbox.marker
+    marker = result._meta.branchkite.marker
     followLocale(app.getHostContext())
     context ??= projectContext(app.getHostContext())
     bind()
@@ -62,12 +62,15 @@ export async function connect(ready, fail) {
 }
 async function request(session, op, data) {
   const result = await app.callServerTool(
-    { name: 'gittoolbox_panel', arguments: { session, op, data: { ...data, uiLocale: locale(), uiVersion: version } } },
+    { name: 'branchkite_panel', arguments: { session, op, data: { ...data, uiLocale: locale(), uiVersion: version } } },
     { timeout: op === 'team.execute' || op.startsWith('updates.') || op === 'team.search' ? 120000 : 65000 },
   )
-  if (result.isError || !result._meta?.gittoolbox)
-    throw Error(result.content?.[0]?.text || tr('无法读取 Git 数据，请重新打开面板。'))
-  return result._meta.gittoolbox
+  if (result.isError || !result._meta?.branchkite) {
+    const error = Error(result.content?.[0]?.text || tr('无法读取 Git 数据，请重新打开面板。'))
+    error.mergeConflict = result._meta?.mergeConflict === true
+    throw error
+  }
+  return result._meta.branchkite
 }
 
 export async function openChatLink(url) {

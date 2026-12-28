@@ -248,6 +248,26 @@
 
 .blocknav {
   flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+}
+.mergeAssist {
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding-block: 4px;
+}
+.mergeAssist span { flex: 1 1 180px; }
+.mergeAssist button, .blocknav button { white-space: nowrap; }
+.merger pre.localBlock { background: color-mix(in srgb, var(--selected) 46%, var(--surface)); }
+.merger pre.incomingBlock { background: color-mix(in srgb, var(--mint) 46%, var(--surface)); }
+.mergeBase { margin: 8px 12px; font-size: 12px; }
+.mergeBase summary { cursor: pointer; color: var(--muted); }
+.mergeBase pre { overflow: auto; max-height: 18vh; padding: 8px; background: var(--soft); }
+.mergeSave.buttons { margin: 0; flex-wrap: wrap; border-top: 1px solid var(--border); }
+.flow-conflict select { min-width: 0; }
+@media (max-width: 780px) {
+  .merger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .blocknav { gap: 3px; }
+  .blocknav .link { padding-inline: 3px; }
 }
 .blocknav button:disabled {
   opacity: 0.4;

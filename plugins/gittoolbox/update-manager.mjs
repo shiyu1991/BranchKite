@@ -186,7 +186,7 @@ export async function manage(home, running, op, data = {}, service = {}) {
 
 // Shared read transactions last exactly as long as each cached MCP process.
 // A short-lived installer can take an exclusive lock only after the last one exits.
-function lease(home, exclusive) {
+export function lease(home, exclusive) {
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
   mkdirSync(directory(home), { recursive: true })
   check(lstatSync(directory(home)).isDirectory(), tr('不是有效的更新目录。'))
@@ -214,8 +214,8 @@ export async function finishUpdate(home, service = tools(home)) {
       if (!p || (s.mode !== 'auto' && p.once !== true)) return false
       try {
         const state = await available(home, service.cli)
-        const plugins = JSON.parse(await service.cli('list', '--marketplace', 'gittoolbox-local', '--json'))
-        const installed = plugins.installed?.find(x => x.pluginId === 'gittoolbox@gittoolbox-local')
+        const plugins = JSON.parse(await service.cli('list', '--marketplace', 'branchkite-local', '--json'))
+        const installed = plugins.installed?.find(x => x.pluginId === 'branchkite-codex@branchkite-local')
         check(installed?.enabled && installed.installed && 'v' + installed.version === state.current &&
           resolve(installed.source.path) === resolve(state.root, 'plugins', 'gittoolbox'), tr('确认已过期。'))
         check(same(p, s.latest) && stable.test(p.version) && newer(p.version, state.current) &&
@@ -240,7 +240,7 @@ export async function finishUpdate(home, service = tools(home)) {
 }
 
 export function watchUpdates(home, version) {
-  const installed = join(home, 'plugins', 'cache', 'gittoolbox-local', 'gittoolbox', version)
+  const installed = join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex', version)
   if (resolve(installed) !== import.meta.dirname) return
   let active
   try { active = lease(home, false) } catch { return }

@@ -192,6 +192,19 @@ header {
   padding: 8px 10px 4px;
   gap: 2px;
 }
+.pullTools {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.pullTools .icon.pullOptions {
+  width: 17px;
+  padding-inline: 0;
+}
+.pullTools .icon[aria-busy=true] {
+  color: var(--blue);
+  opacity: 1;
+}
 .updateBadge {
   color: var(--blue);
   font-size: 12px;
@@ -595,6 +608,39 @@ footer {
   display: block;
   font-weight: 550;
 }
+.mask .modal.settingsModal {
+  width: min(480px, calc(100vw - 28px));
+  max-height: min(620px, 86vh);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.settingsModal > .dialog-title,
+.settingsModal > .buttons {
+  margin: 0;
+  padding: 10px 16px;
+  flex: none;
+}
+.settingsModal > .dialog-title { border-bottom: 1px solid var(--border); }
+.settingsModal > .buttons { border-top: 1px solid var(--border); }
+.settingsBody {
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.settingsBody .path { margin-bottom: 0; }
+.modal .mergeOption label, .mergeOption label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-weight: 500;
+}
+.mergeOption { margin-block: 12px; }
+.mergeOption small { display: block; margin-top: 5px; }
+.mergeOption input[type=checkbox] { margin: 0; width: auto; flex: none; }
 .modal input,
 .modal select {
   width: 100%;

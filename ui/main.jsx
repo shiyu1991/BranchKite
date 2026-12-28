@@ -7,7 +7,7 @@ import { Team } from './team.jsx'
 import { Studio, Diagnostics } from './studio.jsx'
 import { Delta } from './navigation.jsx'
 import { Cloud, History as RecoveryIcon } from 'lucide-preact'
-import { Flow, useLocalRefresh } from './flow.jsx'
+import { Flow, MergeOption, useLocalRefresh } from './flow.jsx'
 import { Archive, Terminal, ArrowDown, ArrowUp } from 'lucide-preact'
 import { Trees } from './trees.jsx'
 import { LogPanel } from './log.jsx'
@@ -71,7 +71,8 @@ function LanguagePicker() {
     </div>
   )
 }
-function Modal({ state: x, close, submit, busy, call, updater }) {
+function Modal({ state: x, close, submit, busy, call, updater, preferSmart }) {
+  const [smart, setSmart] = useState(preferSmart)
   const field = useRef(),
     box = useRef(),
     hero = x.kind === 'confirm'
@@ -89,7 +90,7 @@ function Modal({ state: x, close, submit, busy, call, updater }) {
       }}
     >
       <form
-        class="modal"
+        class={x.kind === 'settings' ? 'modal settingsModal' : 'modal'}
         ref={box}
         role="dialog"
         aria-modal="true"
@@ -111,7 +112,7 @@ function Modal({ state: x, close, submit, busy, call, updater }) {
         }}
         onSubmit={(e) => {
           e.preventDefault()
-          submit(field.current?.value)
+          submit(field.current?.value, smart)
         }}
       >
         <div class="dialog-title">
@@ -131,7 +132,7 @@ function Modal({ state: x, close, submit, busy, call, updater }) {
           </>
         )}
         {x.kind === 'settings' && (
-          <>
+          <div class="settingsBody">
             <label>
               {tr('自动抓取远程分支')}
               <select aria-label={tr('自动抓取远程分支')} ref={field} defaultValue={String(x.interval)}>
@@ -142,10 +143,11 @@ function Modal({ state: x, close, submit, busy, call, updater }) {
             </label>
             <p class="faint">{tr('仅在此面板可见时运行。抓取所有配置的远程，不拉取或合并代码。')}</p>
             <LanguagePicker />
+            <MergeOption checked={smart} change={setSmart} />
             <UpdatePreferences model={updater} />
             <Diagnostics call={call} />
             <div class="path">{x.root}</div>
-          </>
+          </div>
         )}
         {x.kind === 'track' && (
           <label>
@@ -180,6 +182,7 @@ function Modal({ state: x, close, submit, busy, call, updater }) {
             {x.outgoing && <pre class="outgoing">{x.outgoing}</pre>}
             <p class="mono">{x.targetOid.slice(0, 10)}</p>
             <div class="path">{x.path || x.root}</div>
+            {['merge', 'rebase'].includes(x.action) && <MergeOption checked={smart} change={setSmart} />}
           </>
         )}
         {hero && !x.summary && (
@@ -260,6 +263,12 @@ function Panel({ connection }) {
   const [logScope, scope] = useState('')
   const [quick, setQuick] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [diverged, setDiverged] = useState(false)
+  const [autoResolve, armMerge] = useState(false)
+  function openConflict(auto = false) {
+    armMerge(auto)
+    panel('conflict')
+  }
   const fetching = useRef(false)
   const [repo, update] = useState(null),
     [prefs, preferences] = useState(emptyPrefs),
@@ -360,6 +369,33 @@ function Panel({ connection }) {
       bump((n) => n + 1)
       setLog({ ref: '', limit: 60 })
     }
+    return r
+  }
+  function previewPull(split = false) {
+    setDiverged(split)
+    panel('pull')
+  }
+  function quickPull() {
+    if (gate.current || fetching.current) return
+    if (repo.conflicts?.length) return openConflict()
+    if (!head?.upstream || repo.changes.length || repo.operation) return previewPull()
+    panel('')
+    task('直接拉取', async () => {
+      let plan
+      try {
+        plan = await call('flow.prepare', {
+          action: 'pull', direct: true, stamp: repo.stamp, ...head.upstream,
+        })
+        if (plan.ticket) await call('flow.execute', { ticket: plan.ticket })
+        else if (!['current', 'diverged'].includes(plan.outcome)) throw Error(tr('确认已失效，请重新预览。'))
+      } finally {
+        await reload()
+      }
+      if (plan.outcome === 'diverged') return previewPull(true)
+      if (plan.outcome === 'current') return notify(tr('已包含上游全部提交'))
+      setScreen(null)
+      notify(tr('已快进 {0} 个提交', plan.behind))
+    })
   }
   const refresh = () =>
     task('刷新分支…', async () => {
@@ -561,24 +597,29 @@ function Panel({ connection }) {
         setScreen({ ...result, title: repo.label + ' → ' + r.name, type: 'compare' })
       })
   }
-  function submit(value) {
+  function submit(value, smart) {
     if (busy) return
     if (dialog.kind === 'project') return open(value.trim().replace(/^"|"$/g, ''))
     if (dialog.kind === 'settings') {
       last.current = Date.now()
-      settings({ ...prefs, interval: Number(value) })
+      settings({ ...prefs, interval: Number(value), smartMerge: smart })
       modal(null)
     }
     if (dialog.row) plan(dialog.row, dialog.kind, value)
     if (dialog.kind === 'confirm')
       task('执行中…', async () => {
-        let out
+        let out, error
         try {
           out = await call('apply', { ticket: dialog.ticket })
+        } catch (e) {
+          error = e
         } finally {
           modal(null)
-          await reload(true)
         }
+        const after = await reload(true)
+        if (error?.mergeConflict && after.conflicts?.length && ['merge', 'rebase'].includes(dialog.action))
+          return openConflict(smart)
+        if (error) throw error
         notify(dialog.summary ? tr('{0}已完成 · {1}', tr(names[dialog.action]), out.name) : tr('已切换至 ') + out.name)
       })
     if (dialog.kind === 'error') {
@@ -652,12 +693,20 @@ function Panel({ connection }) {
                 {syncing ? tr('抓取中') : tr('抓取')}
               </button>
               <span class="toolRule" aria-hidden="true" />
-              <Icon
-                title={tr("拉取")}
-                icon={ArrowDown}
-                disabled={!!busy || syncing}
-                onClick={() => panel('pull')}
-              />
+              <div class="pullTools">
+                <button type="button" class="icon" aria-label={tr('直接拉取')}
+                  title={head?.upstream
+                    ? tr('直接拉取（仅快进） · {0}/{1} → {2}', head.upstream.remote, head.upstream.branch, repo.label)
+                    : tr('选择拉取来源')}
+                  disabled={!!busy || syncing} aria-busy={progress === '直接拉取'} onClick={quickPull}>
+                  {progress === '直接拉取' ? <LoaderCircle class="spin" size={16} /> : <ArrowDown size={16} />}
+                </button>
+                <button type="button" class="icon pullOptions" title={tr('预览拉取')}
+                  aria-label={tr('预览拉取')} aria-haspopup="dialog" disabled={!!busy || syncing}
+                  onClick={() => previewPull()}>
+                  <ChevronDown size={13} />
+                </button>
+              </div>
               <Icon
                 title={tr("推送")}
                 icon={ArrowUp}
@@ -756,7 +805,7 @@ function Panel({ connection }) {
             {!!(
               repo.conflicts?.length || ['合并', '变基', '拣选提交', '还原提交'].includes(repo.operation)
             ) && (
-              <button class="conflictEntry" onClick={() => panel('conflict')}>
+              <button class="conflictEntry" onClick={() => openConflict()}>
                 <TriangleAlert size={14} />
                 {tr(repo.operation) || tr('冲突')} · {tr('{0} 个冲突文件 · 处理', repo.conflicts?.length || 0)}
               </button>
@@ -935,7 +984,7 @@ function Panel({ connection }) {
         </>
       ) : dialog?.kind !== 'project' ? (
         <div class="welcome">
-          <img class={probe ? 'gtb-probe-' + probe : undefined} alt="BranchKite" src={__MARK__} />
+          <img class={probe ? 'gtb-probe-' + probe : undefined} alt="BranchKite for Codex" src={__MARK__} />
           {unbound ? (
             <>
               <h2>{tr('未获取到当前项目目录')}</h2>
@@ -950,7 +999,7 @@ function Panel({ connection }) {
             </>
           ) : (
             <>
-              <h2>BranchKite</h2>
+              <h2>BranchKite for Codex</h2>
               <p>{busy || tr('选择项目')}</p>
             </>
           )}
@@ -966,6 +1015,10 @@ function Panel({ connection }) {
             act(a, r)
           }}
           setMode={panel}
+          quickPull={quickPull}
+          diverged={diverged}
+          preferSmart={prefs.smartMerge !== false}
+          {...{ autoResolve, openConflict }}
           {...{ repo, call, task, reload, notify, events }}
           busy={!!busy || syncing}
         />
@@ -988,7 +1041,8 @@ function Panel({ connection }) {
         <Studio initial={studio} close={() => launch(null)} {...{ repo, call, reload, notify }} />
       )}
       {dialog && (
-        <Modal call={call} updater={updater} key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />
+        <Modal call={call} updater={updater} key={dialog.kind} state={dialog} close={close} submit={submit}
+          preferSmart={prefs.smartMerge !== false} busy={!!busy} />
       )}
       </ColumnSettings.Provider>
     </main>
@@ -1008,7 +1062,7 @@ function Host() {
   if (connection && !error) return <Panel key={connection.id} connection={connection} />
   return (
     <div class="welcome">
-      <img alt="BranchKite" src={__MARK__} />
+      <img alt="BranchKite for Codex" src={__MARK__} />
       <p>{error || tr('连接 BranchKite…')}</p>
       {error && <LanguagePicker />}
       {error && <button class="primary" onClick={() => location.reload()}>{tr('重试')}</button>}
