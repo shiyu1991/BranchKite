@@ -1,18 +1,18 @@
-# BranchKite v1.2.2 · Windows
+# BranchKite v1.3.0 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 修复升级后显示旧版面板的问题。构建过程在界面准备好后才写入新版清单，安装及更新会核对界面版本和文件摘要。
-- 打开面板时若缓存不完整，插件会从已注册的本地安装目录恢复匹配的界面。若没有匹配文件，会提示重新安装。
-- 升级后请重新打开面板。已在运行的旧服务如未刷新，请在任务结束后重启 Codex。
+- 在设置或「任务 → 版本」选择更新方式。默认面板可见且空闲时每天检查一次正式版，用工具栏提示新版本。
+- 支持仅手动检查、只提醒、自动下载和退出后自动安装。可以仅升级一次，也可以在安装前取消。
+- 最后一个插件服务正常退出后再切换版本。不会强制重启 Codex，安装失败时尝试恢复原版本并暂停自动安装。
 
 ## Changes
 
-- The build publishes the versioned manifest after the panel is ready. Installation and updates verify the panel version and file digest.
-- When the cached panel is missing or out of date, BranchKite restores a matching copy from the registered local installation. If no copy matches, the panel requests a reinstall.
-- Reopen the panel after upgrading. If the previous service is still running, restart Codex after active tasks finish.
+- In Settings or Tasks → Versions, choose how to update. By default a visible, idle panel checks for stable releases once a day and shows a toolbar notice.
+- Choose manual checks, notifications, automatic downloads or installation on exit. Schedule one update or cancel a pending installation.
+- The last plugin service must exit normally before installation. BranchKite never forces a Codex restart. A failed installation pauses automatic installs and attempts to restore the previous version.
 
 ## 文件选择 / Downloads
 

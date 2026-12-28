@@ -2,7 +2,7 @@ import { tr, locale, followLocale } from './i18n.js'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.2.2'
+export const version = '1.3.0'
 const app = new App({ name: 'gittoolbox', version }, {}, { autoResize: false })
 const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
 function projectContext(host = {}) {

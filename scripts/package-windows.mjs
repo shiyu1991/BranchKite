@@ -40,7 +40,7 @@ assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Re
 const modules = [
   'en', 'messages', 'i18n', 'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
   'log', 'navigator', 'operations', 'organize', 'panel', 'policy', 'refs', 'safety', 'sequence',
-  'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'updates', 'worktrees',
+  'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'update-manager', 'updates', 'worktrees',
 ]
 const files = [
   '.agents/plugins/marketplace.json', 'Install.cmd', 'README.md', 'README.en.md',

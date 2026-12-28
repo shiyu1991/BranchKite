@@ -37,9 +37,20 @@ try {
     if (msg.type() === 'error') console.log('Browser:', msg.text().slice(0, 200))
   })
   let blankSession
-  await page.exposeFunction('sendRPC', (p) =>
-    m.call(p.name, p.arguments, p.arguments.session === blankSession ? {} : m.meta),
-  )
+  // Keep the browser suite offline. The updater's real state machine runs
+  // against local release fixtures in update-manager.test.mjs.
+  const release = { mode: 'notify', update: false, snooze: 0 }
+  await page.exposeFunction('sendRPC', (p) => {
+    const { op, data } = p.arguments
+    if (['updates.status','updates.mode','updates.poll','updates.refresh','updates.stage','updates.later'].includes(op)) {
+      if (op === 'updates.mode') Object.assign(release, { mode: data.mode, queued: false })
+      if (op === 'updates.refresh') Object.assign(release, { update: true, checked: Date.now(), latest: 'v9.1.0' })
+      if (op === 'updates.stage') release.queued = data.confirm === true && data.version === release.latest
+      if (op === 'updates.later') release.snooze = Date.now() + 60000
+      return { content: [], _meta: { gittoolbox: release } }
+    }
+    return m.call(p.name, p.arguments, p.arguments.session === blankSession ? {} : m.meta)
+  })
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -367,6 +378,24 @@ try {
   await ui.getByText('BranchKite v' + pkg.version, { exact: true }).waitFor()
   await ui.getByText('MCP 服务').waitFor()
   await shot('diagnose8')
+  const updatePanel = ui.locator('.updatePrefs').filter({ visible: true })
+  const updateMode = updatePanel.getByLabel('插件更新')
+  assert.equal(await updateMode.inputValue(), 'notify')
+  await updatePanel.getByText('检查更新', { exact: true }).click()
+  await ui.locator('.updateBadge').waitFor()
+  await click('取消')
+  await ui.locator('.updateBadge').click()
+  await updatePanel.getByText('退出后升级至 v9.1.0').click()
+  await updatePanel.getByText('确认升级到 v9.1.0').click()
+  await updatePanel.getByText('取消待安装更新').click()
+  await updateMode.selectOption('auto')
+  await updatePanel.getByText('开启自动升级').click()
+  await updatePanel.getByText('检查更新', { exact: true }).waitFor()
+  assert.equal(await updateMode.inputValue(), 'auto')
+  await updateMode.selectOption('notify')
+  await updatePanel.getByText('明天提醒').click()
+  await updatePanel.getByText('明天提醒').waitFor({state: 'hidden'})
+  await ui.locator('.updateBadge').waitFor({state: 'hidden'})
   await ui.getByLabel('自动抓取远程分支').selectOption('15')
   await click('保存')
   await ui.getByText('15 分钟', { exact: false }).first().waitFor()

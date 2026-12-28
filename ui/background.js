@@ -1,8 +1,6 @@
 import { tr } from './i18n.js'
-import { useEffect, useRef } from 'preact/hooks'
-import { version } from './bridge.js'
-export function useBackground({ repo, call, prefs, hub, setHub, notify, live, gate, fetching, chooseTab }) {
-  const checked = useRef(new Set())
+import { useEffect } from 'preact/hooks'
+export function useBackground({ repo, call, prefs, hub, setHub, notify, gate, fetching, chooseTab }) {
   useEffect(() => {
     if (!repo) return
     function key(e) {
@@ -25,19 +23,6 @@ export function useBackground({ repo, call, prefs, hub, setHub, notify, live, ga
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [repo, prefs.hotkeys])
-  useEffect(() => {
-    if (!repo || checked.current.has(repo.root) || !prefs.updates) return
-    checked.current.add(repo.root)
-    call('updates.check')
-      .then(async (result) => {
-        const item = result.releases[0]
-        if (!item || item.version.localeCompare('v' + version, 'en', { numeric: true }) <= 0) return
-        if (live.current.repo?.root !== repo.root) return
-        if (prefs.download && !result.local.includes(item.version)) await call('updates.download', item)
-        if (live.current.repo?.root === repo.root) notify(tr('发现 ') + item.version + tr(' · 请到任务 → 版本查看'))
-      })
-      .catch(() => notify(tr('版本检查失败，请到任务 → 版本重试')))
-  }, [repo?.root, prefs.updates])
   useEffect(() => {
     if (!repo) return
     let closed = false,

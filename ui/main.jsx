@@ -1,5 +1,6 @@
 import { activityLabel, quantity, tr, locale, preference, chooseLanguage, useLanguage } from './i18n.js'
 import { Tasks } from './tasks.jsx'
+import { UpdatePreferences, usePluginUpdates } from './updates.jsx'
 import { ColumnSettings, Divider } from './columns.jsx'
 import { useBackground } from './background.js'
 import { Team } from './team.jsx'
@@ -70,7 +71,7 @@ function LanguagePicker() {
     </div>
   )
 }
-function Modal({ state: x, close, submit, busy, call }) {
+function Modal({ state: x, close, submit, busy, call, updater }) {
   const field = useRef(),
     box = useRef(),
     hero = x.kind === 'confirm'
@@ -141,6 +142,7 @@ function Modal({ state: x, close, submit, busy, call }) {
             </label>
             <p class="faint">{tr('仅在此面板可见时运行。抓取所有配置的远程，不拉取或合并代码。')}</p>
             <LanguagePicker />
+            <UpdatePreferences model={updater} />
             <Diagnostics call={call} />
             <div class="path">{x.root}</div>
           </>
@@ -599,7 +601,8 @@ function Panel({ connection }) {
       })
     })
   }
-  useBackground({ repo, call, prefs, hub, setHub, notify, live, gate, fetching, chooseTab })
+  useBackground({ repo, call, prefs, hub, setHub, notify, gate, fetching, chooseTab })
+  const updater = usePluginUpdates({ repo, call, prefs, live, gate, fetching })
   const logPane = (
     <HistoryList
       key={repo?.root}
@@ -665,6 +668,16 @@ function Panel({ connection }) {
               <Icon title={tr("储藏管理")} icon={Archive} onClick={() => panel('stash')} />
               <Icon title={tr("操作记录")} icon={Terminal} onClick={() => panel('activity')} />
               <Icon title={tr("刷新本地状态")} icon={RefreshCw} disabled={!!busy} onClick={refresh} />
+              {updater.badge && (
+                <button class="updateBadge" disabled={!!busy}
+                  title={updater.info.problem === 'install' ? tr('检查升级状态')
+                    : updater.info.queued ? tr('{0} 已就绪，将在插件服务退出后安装。', updater.info.latest)
+                      : tr('发现新版本 {0}', updater.info.latest)}
+                  onClick={() => modal({ kind: 'settings', interval: prefs.interval, root: repo.root, cancel: true })}>
+                  <CloudDownload size={14} />
+                  <span>{updater.info.problem === 'install' ? tr('检查升级状态') : updater.info.latest}</span>
+                </button>
+              )}
               <Icon
                 title={tr("设置")}
                 icon={Settings2}
@@ -810,7 +823,7 @@ function Panel({ connection }) {
               <Tasks
                 issue={issue}
                 key={repo.root + '|' + repo.current}
-                {...{ repo, call, reload, open, notify, prefs, settings, hub }}
+                {...{ repo, call, reload, open, notify, prefs, settings, hub, updater }}
                 collaborate={collaboration}
               />
             ) : tab === 'team' ? (
@@ -975,7 +988,7 @@ function Panel({ connection }) {
         <Studio initial={studio} close={() => launch(null)} {...{ repo, call, reload, notify }} />
       )}
       {dialog && (
-        <Modal call={call} key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />
+        <Modal call={call} updater={updater} key={dialog.kind} state={dialog} close={close} submit={submit} busy={!!busy} />
       )}
       </ColumnSettings.Provider>
     </main>

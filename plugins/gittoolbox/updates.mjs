@@ -15,7 +15,7 @@ const newest = (a, b) => b.localeCompare(a, 'en', { numeric: true })
 const pending = new WeakMap()
 const market = 'gittoolbox-local',
   id = 'gittoolbox@' + market
-function tools(home) {
+export function tools(home) {
   const opts = {
     cwd: home,
     timeout: 28000,
@@ -28,7 +28,7 @@ function tools(home) {
     git: async (...args) => (await exec('git', args, opts)).stdout,
   }
 }
-async function validate(root, version) {
+export async function validate(root, version) {
   const dir = join(root, 'plugins', 'gittoolbox')
   for (const p of [root, join(root, '.agents'), join(root, '.agents', 'plugins'), join(root, 'plugins'), dir])
     check((await lstat(p)).isDirectory(), tr('不是有效的更新目录。'))
@@ -70,7 +70,8 @@ export async function switchMarket(cli, old, target, verify) {
     await cli('marketplace', 'add', root)
     await cli('add', id)
   }
-  await cli('remove', id)
+  // Keep the plugin enabled while switching marketplace sources. Codex replaces
+  // its versioned cache when adding the selected version.
   try {
     await cli('marketplace', 'remove', market)
     await add(target)
@@ -92,7 +93,7 @@ async function marketVersion(root) {
   check(manifest.name === 'gittoolbox' && valid(version), tr('BranchKite 市场的插件清单无效。'))
   return version
 }
-async function available(home, cli) {
+export async function available(home, cli) {
   const data = JSON.parse(await cli('marketplace', 'list', '--json'))
   const root = data.marketplaces.find((x) => x.name === market)?.root
   check(root, tr('当前没有本地 BranchKite 市场。'))
@@ -134,17 +135,8 @@ export async function updates(repo, home, op, d, service = tools(home)) {
         p.current === current && map.get(p.version)?.path === p.path, tr('确认已过期。'))
       pending.delete(repo)
       check((await validate(p.path, p.version)) === p.digest, tr('安装文件已经变化。'))
-      await mkdir(folder, { recursive: true })
-      if (dirname(root) !== folder || basename(root) !== current) {
-        const saved = [{ path: root, version: current }, ...previous.filter((item) => item?.path !== root)]
-        await writeFile(join(folder, 'previous.json'), JSON.stringify(saved))
-      }
-      const dir = join(p.path, 'plugins', 'gittoolbox')
-      const build = needsPanelBuild(p.version.slice(1))
-        ? panelBuild(dir, p.version.slice(1)) : null
-      await switchMarket(cli, root, p.path, () => {
-        if (build) verifyInstalledPanel(dir, home, build)
-      })
+      await service.manualSwitch?.(home, current, p.version)
+      await installVersion({ root, current, previous, folder }, p, home, cli)
       return { ok: true }
     })
   if (op === 'preview') {
@@ -182,7 +174,27 @@ export async function updates(repo, home, op, d, service = tools(home)) {
   if (op === 'check') return { local, releases, current }
   const release = releases.find((x) => x.version === d.version && x.oid === d.oid)
   check(op === 'download' && release && !map.has(d.version), tr('版本已下载或标签发生变化，请重新检查。'))
+  await downloadVersion(folder, release, git)
+  return { ok: true }
+}
+
+export async function installVersion({ root, current, previous, folder }, p, home, cli) {
   await mkdir(folder, { recursive: true })
+  if (dirname(root) !== folder || basename(root) !== current) {
+    const saved = [{ path: root, version: current }, ...previous.filter((item) => item?.path !== root)]
+    await writeFile(join(folder, 'previous.json'), JSON.stringify(saved))
+  }
+  const dir = join(p.path, 'plugins', 'gittoolbox')
+  const build = needsPanelBuild(p.version.slice(1))
+    ? panelBuild(dir, p.version.slice(1)) : null
+  await switchMarket(cli, root, p.path, () => {
+    if (build) verifyInstalledPanel(dir, home, build)
+  })
+}
+
+export async function downloadVersion(folder, release, git, reuse = false) {
+  await mkdir(folder, { recursive: true })
+  check(valid(release.version) && /^[0-9a-f]{40}$/.test(release.oid), tr('版本已下载或标签发生变化，请重新检查。'))
   const stage = await mkdtemp(join(folder, 'download-'))
   try {
     const cache = join(stage, 'source')
@@ -202,9 +214,16 @@ export async function updates(repo, home, op, d, service = tools(home)) {
       await mkdir(dirname(path), { recursive: true })
       await writeFile(path, await git('-C', cache, 'cat-file', 'blob', match[1]), { flag: 'wx' })
     }
-    await validate(packageRoot, release.version)
-    await rename(packageRoot, join(folder, release.version))
-    return { ok: true }
+    const digest = await validate(packageRoot, release.version)
+    const path = join(folder, release.version)
+    if (reuse && await lstat(path).catch((e) => {
+      if (e.code !== 'ENOENT') throw e
+    })) {
+      check(await validate(path, release.version) === digest, tr('安装文件已经变化。'))
+    } else {
+      await rename(packageRoot, path)
+    }
+    return { path, digest }
   } finally {
     if (dirname(resolve(stage)) === resolve(folder) && basename(stage).startsWith('download-'))
       await rm(stage, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})

@@ -31,6 +31,8 @@ If a new conversation has no directory yet, the Windows Store build can match th
 > [!IMPORTANT]
 > By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
 
+**Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. Scheduled installs wait for the last plugin service to exit normally and take effect on the next launch. BranchKite never forces a Codex restart.
+
 ## Three workflows
 
 In the branch history pane or the log, choose **Me** to filter by the repository’s configured Git email. Type a name or email to search, or select multiple authors. Drag a divider to resize a pane and double-click it to reset. [Git feature coverage and limitations (Chinese)](docs/git-coverage.md)

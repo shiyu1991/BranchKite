@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
 } from 'lucide-preact'
 import { Icon, Patch, when } from './views.jsx'
+import { UpdatePreferences } from './updates.jsx'
 import { openChatLink, version } from './bridge.js'
 import { Association } from './team.jsx'
 
@@ -380,7 +381,7 @@ function Projects({ repo, call, open, perform }) {
     </>
   )
 }
-function Updates({ call, perform, prefs, settings, notify }) {
+function Updates({ call, perform, updater, notify }) {
   const [info, set] = useState({ local: [], releases: [] }),
     [plan, ask] = useState()
   function check(op) {
@@ -388,33 +389,17 @@ function Updates({ call, perform, prefs, settings, notify }) {
   }
   useEffect(() => {
     check('local')
-  }, [])
+  }, [updater.info?.downloaded, updater.info?.latest])
   return (
     <>
       <div class="tbar">
         <strong>BranchKite v{version}</strong>
         <i />
         <button class="link" onClick={() => check('check')}>
-          {tr('检查 GitHub 更新')}
+          {tr('浏览 Git 标签')}
         </button>
       </div>
-      <label class="tbar">
-        <input
-          type="checkbox"
-          checked={!!prefs.updates}
-          onChange={() => settings({ ...prefs, updates: !prefs.updates })}
-        />
-        {tr('打开面板时检查新版本')}
-      </label>
-      <label class="tbar">
-        <input
-          type="checkbox"
-          disabled={!prefs.updates}
-          checked={!!prefs.download}
-          onChange={() => settings({ ...prefs, download: !prefs.download })}
-        />
-        {tr('发现新版本自动下载，手动确认安装')}
-      </label>
+      <UpdatePreferences model={updater} />
       {info.releases.map((x) => (
         <div class="tbar">
           <code>
@@ -460,6 +445,8 @@ function Updates({ call, perform, prefs, settings, notify }) {
                 perform(async () => {
                   await call('updates.install', { ticket: plan.ticket })
                   ask(null)
+                  set({ releases: [], ...(await call('updates.local')) })
+                  updater.run('status')
                   notify(tr('安装完成，请重新打开 Codex'))
                 })
               }
@@ -470,6 +457,7 @@ function Updates({ call, perform, prefs, settings, notify }) {
         </div>
       )}
       <h4>{tr('更新日志')}</h4>
+      <p>{tr('1.3.0 · 新增正式版提醒、单次升级和可选的退出后自动安装。')}</p>
       <p>{tr('1.2.2 · 升级时校验面板版本和文件内容，自动恢复与本地安装源匹配的界面。')}</p>
       <p>{tr('1.2.1 · 下载链接跟随最新正式版，发布前自动测试并校验安装包和离线演示。')}</p>
       <p>{tr('1.2.0 · 中英文界面，默认跟随 Codex，可在设置中切换。')}</p>
@@ -482,7 +470,7 @@ function Updates({ call, perform, prefs, settings, notify }) {
     </>
   )
 }
-export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings, hub, collaborate }) {
+export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings, hub, collaborate, updater }) {
   const [data, set] = useState(),
     [page, tab] = useState('总览'),
     [busy, lock] = useState(false),
@@ -613,7 +601,7 @@ export function Tasks({ issue, repo, call, reload, open, notify, prefs, settings
               ) : page === '项目' ? (
                 <Projects {...{ repo, call, open, perform }} />
               ) : page === '版本' ? (
-                <Updates {...{ call, perform, prefs, settings, notify }} />
+                <Updates {...{ call, perform, updater, notify }} />
               ) : (
                 <>
                   <div class="taskStats">

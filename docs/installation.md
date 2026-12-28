@@ -47,11 +47,15 @@ codex plugin list --marketplace gittoolbox-local
 
 ## 升级和卸载 / Upgrade and uninstall
 
+从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
+
 升级后重新打开面板。若缓存的面板文件与清单不符，BranchKite 会从已注册的本地安装目录恢复匹配的文件。若提示版本不匹配，请完整解压同一版本的安装包并运行 `Install.cmd`，不要单独复制文件。已打开的会话仍使用旧服务时，待任务完成后重启 Codex。
 
 Reopen the panel after an upgrade. If the cached panel fails validation, BranchKite checks the registered local installation for a matching copy. If a mismatch persists, extract the full package and run `Install.cmd`. Restart Codex after active tasks finish if an open session still uses the old service.
 
 同一路径升级时，先保留一份完整旧目录，更新文件后重新运行安装程序。切换目录时先记录原路径，在任务完成后用以下命令移除旧注册，再从新目录安装。回退时从保留的旧目录重新安装。
+
+Starting with 1.3.0, Settings → Plugin updates controls all projects using the same Codex home. The default is a toolbar notice for stable releases. You can schedule a single upgrade or explicitly enable automatic installation. Scheduled upgrades wait for all BranchKite services to exit normally. Closing a panel may leave its service running. If Codex was forcibly stopped, the upgrade may wait for the next normal exit.
 
 For an in-place upgrade, keep a complete backup, update the files and run the installer again. When changing directories, note the original path and remove the old registration after active tasks finish. Install from the new directory. To roll back, reinstall from the saved folder.
 

@@ -76,7 +76,11 @@ const prs=['优化搜索结果与键盘导航','完善移动端导航','修复�
 const runs=prs.map((x,i)=>({id:332-i,sha:x.sha,branch:x.source,name:'前端检查',status:['failed','success','running'][i],at:new Date(Date.now()-(i+1)*120000).toISOString()}))
 const demoPatch='@@ -1 +1 @@\n-const limit = 10\n+const limit = 50'
 let operation
+const demoUpdates={mode:'notify',latest:'v'+sample.version,update:false}
 function simulate({op,data:d}){
+ if(op==='updates.mode')demoUpdates.mode=d.mode
+ if(op==='updates.refresh'||op==='updates.poll'&&demoUpdates.mode!=='manual')demoUpdates.checked??=Date.now()
+ if(['updates.mode','updates.status','updates.refresh','updates.poll'].includes(op))return demoUpdates
  if(op==='tasks.board')return {items:examples.map((x,i)=>({...x,task:{title:['优化搜索交互','发布核对','弹窗修正','历史比较'][i]},overlap:i%2===0?['theme.css']:[],snapshots:0,reason:x.blocked||copy('游离工作树','Detached worktree')})),policy:{snapshotMinutes:0,days:30,limit:30,mb:200,protected:'main,release/*'},timeline:[{at:Date.now()-3600000,oid:state.oid,title:'调整颜色前',ref:'demo',size:5042}]}
  if(op==='tasks.compare')return {pair:[state.oid,state.oid],left:{selected:['theme.css']},right:{selected:['theme.css']},excluded:[],conflicts:['theme.css'],same:['theme.css'],overlap:['theme.css'],files:['theme.css'],stat:'theme.css +1 -1',commits:[]}
  if(op==='tasks.snapDiff')return {pair:[state.oid,state.oid],files:['theme.css'],stat:'theme.css +1 -1'}

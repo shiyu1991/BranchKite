@@ -192,6 +192,56 @@ header {
   padding: 8px 10px 4px;
   gap: 2px;
 }
+.updateBadge {
+  color: var(--blue);
+  font-size: 12px;
+  flex: none;
+  gap: 4px;
+  padding: 5px;
+}
+@media (max-width: 520px) {
+  .updateBadge span {
+    display: none;
+  }
+}
+.updatePrefs {
+  border-top: 1px solid var(--border);
+  padding: 8px 0 4px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.updateLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.updatePrefs > select {
+  display: block;
+  margin: 6px 0;
+  width: min(100%, 320px);
+  color: var(--ink);
+  background: var(--surface);
+  padding: 5px 6px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.updatePrefs p,
+.updatePrefs small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+}
+.updatePrefs .buttons {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.updatePrefs .linkColor {
+  color: var(--blue);
+}
 .project {
   justify-content: flex-start;
   padding: 4px;

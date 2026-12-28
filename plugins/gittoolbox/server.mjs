@@ -1,7 +1,8 @@
 import { tr, withLocale } from './i18n.mjs'
 import { redact } from './safety.mjs'
 import { invokeCLI } from './draft.mjs'
-import { updates } from './updates.mjs'
+import { tools as updateTools, updates } from './updates.mjs'
+import { manage, manualSwitch, watchUpdates } from './update-manager.mjs'
 import { tasks } from './tasks.mjs'
 import { projects } from './policy.mjs'
 import { team } from './team.mjs'
@@ -21,8 +22,9 @@ import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.2.2'
+const version = '1.3.0'
 const build = panelBuild(import.meta.dirname, version)
+watchUpdates(codexHome(), version)
 const uri = 'ui://gittoolbox/branches-' + version + '-' + build.digest + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -104,7 +106,7 @@ const response = (value) => ({ content: [], _meta: { gittoolbox: value } })
 const verifyProject = new Set([
   'project.check', 'fetch', 'apply', 'trees.apply', 'commit.apply', 'flow.prepare', 'flow.execute',
   'tasks.execute', 'tasks.tick', 'team.execute', 'organize.execute', 'projects.pin', 'projects.unpin',
-  'updates.install', 'updates.download', 'commit.draftGenerate', 'studio.review',
+  'updates.mode', 'updates.later', 'updates.stage', 'updates.install', 'updates.download', 'commit.draftGenerate', 'studio.review',
 ])
 
 async function openRepository(slot, meta, data, epoch) {
@@ -171,8 +173,12 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     }
     if (a.op === 'project.check') return response({ ok: true })
   }
-  if (a.op.startsWith('updates.'))
-    return response(await updates(r, process.env.CODEX_HOME || codexHome(), a.op.slice(8), data))
+  if (['updates.status', 'updates.mode', 'updates.later', 'updates.poll', 'updates.refresh', 'updates.stage'].includes(a.op))
+    return response(await manage(codexHome(), 'v' + version, a.op.slice(8), data))
+  if (a.op.startsWith('updates.')) {
+    const home = codexHome()
+    return response(await updates(r, home, a.op.slice(8), data, { ...updateTools(home), manualSwitch }))
+  }
   if (a.op.startsWith('tasks.'))
     return response(
       await tasks(

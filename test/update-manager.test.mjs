@@ -1,0 +1,187 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+import { finishUpdate, latestRelease, manage, manualSwitch } from '../plugins/gittoolbox/update-manager.mjs'
+import { available, tools } from '../plugins/gittoolbox/updates.mjs'
+import { fixture } from './fixture.mjs'
+import { launch } from './transport.mjs'
+
+const oid = 'a'.repeat(40)
+const version = 'v9.1.0'
+const candidate = { version, oid }
+function temporary(t) {
+  mkdirSync('test-results', { recursive: true })
+  const home = mkdtempSync(resolve('test-results', 'update-'))
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }))
+  return home
+}
+
+test('only published stable BranchKite releases with complete assets qualify', async () => {
+  const release = {
+    tag_name: version, target_commitish: oid, published_at: new Date().toISOString(),
+    draft: false, prerelease: false,
+    html_url: 'https://github.com/shiyu1991/BranchKite/releases/tag/' + version,
+    assets: ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt'].map(name =>
+      ({ name, state: 'uploaded', digest: 'sha256:' + 'b'.repeat(64) })),
+  }
+  const check = (extra) => latestRelease(async () => Response.json({ ...release, ...extra }))
+  assert.deepEqual(await check({}), candidate)
+  for (const change of [{ draft: true }, { prerelease: true }, { assets: release.assets.slice(1) },
+    { target_commitish: 'main' }, { html_url: 'https://example.org' }, { tag_name: 'v9.1.0-beta' }])
+    await assert.rejects(check(change))
+})
+
+test('default notify, global cooldown, manual mode, snooze and failure backoff', async (t) => {
+  const home = temporary(t)
+  let calls = 0
+  const latest = async () => { calls++; return candidate }
+  const run = (op, data = {}, service = { latest }) => manage(home, 'v1.3.0', op, data, service)
+  assert.equal((await run('status')).mode, 'notify')
+  await run('poll', { legacy: 'manual' })
+  assert.equal(calls, 0)
+  assert.equal((await run('poll')).update, true)
+  assert.ok((await run('later')).snooze > Date.now())
+  await run('poll')
+  assert.equal(calls, 1)
+  await assert.rejects(run('mode', { mode: 'auto' }))
+  await assert.rejects(run('stage', { version }))
+  await run('mode', { mode: 'manual' })
+  await run('poll', { legacy: 'download' })
+  assert.equal(calls, 1)
+  assert.equal((await run('refresh')).mode, 'manual')
+  assert.equal(calls, 2)
+  await run('mode', { mode: 'notify' })
+  const error = await run('poll', {}, { latest: async () => { throw Error('offline') } })
+  assert.equal(error.problem, 'check')
+  assert.ok(error.next > Date.now())
+  await run('poll')
+  assert.equal(calls, 2)
+  assert.equal((await run('refresh')).problem, undefined)
+  assert.equal(calls, 3)
+})
+
+test('changing mode cancels in-flight work and competing checks do not duplicate downloads', async (t) => {
+  const home = temporary(t)
+  const run = (op, data = {}, service) => manage(home, 'v1.3.0', op, data, service)
+  await run('mode', { mode: 'auto', confirm: true })
+  const started = Promise.withResolvers(), resume = Promise.withResolvers()
+  const inflight = run('poll', {}, { latest: () => { started.resolve(); return resume.promise } })
+  await started.promise
+  await assert.rejects(run('poll', {}, { latest: () => assert.fail() }))
+  await run('mode', { mode: 'manual' })
+  resume.resolve(candidate)
+  const result = await inflight
+  assert.equal(result.mode, 'manual')
+  assert.equal(result.update, false)
+  assert.equal(await finishUpdate(home), false)
+})
+
+test('manual rollback cancels a scheduled automatic upgrade and changes the policy to notify', async (t) => {
+  const home = temporary(t)
+  const run = (op, data = {}) => manage(home, 'v1.3.0', op, data)
+  await run('mode', { mode: 'auto', confirm: true })
+  const path = join(home, 'gittoolbox-releases', 'updates.json')
+  const state = { ...JSON.parse(readFileSync(path)), pending: candidate, latest: candidate }
+  writeFileSync(path, JSON.stringify(state))
+  assert.ok((await run('status')).queued)
+  await manualSwitch(home, 'v1.3.0', 'v1.2.2')
+  assert.equal((await run('status')).mode, 'notify')
+  assert.equal((await run('status')).queued, false)
+})
+
+test('two cached Codex servers defer a verified update to the final exit', {
+  skip: !process.env.CODEX_EXE, timeout: 90000,
+}, async (t) => {
+  const f = fixture()
+  let a, b
+  t.after(async () => {
+    await a?.close()
+    await b?.close()
+    f.clean()
+  })
+  const home = f.dir
+  const { cli, git } = tools(home)
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const next = pkg.version.replace(/\d+$/, (n) => String(Number(n) + 1))
+  const tag = 'v' + next
+  for (const name of ['.agents/plugins', 'plugins/gittoolbox']) {
+    mkdirSync(join(f.cwd, name), { recursive: true })
+    for (const entry of readdirSync(name, { recursive: true, withFileTypes: true })) {
+      const path = join(entry.parentPath, entry.name)
+      if (entry.isDirectory()) mkdirSync(join(f.cwd, path), { recursive: true })
+      else writeFileSync(join(f.cwd, path), readFileSync(path))
+    }
+  }
+  const dir = join(f.cwd, 'plugins', 'gittoolbox')
+  const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json')))
+  manifest.version = next
+  for (const file of ['panel.html', 'server.mjs']) {
+    const path = join(dir, file)
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll(pkg.version, next))
+  }
+  manifest.extensions['org.branchkite.build'].panelSha256 =
+    createHash('sha256').update(readFileSync(join(dir, 'panel.html'))).digest('hex')
+  writeFileSync(join(dir, 'plugin.json'), JSON.stringify(manifest))
+  f.run('add', '--', '.agents', 'plugins')
+  f.run('commit', '-m', 'next isolated plugin')
+  f.run('tag', '-a', tag, '-m', 'test')
+  f.run('push', 'origin', tag)
+  const remote = f.run('remote', 'get-url', 'origin')
+  const release = { version: tag, oid: f.run('rev-parse', 'HEAD') }
+  const service = { cli, latest: async () => release, git: (...args) => {
+    if (args[0] === 'clone') {
+      assert.equal(args.at(-2), 'https://github.com/shiyu1991/BranchKite.git')
+      args[args.length - 2] = remote
+    }
+    return git(...args)
+  } }
+  const run = (op, data = {}) => manage(home, 'v' + pkg.version, op, data, service)
+  await cli('marketplace', 'add', process.cwd())
+  await cli('add', 'gittoolbox@gittoolbox-local')
+  const cache = join(home, 'plugins', 'cache', 'gittoolbox-local', 'gittoolbox')
+  const previous = process.env.GTB_TEST_SERVER
+  process.env.GTB_TEST_SERVER = join(cache, pkg.version, 'server.mjs')
+  try {
+    await run('mode', { mode: 'download' })
+    const fetched = await run('poll')
+    assert.equal(fetched.problem, undefined)
+    assert.ok(fetched.downloaded && !fetched.queued)
+    assert.equal((await run('stage', { version: tag, confirm: true })).queued, true)
+    await run('mode', { mode: 'manual' })
+    assert.equal(await finishUpdate(home, service), false)
+    await run('mode', { mode: 'auto', confirm: true })
+    assert.ok((await run('poll')).queued)
+    await assert.rejects(manage(home, 'v' + pkg.version, 'stage', { version: tag, confirm: true },
+      { ...service, latest: async () => ({ version: tag, oid }) }))
+    assert.equal((await run('status')).queued, false)
+    assert.equal((await run('refresh')).queued, true)
+    const staged = join(home, 'gittoolbox-releases', tag, 'plugins', 'gittoolbox', 'server.mjs')
+    const original = readFileSync(staged)
+    writeFileSync(staged, 'changed')
+    assert.equal(await finishUpdate(home, service), false)
+    assert.equal((await run('status')).mode, 'notify')
+    assert.equal((await run('status')).problem, 'install')
+    writeFileSync(staged, original)
+    a = await launch(f)
+    b = await launch(f)
+    await run('mode', { mode: 'auto', confirm: true })
+    assert.ok((await run('poll')).queued)
+    await a.close()
+    await wait(500)
+    assert.equal(await finishUpdate(home, service), false)
+    assert.equal((await available(home, cli)).current, 'v' + pkg.version)
+    assert.ok(existsSync(process.env.GTB_TEST_SERVER))
+    await b.close()
+    for (let i = 0; i < 100 && (await run('status')).queued; ++i) await wait(200)
+    const final = await run('status')
+    assert.ok(!final.problem && !final.queued, JSON.stringify(final))
+    assert.equal((await available(home, cli)).current, tag)
+    assert.deepEqual(readFileSync(join(cache, next, 'panel.html')), readFileSync(join(dir, 'panel.html')))
+  } finally {
+    if (previous === undefined) delete process.env.GTB_TEST_SERVER
+    else process.env.GTB_TEST_SERVER = previous
+  }
+})
