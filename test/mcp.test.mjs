@@ -110,7 +110,7 @@ test('MCP 面板协议与权限边界', async (t) => {
     await m.close()
     f.clean()
   })
-  assert.ok(m.html.includes('BranchKite'))
+  assert.ok(m.html.includes('BranchKite for Codex'))
   const { createHash } = await import('node:crypto')
   const hash = createHash('sha256').update(m.html).digest('hex')
   assert.ok(m.entry._meta.ui.resourceUri.endsWith('-' + hash + '.html'))

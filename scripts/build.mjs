@@ -87,4 +87,4 @@ publish('panel.html', html)
 manifest.version = version
 manifest.extensions['org.branchkite.build'] = { panelSha256: panelDigest(html) }
 publish('plugin.json', JSON.stringify(manifest, null, 2) + '\n')
-console.log('BranchKite UI', Buffer.byteLength(html), 'bytes', ...packages)
+console.log('BranchKite for Codex UI', Buffer.byteLength(html), 'bytes', ...packages)

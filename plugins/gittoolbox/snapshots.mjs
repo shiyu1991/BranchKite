@@ -73,7 +73,7 @@ export async function materialize(r, c, title) {
     await r.run(
       [
         '-c',
-        'user.name=BranchKite',
+        'user.name=BranchKite for Codex',
         '-c',
         'user.email=snapshot@local.invalid',
         'commit-tree',
@@ -81,7 +81,7 @@ export async function materialize(r, c, title) {
         '-p',
         c.oid,
         '-m',
-        title || 'BranchKite preview',
+        title || 'BranchKite for Codex preview',
       ],
       { write: true },
     )

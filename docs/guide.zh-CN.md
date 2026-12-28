@@ -1,8 +1,8 @@
-# BranchKite for Codex · 1.4.1
+# BranchKite for Codex · 1.4.2
 
 [返回项目首页](../README.md) · [English](../README.en.md) · [安装与排错](installation.md)
 
-BranchKite for Codex 使用新标识。旧用户请在任务结束后退出 Codex，运行新版 Install.cmd 完成一次迁移。
+从 1.4.1 或更早版本升级时，请等任务结束并退出 Codex，解压 BranchKiteForCodex-windows.zip 后运行一次 Install.cmd。新版更新器会识别新的发布文件名。
 
 ## 语言设置
 
@@ -241,7 +241,7 @@ node scripts/demo.mjs
 node test/demo.mjs
 ```
 
-test/codex.mjs 可通过 CODEX_EXE 指定 Codex 原生可执行文件进行集成测试。它使用独立的 CODEX_HOME，创建本地测试会话，无模型请求。test-results/BranchKite.html 是离线演示，使用一次性仓库快照和模拟操作。修改插件版本时请同步更新清单、服务端和 UI 的版本号。依赖说明见 plugins/gittoolbox/THIRD-PARTY-NOTICES.txt。
+test/codex.mjs 可通过 CODEX_EXE 指定 Codex 原生可执行文件进行集成测试。它使用独立的 CODEX_HOME，创建本地测试会话，无模型请求。test-results/BranchKiteForCodex.html 是离线演示，使用一次性仓库快照和模拟操作。修改插件版本时请同步更新清单、服务端和 UI 的版本号。依赖说明见 plugins/gittoolbox/THIRD-PARTY-NOTICES.txt。
 
 ## 参考资料
 

@@ -16,7 +16,7 @@ export async function withWriter(directory, fn) {
     try {
       db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE')
     } catch (e) {
-      if (e.errcode === 5 || e.errcode === 6) throw Error(tr('其他 BranchKite 面板正在写入，请稍后刷新重试。'))
+      if (e.errcode === 5 || e.errcode === 6) throw Error(tr('其他 BranchKite for Codex 面板正在写入，请稍后刷新重试。'))
       throw e
     }
     return await fn()

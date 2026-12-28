@@ -36,7 +36,7 @@ try {
   const expectedPanel = readFileSync(join(root, 'plugins', 'gittoolbox', 'panel.html'), 'utf8')
   assert.ok(readFileSync(cachedPanel, 'utf8') === expectedPanel, 'Installed panel differs from source')
   // Simulate a client which cached the old UI while its marketplace was being updated.
-  writeFileSync(cachedPanel, '<!doctype html><title>BranchKite stale panel</title>')
+  writeFileSync(cachedPanel, '<!doctype html><title>BranchKite for Codex stale panel</title>')
   server = spawn(codex, ['app-server', '--stdio'], { ...opts, stdio: ['pipe', 'pipe', 'pipe'] })
   const requests = new Map()
   let seq = 0
@@ -78,7 +78,7 @@ try {
     .flatMap((d) => d.skills)
     .find((s) => s.name === 'branchkite-codex' || s.name.endsWith(':branchkite-codex'))
   console.log('Skill discovery:', skill?.name, skill?.enabled)
-  assert.ok(skill?.enabled, 'BranchKite skill not found')
+  assert.ok(skill?.enabled, 'BranchKite for Codex skill not found')
   assert.equal(inventory.data.flatMap(d => d.skills).some(s => s.name === 'gittoolbox' || s.name.endsWith(':gittoolbox')), false)
   const threadId = start.thread.id
   await req('thread/inject_items', {

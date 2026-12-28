@@ -179,7 +179,7 @@ export async function navigate(repo, p) {
   check((await repo.state()).stamp === p.stamp, tr('工作区已变化。'))
   if (p.action === 'undo') {
     await backup(repo, p.branch, p.oid)
-    await run(['update-ref', '-m', 'BranchKite undo: ' + p.oid, p.ref, p.parent, p.oid])
+    await run(['update-ref', '-m', 'BranchKite for Codex undo: ' + p.oid, p.ref, p.parent, p.oid])
     return
   }
   await run([

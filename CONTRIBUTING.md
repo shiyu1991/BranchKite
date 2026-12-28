@@ -33,9 +33,9 @@ Edit the UI in `ui/` and the plugin in `plugins/gittoolbox/`. Rebuild and includ
 
 ## 演示和打包 / Demo and packaging
 
-`npm.cmd run demo` 生成可直接打开的 `test-results/BranchKite.html`。仅在更新截图和动图时需要 FFmpeg，运行 `npm.cmd run docs:media`。完成构建和演示验证后，在 Windows 上运行 `npm.cmd run package:windows`，检查 `dist/` 中的 ZIP、离线演示和校验文件。
+`npm.cmd run demo` 生成可直接打开的 `test-results/BranchKiteForCodex.html`。仅在更新截图和动图时需要 FFmpeg，运行 `npm.cmd run docs:media`。完成构建和演示验证后，在 Windows 上运行 `npm.cmd run package:windows`，检查 `dist/` 中的 ZIP、离线演示和校验文件。
 
-Open `test-results/BranchKite.html` after building the demo. To refresh screenshots and the animated walkthrough, install FFmpeg and run `npm.cmd run docs:media`. After building and testing the plugin and demo, run `npm.cmd run package:windows` on Windows to create the ZIP, offline demo and checksums in `dist/`.
+Open `test-results/BranchKiteForCodex.html` after building the demo. To refresh screenshots and the animated walkthrough, install FFmpeg and run `npm.cmd run docs:media`. After building and testing the plugin and demo, run `npm.cmd run package:windows` on Windows to create the ZIP, offline demo and checksums in `dist/`.
 
 ## 自动发版 / Automated releases
 
@@ -50,7 +50,7 @@ git tag -a $tag -m "BranchKite for Codex $tag"
 if ($LASTEXITCODE -eq 0) { git push origin "refs/tags/$tag" }
 ```
 
-只有新推送的 `vX.Y.Z` 标签会发布。Windows 测试通过后，工作流用 GitHub 内置令牌上传 `BranchKite-windows.zip`、`BranchKite-demo.html` 和 `SHA256SUMS.txt`，核对草稿中的三个文件后公开。下载链接保持不变。上传中断可重跑失败的发布任务，若文件摘要不符，请先检查草稿。不要移动已发布的标签。
+只有新推送的 `vX.Y.Z` 标签会发布。Windows 测试通过后，工作流用 GitHub 内置令牌上传 `BranchKiteForCodex-windows.zip`、`BranchKiteForCodex-demo.html` 和 `SHA256SUMS.txt`，核对草稿中的三个文件后公开。工作流随后会从版本页和最新版本链接下载文件，与构建产物逐字节核对。上传中断可重跑失败的发布任务，若文件摘要不符，请先检查草稿。不要移动已发布的标签。
 
 Only a new `vX.Y.Z` tag can publish. After the Windows tests pass, the workflow uses the built-in GitHub token to upload the three files and verify their digests before publication. Both README download links stay valid. Rerun a failed publish job after an interrupted upload. Inspect the draft first if any digest differs. Never move a published tag.
 

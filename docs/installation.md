@@ -16,14 +16,14 @@ codex --version
 
 ## 安装 / Install
 
-1. 解压完整目录，例如 `D:\Tools\BranchKiteForCodex`。在 `Install.cmd` 旁应当能看到 `.agents` 和 `plugins`。不要直接在压缩包中运行。
-   Extract the entire folder to a permanent location. Keep `.agents` and `plugins` beside `Install.cmd`. Do not run the installer from inside the ZIP.
+1. 将 `BranchKiteForCodex-windows.zip` 完整解压到固定目录，例如 `D:\Tools\BranchKiteForCodex`。在 `Install.cmd` 旁应当能看到 `.agents` 和 `plugins`。不要直接在压缩包中运行。
+   Extract the entire `BranchKiteForCodex-windows.zip` archive to a permanent location. Keep `.agents` and `plugins` beside `Install.cmd`. Do not run the installer from inside the ZIP.
 2. 双击 `Install.cmd`。看到 `Ready` 后再关闭窗口。既有用户如要换目录，先阅读下方升级说明。
    Double-click `Install.cmd` and wait for `Ready`. If moving an existing installation, see the upgrade section first.
 3. 在 Codex 中打开可信 Git 项目，点右侧标签栏的 **＋**，在新标签页的「打开」区域选择 **BranchKite for Codex**。若未显示，查看「…」更多工具，将它固定为快捷方式。
    Open a trusted local Git project in Codex. Click **＋** on the right tab bar, then select **BranchKite for Codex** under **Open**. Check **…** for more tools and pin the shortcut if needed.
-4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取。如需离线试用 BranchKite for Codex，请用浏览器打开与 `Install.cmd` 同目录的 HTML 文件。
-   Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. To try BranchKite for Codex offline, open the HTML file next to `Install.cmd` in your browser.
+4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取。如需离线试用 BranchKite for Codex，请用浏览器打开与 `Install.cmd` 同目录的 `BranchKiteForCodex.html` 或单独下载的 `BranchKiteForCodex-demo.html`。
+   Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. To try BranchKite for Codex offline, open `BranchKiteForCodex.html` next to `Install.cmd` or the standalone `BranchKiteForCodex-demo.html` in your browser.
 
 也可在安装目录运行以下命令。插件 ID 为 `branchkite-codex@branchkite-local`。
 Alternatively, run these commands in the extracted directory. The plugin ID is `branchkite-codex@branchkite-local`.
@@ -47,9 +47,9 @@ codex plugin list --marketplace branchkite-local
 
 ## 升级和卸载 / Upgrade and uninstall
 
-从 1.4.0 或更早版本升级到 1.4.1 时，等待任务结束并退出 Codex，解压新版后运行一次 `Install.cmd`。安装器验证新版后移除已识别的旧插件注册。Git 恢复点、项目规则和更新设置使用原存储路径。上方 CLI 命令只适用于全新安装。
+1.4.1 及更早版本的更新器无法识别新文件名。请等任务结束并退出 Codex，解压新版后运行一次 `Install.cmd`。如果解压目录变了，请先保留原目录，安装器会核对旧市场并切换到新目录。确认新版可用后再整理旧文件。Git 恢复点、项目规则和更新设置使用原存储路径。上方 CLI 命令只适用于全新安装。
 
-For the first upgrade from 1.4.0 or earlier, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. It checks the new plugin before removing the recognized legacy registration. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
+Versions through 1.4.1 cannot recognize the new file names. To upgrade from those versions, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. When the folder changes, keep your original folder until the installer has switched the marketplace to the new location and you have verified the upgrade. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
 
 从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite for Codex 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
 

@@ -457,6 +457,7 @@ function Updates({ call, perform, updater, notify }) {
         </div>
       )}
       <h4>{tr('更新日志')}</h4>
+      <p>{tr('1.4.2 · 安装包和离线演示统一使用 BranchKiteForCodex，更新检查已同步。')}</p>
       <p>{tr('1.4.1 · 仓库改名为 BranchKiteForCodex，更新检查与下载已切换到新地址。')}</p>
       <p>{tr('1.4.0 · 新增直接拉取、Codex 智能合并与手动处理。')}</p>
       <p>{tr('1.3.0 · 新增正式版提醒、单次升级和可选的退出后自动安装。')}</p>

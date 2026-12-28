@@ -1,3 +1,4 @@
+import { archive, assets, bundle, demo, demoPage } from '../plugins/gittoolbox/release-assets.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -19,22 +20,20 @@ assert.equal(manifest.name, 'branchkite-codex')
 assert.match(read(plugin + 'skills/gittoolbox/SKILL.md'), /^name: branchkite-codex$/m)
 assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, version)
 for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs',
-  plugin + 'panel.html', 'docs/release-notes.md', 'test-results/BranchKite.html']) {
+  plugin + 'panel.html', 'docs/release-notes.md', join('test-results', demoPage)]) {
   assert.ok(read(file).includes(version), file + ' does not include ' + version)
 }
 // GitHub resolves the release tag, but the asset names must stay the same.
-const archive = 'BranchKite-windows.zip'
-const demo = 'BranchKite-demo.html'
 const latest = 'https://github.com/shiyu1991/BranchKiteForCodex/releases/latest'
 for (const file of ['README.md', 'README.en.md']) {
   const text = read(file)
-  for (const url of [latest, latest + '/download/' + archive, latest + '/download/' + demo]) {
+  for (const url of [latest, ...assets.map(name => latest + '/download/' + name)]) {
     assert.ok(text.includes('](' + url + ')'), file + ' is missing ' + url)
   }
-  assert.doesNotMatch(text, /\/releases\/(?:download|tag)\/v\d|BranchKite-v\d/, file + ' pins a release')
+  assert.doesNotMatch(text, /\/releases\/(?:download|tag)\/v\d|BranchKiteForCodex-v\d/, file + ' pins a release')
 }
 assert.equal(read(plugin + 'LICENSE'), read('LICENSE'), 'Run npm run build before packaging')
-const offline = read('test-results/BranchKite.html')
+const offline = read(join('test-results', demoPage))
 const encodedPanel = JSON.stringify(readPanel(plugin, panelBuild(plugin, version))).replaceAll('<', '\\u003c')
 assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Rebuild the offline demo')
 
@@ -42,7 +41,7 @@ assert.ok(offline.includes(encodedPanel) && offline.includes('MIT License'), 'Re
 const modules = [
   'en', 'messages', 'i18n', 'commit', 'conflicts', 'draft-project', 'draft', 'fetch', 'flow', 'forge', 'git', 'lists',
   'log', 'merge-text', 'navigator', 'operations', 'organize', 'panel', 'policy', 'refs', 'safety', 'sequence',
-  'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'update-manager', 'updates', 'worktrees',
+  'release-assets', 'server', 'snapshots', 'studio', 'sync', 'tasks', 'team', 'update-manager', 'updates', 'worktrees',
 ]
 const files = [
   'scripts/migrate.mjs',
@@ -50,7 +49,7 @@ const files = [
   'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/guide.zh-CN.md', 'docs/installation.md',
   'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/git-coverage.md', 'docs/media/branchkite-for-codex.svg', 'docs/media/tour.gif',
   'docs/media/history-en.png', 'docs/media/worktrees-en.png', 'docs/media/tour-en.gif',
-  'docs/media/history.png', 'docs/media/worktrees.png', 'BranchKite.html',
+  'docs/media/history.png', 'docs/media/worktrees.png', demoPage,
   ...[
     ...modules.map((name) => name + '.mjs'),
     'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'mark.svg', 'mcp.json', 'panel.html', 'plugin.json',
@@ -63,20 +62,27 @@ const stage = mkdtempSync(resolve('test-results', 'package-'))
 const tar = (args) => execFileSync('tar.exe', args, { cwd: stage, encoding: 'utf8', windowsHide: true })
 try {
   for (const file of files) {
-    const source = file === 'BranchKite.html' ? 'test-results/' + file : file
+    const source = file === demoPage ? 'test-results/' + file : file
     assert.ok(lstatSync(source).isFile(), source)
     checkPrivacy(read(source))
-    const target = join(stage, 'BranchKite', file)
+    if (/\.(md|html|mjs|svg|cmd|json)$/.test(file) && file !== 'scripts/migrate.mjs')
+      assert.doesNotMatch(read(source), /BranchKite\b(?! for Codex\b)/, 'Stale product or download name in ' + file)
+    const target = join(stage, bundle, file)
     mkdirSync(dirname(target), { recursive: true })
     copyFileSync(source, target)
   }
-  const staged = join(stage, 'BranchKite', plugin)
+  const staged = join(stage, bundle, plugin)
   assert.equal(readPanel(staged, panelBuild(staged, version)), read(plugin + 'panel.html'))
-  tar(['-a', '-cf', archive, 'BranchKite'])
+  tar(['-a', '-cf', archive, bundle])
   const contents = tar(['-tf', archive]).split(/\r?\n/).filter((name) => name && !name.endsWith('/'))
-  assert.deepEqual(contents.sort(), files.map((file) => 'BranchKite/' + file).sort())
+  assert.deepEqual(contents.sort(), files.map((file) => bundle + '/' + file).sort())
   copyFileSync(join(stage, archive), join(out, archive))
-  copyFileSync(join(stage, 'BranchKite', 'BranchKite.html'), join(out, demo))
+  copyFileSync(join(stage, bundle, demoPage), join(out, demo))
+  for (const name of [demoPage, 'README.md', 'README.en.md', 'docs/installation.md', 'docs/release-notes.md']) {
+    const packed = execFileSync('tar.exe', ['-xOf', archive, bundle + '/' + name], { cwd: stage, maxBuffer: 8000000 })
+    const expected = readFileSync(name === demoPage ? join(out, demo) : name)
+    assert.ok(packed.equals(expected), 'ZIP content differs from published file: ' + name)
+  }
   const hashes = [archive, demo].map((file) =>
     createHash('sha256').update(readFileSync(join(out, file))).digest('hex') + '  ' + file)
   writeFileSync(join(out, 'SHA256SUMS.txt'), hashes.join('\n') + '\n')

@@ -128,7 +128,7 @@ export function UpdatePreferences({ model }) {
       {info?.checked > 0 && <small class="muted">{tr('上次检查 {0}', new Date(info.checked).toLocaleString(locale()))}</small>}
       {confirm ? (
         <>
-          <p>{tr('将从 BranchKite 官方仓库下载并校验更新，在最后一个插件服务退出后安装。不会强制重启 Codex。')}</p>
+          <p>{tr('将从 BranchKite for Codex 官方仓库下载并校验更新，在最后一个插件服务退出后安装。不会强制重启 Codex。')}</p>
           <div class="buttons right">
             <button type="button" onClick={() => ask('')}>{tr('取消')}</button>
             <button type="button" class="primary" disabled={!!busy} onClick={() => {

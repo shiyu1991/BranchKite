@@ -14,7 +14,7 @@ export const needsPanelBuild = (version) => version.localeCompare('1.2.1', 'en',
 export const panelDigest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const versionMarker = (version) => '<meta name="branchkite-version" content="' + version + '">'
 const cacheDir = (home, version) => join(home, 'plugins', 'cache', market, 'branchkite-codex', version)
-const mismatch = () => Error(tr('面板与插件版本不匹配。请重新安装完整的 BranchKite 安装包并重启 Codex。'))
+const mismatch = () => Error(tr('面板与插件版本不匹配。请重新安装完整的 BranchKite for Codex 安装包并重启 Codex。'))
 
 // The manifest is the last file published by the builder. Never infer the UI
 // version from visible text (the changelog contains many older version numbers).
@@ -108,10 +108,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (process.argv[2] === '--current' && !await alreadyInstalled(import.meta.dirname, home, build))
       process.exit(1)
     if (process.argv[2] === '--installed') verifyInstalledPanel(import.meta.dirname, home, build)
-    console.log('BranchKite UI verified', build.version, build.digest.slice(0, 12))
+    console.log('BranchKite for Codex UI verified', build.version, build.digest.slice(0, 12))
   } catch {
     if (process.argv[2] === '--current') process.exit(1)
-    console.error('Panel verification failed. Reinstall the complete BranchKite package and restart Codex.')
+    console.error('Panel verification failed. Reinstall the complete BranchKite for Codex package and restart Codex.')
     console.error(mismatch().message)
     process.exitCode = 1
   }

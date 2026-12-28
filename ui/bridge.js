@@ -2,7 +2,7 @@ import { tr, locale, followLocale } from './i18n.js'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.4.1'
+export const version = '1.4.2'
 const app = new App({ name: 'branchkite-codex', version }, {}, { autoResize: false })
 const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
 function projectContext(host = {}) {
@@ -57,7 +57,7 @@ export async function connect(ready, fail) {
   theme(app.getHostContext())
   followLocale(app.getHostContext())
   setTimeout(() => {
-    if (!session) fail(tr('没有收到会话信息，请从侧边面板重新打开 BranchKite。'))
+    if (!session) fail(tr('没有收到会话信息，请从侧边面板重新打开 BranchKite for Codex。'))
   }, 9000)
 }
 async function request(session, op, data) {

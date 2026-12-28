@@ -12,13 +12,13 @@
 
 ## 从哪里开始
 
-**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
+**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
 
 可用 PowerShell 的 `Get-FileHash` 计算下载文件的 SHA-256，再与 [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/SHA256SUMS.txt) 中同名文件的值核对。
 
 **界面语言**　默认跟随 Codex。打开右上角「设置 → 界面语言」，可选「跟随 Codex」、简体中文或 English。切换立即生效，自动保存在本机。宿主未提供可识别的语言时，面板会参考浏览器语言，仍无法匹配时使用英文。提交原文、文件名和用户输入保持不变。
 
-**先试用**　下载 [BranchKite for Codex 离线演示](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html)，用浏览器打开即可。如果已解压安装包，直接打开与 `Install.cmd` 同目录的 HTML 文件。演示使用内置样例，提交、协作和 AI 回复均为模拟，不会修改你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
+**先试用**　用浏览器打开单独下载的 [`BranchKiteForCodex-demo.html`](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-demo.html)，或解压安装包后打开与 `Install.cmd` 同目录的 `BranchKiteForCodex.html`。演示使用内置样例，提交、协作和 AI 回复均为模拟，不会修改你的仓库。从源码运行演示见[开发说明](CONTRIBUTING.md)。
 
 **安装插件**　准备好 Node.js 22.13+、Git 2.38+、Codex CLI 和支持 MCP Apps 面板的 Codex 桌面端。
 
@@ -61,7 +61,7 @@
 
 - 本地操作使用系统 Git 和 Node.js。仓库的 Git 钩子、过滤器和凭据助手可能运行。请只打开可信仓库。
 - GitHub / GitLab 协作支持 PR、MR、议题、代码审查和流水线。连接项目后才读取平台数据。AI 起草和审查会在确认后调用本机 Codex CLI，可能消耗账号额度。
-- 插件标识为 `branchkite-codex@branchkite-local`，技能为 `$branchkite-codex:branchkite-codex`。从 1.4.0 或更早版本升级，请先结束任务并退出 Codex，下载最新安装包并运行一次 `Install.cmd`。新版会使用改名后的仓库检查更新。
+- 插件标识为 `branchkite-codex@branchkite-local`，技能为 `$branchkite-codex:branchkite-codex`。从 1.4.1 或更早版本升级时，旧版更新器无法识别新文件名。请在任务完成后退出 Codex，解压 `BranchKiteForCodex-windows.zip` 并运行一次 `Install.cmd`，恢复后续更新检查。
 
 [完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 

@@ -1,6 +1,6 @@
 ---
 name: branchkite-codex
-description: 使用 BranchKite for Codex 侧栏管理本地 Git 仓库。用户提到 BranchKite、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。Use for BranchKite Git panels, branch menus, commit history, worktrees and linked chats in English or Chinese.
+description: 使用 BranchKite for Codex 侧栏管理本地 Git 仓库。用户提到 BranchKite for Codex、GitToolBox、IDEA 式分支菜单、分支显示不全、查看未同步提交、管理工作树或定位关联 Codex 会话时使用。Use for BranchKite for Codex Git panels, branch menus, commit history, worktrees and linked chats in English or Chinese.
 ---
 
 # BranchKite for Codex

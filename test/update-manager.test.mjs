@@ -19,12 +19,12 @@ function temporary(t) {
   return home
 }
 
-test('only published stable BranchKite releases with complete assets qualify', async () => {
+test('only published stable BranchKite for Codex releases with complete assets qualify', async () => {
   const release = {
     tag_name: version, target_commitish: oid, published_at: new Date().toISOString(),
     draft: false, prerelease: false,
     html_url: 'https://github.com/shiyu1991/BranchKiteForCodex/releases/tag/' + version,
-    assets: ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt'].map(name =>
+    assets: ['BranchKiteForCodex-windows.zip', 'BranchKiteForCodex-demo.html', 'SHA256SUMS.txt'].map(name =>
       ({ name, state: 'uploaded', digest: 'sha256:' + 'b'.repeat(64) })),
   }
   const check = (extra) => latestRelease(async (url, options) => {
@@ -33,6 +33,7 @@ test('only published stable BranchKite releases with complete assets qualify', a
     return Response.json({ ...release, ...extra })
   })
   assert.deepEqual(await check({}), candidate)
+  await assert.rejects(check({ assets: release.assets.map(a => ({ ...a, name: a.name.replace('ForCodex', '') })) }))
   for (const change of [{ draft: true }, { prerelease: true }, { assets: release.assets.slice(1) },
     { target_commitish: 'main' }, { html_url: 'https://example.org' }, { tag_name: 'v9.1.0-beta' }])
     await assert.rejects(check(change))

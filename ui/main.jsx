@@ -275,7 +275,7 @@ function Panel({ connection }) {
     [selected, select] = useState(''),
     [tab, setTab] = useState('branches')
   const [screen, setScreen] = useState(null),
-    [progress, working] = useState('连接 BranchKite…'),
+    [progress, working] = useState('连接 BranchKite for Codex…'),
     [notice, notify] = useState(''),
     [menu, popup] = useState(null),
     [dialog, modal] = useState(null)
@@ -1063,7 +1063,7 @@ function Host() {
   return (
     <div class="welcome">
       <img alt="BranchKite for Codex" src={__MARK__} />
-      <p>{error || tr('连接 BranchKite…')}</p>
+      <p>{error || tr('连接 BranchKite for Codex…')}</p>
       {error && <LanguagePicker />}
       {error && <button class="primary" onClick={() => location.reload()}>{tr('重试')}</button>}
     </div>

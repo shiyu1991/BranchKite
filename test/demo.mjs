@@ -1,3 +1,4 @@
+import { demoPage } from '../plugins/gittoolbox/release-assets.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { existsSync } from 'node:fs'
@@ -17,7 +18,7 @@ try {
   tab.on('console', (m) => {
     if (m.type() === 'error') console.error(m.text().slice(0, 220))
   })
-  await tab.goto(pathToFileURL(resolve(process.argv[2] || 'test-results/BranchKite.html')).href)
+  await tab.goto(pathToFileURL(resolve(process.argv[2] || 'test-results/' + demoPage)).href)
   const ui = tab.frameLocator('iframe')
   await ui.locator('html[data-theme=dark]').waitFor({ state: 'attached' })
   await tab.emulateMedia({ colorScheme: 'light' })

@@ -249,7 +249,7 @@ async function execute(repo, plan, run) {
       '-m',
       action === 'stash' && plan.message
         ? plan.message.slice(0, 240)
-        : 'BranchKite ' + plan.branch + ' ' + action,
+        : 'BranchKite for Codex ' + plan.branch + ' ' + action,
       '--',
       ...paths,
     ])

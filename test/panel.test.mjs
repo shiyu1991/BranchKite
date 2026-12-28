@@ -1,7 +1,8 @@
 import test from 'node:test'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { lease } from '../plugins/gittoolbox/update-manager.mjs'
 import { join, resolve } from 'node:path'
 import { panelBuild, panelDigest, readPanel, servePanel, verifyInstalledPanel, versionMarker } from '../plugins/gittoolbox/panel.mjs'
 import pkg from '../package.json' with { type: 'json' }
@@ -69,6 +70,28 @@ test('Windows installer migrates the old plugin only after the new one is ready'
   assert.equal(JSON.parse(cli('marketplace', 'list', '--json')).marketplaces.some(m => m.name === 'gittoolbox-local'), false)
   install()
   assert.ok(installed().includes('branchkite-codex@branchkite-local'))
+})
+
+test('a renamed ZIP folder can replace a known marketplace only after the last service exits', {
+  skip: process.platform !== 'win32' || !process.env.CODEX_EXE,
+}, (t) => {
+  const { home, source } = fixture(t)
+  const opts = { env: { ...process.env, CODEX_HOME: home }, windowsHide: true, encoding: 'utf8', stdio: 'pipe' }
+  const cli = (...args) => execFileSync(process.env.CODEX_EXE, ['plugin', ...args], opts)
+  const registered = () => JSON.parse(cli('marketplace', 'list', '--json')).marketplaces
+    .find(m => m.name === 'branchkite-local').root
+  for (const dir of ['.agents/plugins', 'plugins/gittoolbox']) cpSync(dir, join(source, dir), { recursive: true })
+  cli('marketplace', 'add', source)
+  cli('add', 'branchkite-codex@branchkite-local')
+  const install = () => execFileSync('cmd.exe', ['/d', '/c', 'Install.cmd', '--quiet'], opts)
+  const active = lease(home, false)
+  try {
+    assert.throws(install, /Exit BranchKite for Codex/)
+    assert.equal(registered(), source)
+  } finally { active.close() }
+  install()
+  assert.equal(registered(), resolve('.'))
+  assert.ok(readFileSync(join(source, 'plugins/gittoolbox/plugin.json'), 'utf8').includes('branchkite-codex'))
 })
 
 test('the checked-in panel, plugin manifest and package version agree', () => {

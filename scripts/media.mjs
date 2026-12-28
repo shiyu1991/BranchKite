@@ -1,3 +1,4 @@
+import { demoPage } from '../plugins/gittoolbox/release-assets.mjs'
 // Capture the real panel backed only by the offline demo's sample data.
 import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -26,7 +27,7 @@ async function capture(locale) {
   page.setDefaultTimeout(7000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(pathToFileURL(resolve('test-results/BranchKite.html')).href)
+  await page.goto(pathToFileURL(resolve('test-results/' + demoPage)).href)
   const ui = page.frameLocator('iframe')
   const button = (name) => ui.getByRole('button', { name, exact: true }).first()
   const still = (name) => page.screenshot({ path: join(out, name + suffix + '.png'), animations: 'disabled' })

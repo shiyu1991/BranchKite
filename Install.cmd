@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 pushd "%~dp0" || exit /b 1
-echo BranchKite for Codex 1.4.1
+echo BranchKite for Codex 1.4.2
 echo This adds the local marketplace and installs the plugin into Codex.
 echo 将添加本地插件市场并安装 BranchKite for Codex。
 where node.exe >nul 2>&1 || goto needs
@@ -12,7 +12,7 @@ where codex.exe >nul 2>&1 || set "CODEX_CLI=codex.cmd"
 where %CODEX_CLI% >nul 2>&1 || goto needs
 node -e "process.exit(process.versions.node.split('.')[0] > 22 || (process.versions.node.split('.')[0] == 22 && process.versions.node.split('.')[1] >= 13) ? 0 : 1)" || goto needs
 node "plugins\gittoolbox\panel.mjs" --source || goto error
-node "scripts\migrate.mjs" --check || goto error
+node "scripts\migrate.mjs" --relocate || goto error
 call %CODEX_CLI% plugin marketplace add "%CD%" || goto error
 node "plugins\gittoolbox\panel.mjs" --current >nul 2>&1
 if errorlevel 1 call %CODEX_CLI% plugin add branchkite-codex@branchkite-local || goto error

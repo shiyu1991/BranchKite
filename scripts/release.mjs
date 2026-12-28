@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import pkg from '../package.json' with { type: 'json' }
+import { assets as names, demo } from '../plugins/gittoolbox/release-assets.mjs'
 
-const names = ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt']
 const types = ['application/zip', 'text/html', 'text/plain']
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 const read = (file) => readFileSync(file, 'utf8')
@@ -53,7 +53,23 @@ function prepare() {
 export function verifyFiles(files) {
   const sums = names.slice(0, 2).map((name) => digest(files[name]) + '  ' + name + '\n').join('')
   assert.equal(files['SHA256SUMS.txt'].toString(), sums, 'Release checksums do not match')
-  checkPrivacy(files['BranchKite-demo.html'].toString())
+  checkPrivacy(files[demo].toString())
+}
+
+// Run in a separate step without GH_TOKEN. Check CDN responses against the tested bytes.
+export async function verifyDownloads(repo, tag, files, isLatest, request = fetch) {
+  const base = 'https://github.com/' + repo + '/releases/'
+  const paths = ['download/' + tag + '/']
+  if (isLatest) paths.push('latest/download/')
+  for (const path of paths) {
+    for (const name of names) {
+      const url = base + path + name
+      const response = await request(url, { signal: AbortSignal.timeout(25000) })
+      assert.ok(response.ok, 'Download failed: ' + url + ' HTTP ' + response.status)
+      const data = Buffer.from(await response.arrayBuffer())
+      assert.ok(data.equals(files[name]), 'Published bytes differ from the tested build: ' + url)
+    }
+  }
 }
 
 // The write token is available only in the publish job. Never run code from the build artifact.
@@ -125,5 +141,27 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       files: Object.fromEntries(names.map((name) => [name, readFileSync('dist/' + name)])),
     })
     console.log('Published', result.html_url)
-  } else throw Error('Expected prepare or publish')
+  } else if (process.argv[2] === 'verify-downloads') {
+    const { GITHUB_REPOSITORY: repo, GITHUB_REF_NAME: tag } = process.env
+    checkTag(tag, pkg.version)
+    const files = Object.fromEntries(names.map(name => [name, readFileSync('dist/' + name)]))
+    verifyFiles(files)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await fetch('https://api.github.com/repos/' + repo + '/releases/latest',
+          { redirect: 'error', signal: AbortSignal.timeout(15000) })
+        assert.ok(res.ok, 'Cannot verify the latest release')
+        const latest = (await res.json()).tag_name
+        assert.ok(stable.test(latest) && latest.localeCompare(tag, 'en', { numeric: true }) >= 0,
+          'Latest release is not yet visible')
+        await verifyDownloads(repo, tag, files, latest === tag)
+        console.log('Verified public downloads for', tag, 'Latest:', latest)
+        break
+      } catch (error) {
+        if (attempt >= 4) throw error
+        console.warn('Retrying public download checks after publication:', error.message)
+        await new Promise(resolve => setTimeout(resolve, 5000 * (attempt + 1)))
+      }
+    }
+  } else throw Error('Expected prepare, publish or verify-downloads')
 }

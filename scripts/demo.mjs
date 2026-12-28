@@ -1,3 +1,4 @@
+import { demoPage } from '../plugins/gittoolbox/release-assets.mjs'
 import { details, health } from '../plugins/gittoolbox/log.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fixture } from '../test/fixture.mjs'
@@ -70,7 +71,7 @@ try {
     .replace('/*SAMPLE*/', () => JSON.stringify({ html, ...data }).replace(/</g, '\\u003c'))
     .replace('<!--LICENSES-->', () => notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
   mkdirSync('test-results', { recursive: true })
-  writeFileSync('test-results/BranchKite.html', app)
+  writeFileSync('test-results/' + demoPage, app)
 } finally {
   f.clean()
 }

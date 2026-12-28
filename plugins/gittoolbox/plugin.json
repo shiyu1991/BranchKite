@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "branchkite-codex",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "BranchKite for Codex brings Git branches, commit history and worktrees into the Codex side panel.",
   "extensions": {
     "com.openai": {
@@ -25,7 +25,7 @@
       }
     },
     "org.branchkite.build": {
-      "panelSha256": "b9e85a957c83275954f307ae9bfb1f30b8558a0ecedbc42e1e0d4eb52ea0c47e"
+      "panelSha256": "afc67600c164b7dd8679acfad0b230c1236d61f631b27aa68d818c0825d931a5"
     }
   }
 }

@@ -12,13 +12,13 @@
 
 ## Get started
 
-**[Download the Windows package](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
+**[Download the Windows package](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
 
 To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 value with the entry for that file in [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/SHA256SUMS.txt).
 
 **Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
-**Try the offline demo.** Download the [BranchKite for Codex offline demo](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html) and open it in your browser. If you already extracted the Windows package, open the HTML file next to `Install.cmd`. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
+**Try the offline demo.** Open [`BranchKiteForCodex-demo.html`](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKiteForCodex-demo.html) in your browser, or extract the Windows package and open `BranchKiteForCodex.html` next to `Install.cmd`. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
 
 **Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.
 
@@ -65,7 +65,7 @@ In **Commit**, select the changes to include and choose **Generate message** bes
 
 - Local operations use Node.js and your system Git. Repository hooks, filters, and credential helpers may run. Open only repositories you trust.
 - Connect a GitHub or GitLab project to work with pull requests, merge requests, issues, reviews, and pipelines. AI drafts and reviews call the local Codex CLI after confirmation and can consume account quota.
-- The plugin ID is `branchkite-codex@branchkite-local` and the bundled skill is `$branchkite-codex:branchkite-codex`. When upgrading from 1.4.0 or earlier, finish active tasks, exit Codex and run the new `Install.cmd` once. The new updater uses the renamed repository.
+- The plugin ID is `branchkite-codex@branchkite-local` and the bundled skill is `$branchkite-codex:branchkite-codex`. Versions through 1.4.1 cannot recognize the new download names. Once your tasks finish, exit Codex, extract `BranchKiteForCodex-windows.zip` and run `Install.cmd` once to restore update checks.
 
 [Release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 

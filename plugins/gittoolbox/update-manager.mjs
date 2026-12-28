@@ -1,3 +1,4 @@
+import { assets } from './release-assets.mjs'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
@@ -23,7 +24,7 @@ const same = (a, b) => !!a && a.version === b?.version && a.oid === b?.oid
 export async function latestRelease(request = fetch) {
   const res = await request('https://api.github.com/repos/shiyu1991/BranchKiteForCodex/releases/latest', {
     redirect: 'error', signal: AbortSignal.timeout(15000),
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'BranchKite' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'BranchKiteForCodex' },
   }).catch(() => { throw Error(tr('无法检查正式版本，请稍后重试。')) })
   if (!res.ok) throw Error(tr('无法检查正式版本，请稍后重试。'))
   const release = await res.json()
@@ -31,7 +32,7 @@ export async function latestRelease(request = fetch) {
   check(release.draft === false && release.prerelease === false && release.published_at &&
     stable.test(version) && /^[0-9a-f]{40}$/.test(oid) &&
     release.html_url === 'https://github.com/shiyu1991/BranchKiteForCodex/releases/tag/' + version &&
-    ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt'].every((name) =>
+    assets.every((name) =>
       release.assets?.some((a) => a.name === name && a.state === 'uploaded' && /^sha256:[0-9a-f]{64}$/.test(a.digest))),
     tr('正式版信息不完整，已停止更新。'))
   return { version, oid }
