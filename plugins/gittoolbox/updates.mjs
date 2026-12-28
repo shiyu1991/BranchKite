@@ -8,7 +8,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { cliPath } from './draft.mjs'
 import { check } from './policy.mjs'
 import { needsPanelBuild, panelBuild, readPanel, verifyInstalledPanel } from './panel.mjs'
-const origin = 'https://github.com/shiyu1991/BranchKite.git'
+const origin = 'https://github.com/shiyu1991/BranchKiteForCodex.git'
 const exec = promisify(execFile)
 const valid = (v) => /^v\d+\.\d+\.\d+$/.test(v)
 const newest = (a, b) => b.localeCompare(a, 'en', { numeric: true })

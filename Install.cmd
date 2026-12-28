@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 pushd "%~dp0" || exit /b 1
-echo BranchKite for Codex 1.4.0
+echo BranchKite for Codex 1.4.1
 echo This adds the local marketplace and installs the plugin into Codex.
 echo 将添加本地插件市场并安装 BranchKite for Codex。
 where node.exe >nul 2>&1 || goto needs

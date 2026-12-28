@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="252" viewBox="0 0 1200 252" role="img" aria-labelledby="title">
-  <title id="title">BranchKite — Git for the Codex side panel</title>
+  <title id="title">BranchKite for Codex — Git branches, history &amp; worktrees</title>
   <defs>
     <linearGradient id="dusk" x1="0" y1="1" x2="1" y2="0">
       <stop stop-color="#071931"/><stop offset="1" stop-color="#12366b"/>
@@ -12,29 +12,29 @@
   </defs>
   <g clip-path="url(#frame)">
     <rect width="1200" height="252" fill="url(#dusk)"/>
-    <path d="M530 0h670v252H530z" fill="url(#dots)"/>
+    <path d="M640 0h560v252H640z" fill="url(#dots)"/>
     <g fill="none" stroke-width="5" stroke-linecap="round">
-      <path d="M597 257v-38q0-44 44-44h245c38 0 58-17 78-54" stroke="#e3f4ff"/>
-      <path d="M664 175c63 0 40-85 112-85h66" stroke="#83f7d0"/>
-      <path d="M802 175c71 0 39 41 108 41h301" stroke="#4399ff"/>
-      <path d="M1100 216c55 0 24-89 104-89" stroke="#4399ff" opacity=".45"/>
+      <path d="M710 257v-48q0-44 44-44h207c32 0 52-14 71-44" stroke="#e3f4ff"/>
+      <path d="M776 165c60 0 37-78 102-78h63" stroke="#83f7d0"/>
+      <path d="M885 165c56 0 43 40 100 40h225" stroke="#4399ff"/>
+      <path d="M1110 205c50 0 25-77 95-77" stroke="#4399ff" opacity=".45"/>
     </g>
     <g xmlns:xlink="http://www.w3.org/1999/xlink">
-      <use xlink:href="#commit" x="664" y="175"/>
-      <use xlink:href="#commit" x="803" y="175"/>
-      <use xlink:href="#commit" x="898" y="174"/>
+      <use xlink:href="#commit" x="776" y="165"/>
+      <use xlink:href="#commit" x="885" y="165"/>
+      <use xlink:href="#commit" x="969" y="165"/>
     </g>
-    <circle cx="842" cy="90" r="11" fill="#83f7d0"/>
-    <circle cx="1005" cy="216" r="10" fill="#4399ff"/>
-    <g transform="translate(807 -1) scale(3)">
+    <circle cx="941" cy="87" r="11" fill="#83f7d0"/>
+    <circle cx="1041" cy="205" r="10" fill="#4399ff"/>
+    <g transform="translate(884 -1) scale(2.85)">
       <path d="m70 12 10 27-32 15-8-30Z" fill="#83f7d0"/>
       <path d="m70 12-10 20 20 7Z" fill="#f0f9ff"/>
       <path d="m40 24 20 8-12 22Z" fill="#4399ff"/>
       <path d="m60 32 20 7-32 15Z" fill="#21d9c4"/>
     </g>
     <g font-family="Segoe UI, Arial, sans-serif">
-      <text x="69" y="133" font-weight="700" font-size="88" letter-spacing="-4" fill="#f0f9ff">Branch<tspan fill="#83f7d0">Kite</tspan></text>
-      <text x="75" y="184" font-weight="400" font-size="31" fill="#c8dcf7">Git for the Codex side panel</text>
+      <text x="65" y="125" font-weight="700" font-size="67" letter-spacing="-2.7" fill="#f0f9ff">Branch<tspan fill="#83f7d0">Kite</tspan><tspan font-weight="400" fill="#dfedff"> for </tspan>Codex</text>
+      <text x="69" y="177" font-weight="400" font-size="29" fill="#c8dcf7">Git branches, history &amp; worktrees</text>
     </g>
   </g>
 </svg>

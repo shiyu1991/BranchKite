@@ -1,4 +1,4 @@
-![BranchKite · Codex 侧栏里的 Git 面板](docs/media/cover.svg)
+![BranchKite for Codex · 分支、历史与工作树](docs/media/cover.svg)
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a>　 |　 <a href="docs/installation.md">安装与排错</a> · <a href="docs/guide.zh-CN.md">使用手册</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="LICENSE">MIT</a></p>
 
@@ -12,9 +12,9 @@
 
 ## 从哪里开始
 
-**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKite/releases/latest)
+**[下载 Windows 安装包](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-windows.zip)** · **[下载离线演示](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html)** · [最新版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
 
-可用 PowerShell 的 `Get-FileHash` 计算下载文件的 SHA-256，再与 [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKite/releases/latest/download/SHA256SUMS.txt) 中同名文件的值核对。
+可用 PowerShell 的 `Get-FileHash` 计算下载文件的 SHA-256，再与 [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/SHA256SUMS.txt) 中同名文件的值核对。
 
 **界面语言**　默认跟随 Codex。打开右上角「设置 → 界面语言」，可选「跟随 Codex」、简体中文或 English。切换立即生效，自动保存在本机。宿主未提供可识别的语言时，面板会参考浏览器语言，仍无法匹配时使用英文。提交原文、文件名和用户输入保持不变。
 
@@ -61,8 +61,8 @@
 
 - 本地操作使用系统 Git 和 Node.js。仓库的 Git 钩子、过滤器和凭据助手可能运行。请只打开可信仓库。
 - GitHub / GitLab 协作支持 PR、MR、议题、代码审查和流水线。连接项目后才读取平台数据。AI 起草和审查会在确认后调用本机 Codex CLI，可能消耗账号额度。
-- 插件标识为 `branchkite-codex@branchkite-local`，技能为 `$branchkite-codex:branchkite-codex`。首次从 1.3.0 或更早版本升级时，请在任务结束后退出 Codex，使用新版安装包运行一次 `Install.cmd`。旧版更新器不识别新标识。
+- 插件标识为 `branchkite-codex@branchkite-local`，技能为 `$branchkite-codex:branchkite-codex`。从 1.4.0 或更早版本升级，请先结束任务并退出 Codex，下载最新安装包并运行一次 `Install.cmd`。新版会使用改名后的仓库检查更新。
 
-[完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKite/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
+[完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
 BranchKite 源码采用 [MIT 许可证](LICENSE)。

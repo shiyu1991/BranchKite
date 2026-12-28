@@ -21,7 +21,7 @@ const same = (a, b) => !!a && a.version === b?.version && a.oid === b?.oid
 // A tag can exist while CI is still running, or after a failed build. Only
 // the public stable release can authorize an unattended download.
 export async function latestRelease(request = fetch) {
-  const res = await request('https://api.github.com/repos/shiyu1991/BranchKite/releases/latest', {
+  const res = await request('https://api.github.com/repos/shiyu1991/BranchKiteForCodex/releases/latest', {
     redirect: 'error', signal: AbortSignal.timeout(15000),
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'BranchKite' },
   }).catch(() => { throw Error(tr('无法检查正式版本，请稍后重试。')) })
@@ -30,7 +30,7 @@ export async function latestRelease(request = fetch) {
   const { tag_name: version, target_commitish: oid } = release
   check(release.draft === false && release.prerelease === false && release.published_at &&
     stable.test(version) && /^[0-9a-f]{40}$/.test(oid) &&
-    release.html_url === 'https://github.com/shiyu1991/BranchKite/releases/tag/' + version &&
+    release.html_url === 'https://github.com/shiyu1991/BranchKiteForCodex/releases/tag/' + version &&
     ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt'].every((name) =>
       release.assets?.some((a) => a.name === name && a.state === 'uploaded' && /^sha256:[0-9a-f]{64}$/.test(a.digest))),
     tr('正式版信息不完整，已停止更新。'))

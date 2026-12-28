@@ -1,4 +1,4 @@
-![BranchKite · Git for the Codex side panel](docs/media/cover.svg)
+![BranchKite for Codex · Git branches, history and worktrees](docs/media/cover.svg)
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong>　 |　 <a href="docs/installation.md">Setup</a> · <a href="docs/guide.zh-CN.md">Chinese manual</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT</a></p>
 
@@ -12,9 +12,9 @@
 
 ## Get started
 
-**[Download the Windows package](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKite/releases/latest/download/BranchKite-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKite/releases/latest)
+**[Download the Windows package](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-windows.zip)** · **[Download the offline demo](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html)** · [Latest release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest)
 
-To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 value with the entry for that file in [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKite/releases/latest/download/SHA256SUMS.txt).
+To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 value with the entry for that file in [SHA256SUMS.txt](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/SHA256SUMS.txt).
 
 **Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
@@ -65,8 +65,8 @@ In **Commit**, select the changes to include and choose **Generate message** bes
 
 - Local operations use Node.js and your system Git. Repository hooks, filters, and credential helpers may run. Open only repositories you trust.
 - Connect a GitHub or GitLab project to work with pull requests, merge requests, issues, reviews, and pipelines. AI drafts and reviews call the local Codex CLI after confirmation and can consume account quota.
-- The plugin ID is `branchkite-codex@branchkite-local` and the bundled skill is `$branchkite-codex:branchkite-codex`. When upgrading from 1.3.0 or earlier, finish active tasks, exit Codex and run the new `Install.cmd` once. The old updater does not recognize the new ID.
+- The plugin ID is `branchkite-codex@branchkite-local` and the bundled skill is `$branchkite-codex:branchkite-codex`. When upgrading from 1.4.0 or earlier, finish active tasks, exit Codex and run the new `Install.cmd` once. The new updater uses the renamed repository.
 
-[Release notes](https://github.com/shiyu1991/BranchKite/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
+[Release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
 BranchKite is licensed under the [MIT License](LICENSE).

@@ -8,6 +8,18 @@ import { checkTag, publish, releaseNotes } from '../scripts/release.mjs'
 const tag = 'v' + pkg.version
 const sha = (value) => createHash('sha256').update(value).digest('hex')
 
+test('both READMEs and the cover use the renamed project and keep stable downloads', () => {
+  const latest = 'https://github.com/shiyu1991/BranchKiteForCodex/releases/latest'
+  for (const name of ['README.md', 'README.en.md']) {
+    const text = readFileSync(name, 'utf8')
+    assert.ok(text.includes('](docs/media/cover.svg)'))
+    for (const path of ['', '/download/BranchKite-windows.zip', '/download/BranchKite-demo.html', '/download/SHA256SUMS.txt'])
+      assert.ok(text.includes('](' + latest + path + ')'), name + ' ' + path)
+  }
+  const cover = readFileSync('docs/media/cover.svg', 'utf8')
+  assert.match(cover.replace(/<[^>]*>/g, ''), /BranchKite for Codex/)
+})
+
 test('only a matching stable tag and public release notes pass', () => {
   checkTag(tag, pkg.version)
   for (const invalid of ['v01.0.0', tag + '-beta', pkg.version, tag + '0']) {
@@ -56,6 +68,7 @@ test('publishes only the three verified files, never replaces an existing releas
     const { input, api, state } = fixture()
     state.latest = latest
     const result = await publish(input, api)
+    assert.equal(result.name, 'BranchKite for Codex ' + tag + ' · Windows')
     assert.equal(result.draft, false)
     assert.equal(result.make_latest, String(!latest))
     assert.deepEqual(result.assets.map((a) => a.name), Object.keys(input.files))

@@ -23,7 +23,7 @@ export function checkPrivacy(data) {
 export function releaseNotes(source, repo, tag) {
   const base = 'https://github.com/' + repo + '/blob/' + tag
   const [title, ...body] = source.split(/\r?\n/)
-  assert.equal(title, '# BranchKite ' + tag + ' · Windows', 'Update docs/release-notes.md for this tag')
+  assert.equal(title, '# BranchKite for Codex ' + tag + ' · Windows', 'Update docs/release-notes.md for this tag')
   const notes = body.join('\n').trim()
     .replaceAll('](../README', '](' + base + '/README')
     .replaceAll('](installation.md)', '](' + base + '/docs/installation.md)')
@@ -82,7 +82,7 @@ export async function publish({ tag, tagObject, commit, notes, files }, api = gi
     assert.equal(ref.object.sha, tagObject, 'Tag changed after testing')
   }
   await checkRef()
-  const title = 'BranchKite ' + tag + ' · Windows'
+  const title = 'BranchKite for Codex ' + tag + ' · Windows'
   // A retry may resume our own incomplete draft, never replace an existing release.
   const releases = await api('/releases?per_page=100')
   let draft = releases.find((r) => r.tag_name === tag)

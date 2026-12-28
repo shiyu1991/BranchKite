@@ -23,11 +23,15 @@ test('only published stable BranchKite releases with complete assets qualify', a
   const release = {
     tag_name: version, target_commitish: oid, published_at: new Date().toISOString(),
     draft: false, prerelease: false,
-    html_url: 'https://github.com/shiyu1991/BranchKite/releases/tag/' + version,
+    html_url: 'https://github.com/shiyu1991/BranchKiteForCodex/releases/tag/' + version,
     assets: ['BranchKite-windows.zip', 'BranchKite-demo.html', 'SHA256SUMS.txt'].map(name =>
       ({ name, state: 'uploaded', digest: 'sha256:' + 'b'.repeat(64) })),
   }
-  const check = (extra) => latestRelease(async () => Response.json({ ...release, ...extra }))
+  const check = (extra) => latestRelease(async (url, options) => {
+    assert.equal(url, 'https://api.github.com/repos/shiyu1991/BranchKiteForCodex/releases/latest')
+    assert.equal(options.redirect, 'error')
+    return Response.json({ ...release, ...extra })
+  })
   assert.deepEqual(await check({}), candidate)
   for (const change of [{ draft: true }, { prerelease: true }, { assets: release.assets.slice(1) },
     { target_commitish: 'main' }, { html_url: 'https://example.org' }, { tag_name: 'v9.1.0-beta' }])
@@ -133,7 +137,7 @@ test('two cached Codex servers defer a verified update to the final exit', {
   const release = { version: tag, oid: f.run('rev-parse', 'HEAD') }
   const service = { cli, latest: async () => release, git: (...args) => {
     if (args[0] === 'clone') {
-      assert.equal(args.at(-2), 'https://github.com/shiyu1991/BranchKite.git')
+      assert.equal(args.at(-2), 'https://github.com/shiyu1991/BranchKiteForCodex.git')
       args[args.length - 2] = remote
     }
     return git(...args)

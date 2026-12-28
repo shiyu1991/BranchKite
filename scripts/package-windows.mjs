@@ -25,7 +25,7 @@ for (const file of ['Install.cmd', 'ui/bridge.js', plugin + 'server.mjs',
 // GitHub resolves the release tag, but the asset names must stay the same.
 const archive = 'BranchKite-windows.zip'
 const demo = 'BranchKite-demo.html'
-const latest = 'https://github.com/shiyu1991/BranchKite/releases/latest'
+const latest = 'https://github.com/shiyu1991/BranchKiteForCodex/releases/latest'
 for (const file of ['README.md', 'README.en.md']) {
   const text = read(file)
   for (const url of [latest, latest + '/download/' + archive, latest + '/download/' + demo]) {

@@ -1,5 +1,6 @@
 // Chinese source messages are the stable lookup keys. Values are English UI copy.
 export default {
+  "1.4.1 · 仓库改名为 BranchKiteForCodex，更新检查与下载已切换到新地址。": "1.4.1 · Update checks and downloads now use the renamed BranchKiteForCodex repository.",
   "1.4.0 · 新增直接拉取、Codex 智能合并与手动处理。": "1.4.0 · Quick pull, Codex smart merge and manual conflict resolution.",
   "请先确认使用 Codex 智能合并。": "Confirm Codex smart merge first.",
   "无法生成可靠的合并结果，请手动合并。": "The merge suggestion could not be verified. Merge manually.",

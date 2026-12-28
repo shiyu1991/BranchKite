@@ -47,9 +47,9 @@ codex plugin list --marketplace branchkite-local
 
 ## 升级和卸载 / Upgrade and uninstall
 
-从 1.3.0 或更早版本切换新标识时，等待任务结束并退出 Codex，解压新版后运行一次 `Install.cmd`。安装器验证新版后移除已识别的旧插件注册。Git 恢复点、项目规则和更新设置使用原存储路径。上方 CLI 命令只适用于全新安装。
+从 1.4.0 或更早版本升级到 1.4.1 时，等待任务结束并退出 Codex，解压新版后运行一次 `Install.cmd`。安装器验证新版后移除已识别的旧插件注册。Git 恢复点、项目规则和更新设置使用原存储路径。上方 CLI 命令只适用于全新安装。
 
-For the first upgrade from 1.3.0 or earlier, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. It checks the new plugin before removing the recognized legacy registration. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
+For the first upgrade from 1.4.0 or earlier, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. It checks the new plugin before removing the recognized legacy registration. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
 
 从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
 
