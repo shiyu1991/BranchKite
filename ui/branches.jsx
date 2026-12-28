@@ -1,5 +1,5 @@
 import { tr } from './i18n.js'
-import { useState, useEffect, useRef } from 'preact/hooks'
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import {
   GitBranch,
   GitMerge,
@@ -32,8 +32,11 @@ export const names = {
   merge: '合并',
   rebase: '变基',
   update: '快进更新',
+  updateBranch: '更新',
+  switchUpdate: '检出并更新',
+  switchRebase: '检出并变基',
 }
-export function actions(repo, r, stars) {
+export function actions(repo, r, stars, syncing = false) {
   const active = r.ref === repo.current,
     taken = !active && r.occupied,
     other = !active
@@ -41,35 +44,36 @@ export function actions(repo, r, stars) {
   const occupied = taken ? tr('其他工作树正在使用该分支') : ''
   const clean = pending || (!repo.current ? tr('请先检出本地分支') : repo.changes.length ? tr('请先清理工作区') : '')
   const tracked = !r.up || r.gone || !r.up.startsWith('refs/remotes/') ? tr('需要有效的远程上游') : ''
+  const upstream = r.upstream && r.upstream.remote + '/' + r.upstream.branch
+  const unavailable = pending || occupied || (syncing ? tr('抓取中…') : '')
   const list = []
-  const add = (icon, title, id, why = '') => list.push({ icon, title, id, why })
+  const add = (icon, title, id, why = '', group = false) => list.push({ icon, title, id, why, group })
   if (taken) add(FolderTree, tr('定位占用的工作树'), 'locate')
   if (other) add(GitBranch, tr('检出'), 'switch', pending || occupied)
-  add(Plus, tr('从此处新建分支'), 'create', pending)
-  add(FolderTree, tr('从此处新建工作树'), 'worktree', pending)
-  if (other) add(GitCompareArrows, tr('与 {0} 比较', repo.label), 'compare', repo.oid ? '' : tr('没有当前提交'))
-  add(GitCompareArrows, tr('显示与工作树的差异'), 'working')
-  add(History, tr('查看提交历史'), 'history')
+  add(Plus, tr('从 ‘{0}’ 新建分支…', r.name), 'create', pending)
+  if (other && !r.remote) {
+    add(GitFork, tr('检出并变基到 ‘{0}’', repo.label), 'switchRebase',
+      occupied || clean || (['main', 'master'].includes(r.name) ? tr('主分支禁止变基') : ''))
+    add(ArrowDown, tr('检出并更新'), 'switchUpdate',
+      unavailable || clean || (!upstream ? tr('需要有效的远程上游') : ''))
+  }
+  if (other) add(GitCompareArrows, tr('与 {0} 比较', repo.label), 'compare', repo.oid ? '' : tr('没有当前提交'), true)
+  add(GitCompareArrows, tr('显示与工作树的差异'), 'working', '', active)
   if (other) {
-    add(GitMerge, tr('合并到 ') + repo.label, 'merge', clean)
     add(
       GitFork,
-      tr('将 {0} 变基到此处', repo.label),
+      tr('将 ‘{0}’ 变基到 ‘{1}’', repo.label, r.name),
       'rebase',
       clean || (['main', 'master'].includes(repo.label) ? tr('主分支禁止变基') : ''),
+      true,
     )
+    add(GitMerge, tr('将 ‘{0}’ 合并到 ‘{1}’ 中', r.name, repo.label), 'merge', clean)
   }
+  add(FolderTree, tr('从 ‘{0}’ 新建工作树…', r.name), 'worktree', pending, true)
   if (!r.remote) {
-    add(
-      ArrowDown,
-      tr('快进更新'),
-      'update',
-      pending ||
-        occupied ||
-        tracked ||
-        (active && clean) ||
-        (!r.behind ? tr('没有待更新的提交') : r.ahead ? tr('分支已分叉') : ''),
-    )
+    // Local ahead/behind counts can be stale until this action contacts the upstream.
+    add(ArrowDown, tr('更新'), active ? 'pull' : 'updateBranch',
+      unavailable || (other && !upstream ? tr('需要有效的远程上游') : ''), true)
     add(
       ArrowUp,
       tr('推送…'),
@@ -80,11 +84,11 @@ export function actions(repo, r, stars) {
     )
     add(
       Link,
-      tr('设置跟踪分支…'),
+      upstream ? tr('跟踪的分支 ‘{0}’', upstream) : tr('设置跟踪分支…'),
       'track',
       pending || occupied || (!repo.refs.some((x) => x.remote) ? tr('没有远程分支') : ''),
     )
-    add(Pencil, tr('重命名…'), 'rename', pending || occupied)
+    add(Pencil, tr('重命名…'), 'rename', pending || occupied, true)
     if (other)
       add(
         Trash2,
@@ -93,22 +97,31 @@ export function actions(repo, r, stars) {
         pending || occupied || (['main', 'master'].includes(r.name) ? tr('主分支受保护') : ''),
       )
   }
+  add(History, tr('查看提交历史'), 'history')
   add(Star, stars.includes(r.ref) ? tr('取消收藏') : tr('收藏分支'), 'star')
   return list
 }
 
-export function BranchMenu({ repo, menu, stars, act, close }) {
+export function BranchMenu({ repo, menu, stars, act, close, syncing }) {
   const el = useRef()
-  useEffect(() => {
-    el.current?.querySelector('button:enabled')?.focus()
-  }, [])
   const r = menu.row
+  const items = actions(repo, r, stars, syncing)
+  useLayoutEffect(() => {
+    const node = el.current
+    const place = () => {
+      node.style.left = Math.max(5, Math.min(menu.x, innerWidth - node.offsetWidth - 5)) + 'px'
+      node.style.top = Math.max(5, Math.min(menu.y, innerHeight - node.offsetHeight - 5)) + 'px'
+    }
+    place()
+    node.querySelector('.menuaction:enabled')?.focus()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [menu])
   return (
     <div
       ref={el}
       class="menu branchmenu"
       role="menu"
-      style={{ left: menu.x, top: menu.y }}
       onKeyDown={(e) => {
         const items = [...el.current.querySelectorAll('button:enabled')]
         if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -126,17 +139,24 @@ export function BranchMenu({ repo, menu, stars, act, close }) {
           {r.name}
         </b>
         <small>{r.remote ? tr('远程') : r.ref === repo.current ? tr('当前') : tr('本地')}</small>
+        {items.filter(({ id }) => id === 'history' || id === 'star').map(({ icon: I, title, id }) => (
+          <button key={id} role="menuitem" aria-label={title} title={title} onClick={() => act(id, r)}>
+            <I size={14} fill={id === 'star' && stars.includes(r.ref) ? 'currentColor' : 'none'} />
+          </button>
+        ))}
       </div>
-      {actions(repo, r, stars).map(({ icon: I, title, id, why }) => (
-        <div title={why || title} key={id}>
+      {items.filter(({ id }) => id !== 'history' && id !== 'star').map(({ icon: I, title, id, why, group }) => (
+        <div title={why || title} key={id} class={group ? 'menuGroup' : ''}>
           <button
             role="menuitem"
             disabled={!!why}
-            class={id === 'delete' ? 'danger' : ''}
+            class={'menuaction' + (id === 'delete' ? ' danger' : '')}
+            aria-haspopup={id === 'track' ? 'dialog' : undefined}
             onClick={() => act(id, r)}
           >
             <I size={15} />
             <span class="clip">{title}</span>
+            {id === 'track' && <ChevronRight size={14} />}
           </button>
         </div>
       ))}
@@ -160,7 +180,7 @@ export function Quick({ repo, stars, act, openMenu, close, discover, fetchNow, h
   ]
   const matches = (s) => s.toLowerCase().includes(term)
   const commands = current
-    ? actions(repo, current, stars).filter(
+    ? actions(repo, current, stars, loading).filter(
         (a) => !a.why && matches(a.title) && (term || ['create', 'worktree'].includes(a.id)),
       )
     : []

@@ -162,7 +162,8 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
   if (a.op === 'open') return openRepository(slot, meta, data, epoch)
   const r = slot.repo
   if (epoch !== slot.epoch || !r || data.root !== r.root) throw Error(tr('工作区已切换，请重新选择项目。'))
-  if (verifyProject.has(a.op) || (a.op === 'lists' && data.groups !== undefined)) {
+  if (verifyProject.has(a.op) || (a.op === 'prepare' && data.action === 'updateBranch') ||
+      (a.op === 'lists' && data.groups !== undefined)) {
     const observed = workspace(meta, thread)
     const confirmed = !slot.watchWindow || (await draftRoot(codexHome(), slot.marker)) === r.root
     if (slot.repo !== r) throw Error(tr('工作区已切换，请重新选择项目。'))
@@ -232,7 +233,7 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
       return response(await r.fetch(data.auto === true))
     case 'prepare': {
       const preview = await r.prepare(data)
-      if (['switch', 'create', 'rebase', 'merge', 'cherryPick', 'revert', 'update'].includes(data.action)) {
+      if (['switch', 'switchUpdate', 'switchRebase', 'create', 'rebase', 'merge', 'cherryPick', 'revert', 'update'].includes(data.action)) {
         const row = { path: r.root }
         associate([row], { home: codexHome(), suggested: slot.suggested, thread: slot.thread })
         preview.shared = row.chats.filter((c) => !c.archived && !c.current).length

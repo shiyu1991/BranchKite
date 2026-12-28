@@ -915,20 +915,45 @@ footer {
   border-radius: 4px;
 }
 .branchmenu {
-  width: min(248px, 95vw);
-  max-height: min(94vh, 504px);
+  width: max-content;
+  min-width: min(244px, 100vw - 10px);
+  max-width: min(420px, 100vw - 10px);
+  max-height: calc(100vh - 10px);
+  overscroll-behavior: contain;
+}
+.branchmenu .menuGroup {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.branchmenu .menuaction {
+  padding: 6px 9px;
+  gap: 8px;
+}
+.branchmenu .menuaction .clip {
+  flex: 1;
+  text-align: left;
 }
 .menuhead {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 9px 9px;
+  gap: 3px;
+  padding: 1px 3px 5px 9px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
 .menuhead small {
   margin-left: auto;
+  margin-right: 5px;
   white-space: nowrap;
   color: var(--muted);
+}
+.menuhead button {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
 }
 .branchmenu .danger {
   color: var(--red);

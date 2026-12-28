@@ -117,7 +117,7 @@ function Modal({ state: x, close, submit, busy, call, updater, preferSmart }) {
       >
         <div class="dialog-title">
           {hero ? <GitBranch size={18} /> : null}
-          {tr(titles[x.kind])}
+          {x.summary ? tr(names[x.action]) : tr(titles[x.kind])}
           <span class="spacer" />
           {x.cancel && <Icon icon={X} title={tr("关闭")} onClick={close} />}
         </div>
@@ -180,7 +180,10 @@ function Modal({ state: x, close, submit, busy, call, updater, preferSmart }) {
           <>
             <p>{x.summary}</p>
             {x.outgoing && <pre class="outgoing">{x.outgoing}</pre>}
-            <p class="mono">{x.targetOid.slice(0, 10)}</p>
+            <p class="mono">
+              {x.targetOid.slice(0, 10)}
+              {x.action === 'updateBranch' && ' → ' + x.remoteOid.slice(0, 10)}
+            </p>
             <div class="path">{x.path || x.root}</div>
             {['merge', 'rebase'].includes(x.action) && <MergeOption checked={smart} change={setSmart} />}
           </>
@@ -323,6 +326,7 @@ function Panel({ connection }) {
   async function task(label, fn, onerror) {
     if (gate.current) return
     gate.current = true
+    notify('')
     working(label)
     popup(null)
     try {
@@ -380,22 +384,21 @@ function Panel({ connection }) {
     if (repo.conflicts?.length) return openConflict()
     if (!head?.upstream || repo.changes.length || repo.operation) return previewPull()
     panel('')
-    task('直接拉取', async () => {
-      let plan
-      try {
-        plan = await call('flow.prepare', {
-          action: 'pull', direct: true, stamp: repo.stamp, ...head.upstream,
-        })
-        if (plan.ticket) await call('flow.execute', { ticket: plan.ticket })
-        else if (!['current', 'diverged'].includes(plan.outcome)) throw Error(tr('确认已失效，请重新预览。'))
-      } finally {
-        await reload()
-      }
-      if (plan.outcome === 'diverged') return previewPull(true)
-      if (plan.outcome === 'current') return notify(tr('已包含上游全部提交'))
-      setScreen(null)
-      notify(tr('已快进 {0} 个提交', plan.behind))
-    })
+    task('直接拉取', () => pullUpstream(repo.stamp, head.upstream))
+  }
+  async function pullUpstream(stamp, upstream) {
+    let plan
+    try {
+      plan = await call('flow.prepare', { action: 'pull', direct: true, stamp, ...upstream })
+      if (plan.ticket) await call('flow.execute', { ticket: plan.ticket })
+      else if (!['current', 'diverged'].includes(plan.outcome)) throw Error(tr('确认已失效，请重新预览。'))
+    } finally {
+      await reload()
+    }
+    if (plan.outcome === 'diverged') return previewPull(true)
+    if (plan.outcome === 'current') return notify(tr('已包含上游全部提交'))
+    setScreen(null)
+    notify(tr('已快进 {0} 个提交', plan.behind))
   }
   const refresh = () =>
     task('刷新分支…', async () => {
@@ -419,7 +422,10 @@ function Panel({ connection }) {
       if (auto && result.at < started) return
       const r = await call('state')
       if (live.current.repo?.root !== root || gate.current) return
-      if (JSON.stringify(live.current.repo) !== JSON.stringify(r)) setRepo(r)
+      if (JSON.stringify(live.current.repo) !== JSON.stringify(r)) {
+        popup(null)
+        setRepo(r)
+      }
       notify(tr('已更新远程分支'))
     } catch (e) {
       if (live.current.repo?.root === root) notify((auto ? tr('自动抓取失败 · ') : tr('抓取失败 · ')) + e.message)
@@ -532,8 +538,8 @@ function Panel({ connection }) {
     const rect = e.currentTarget.getBoundingClientRect()
     popup({
       row: r,
-      x: Math.max(5, Math.min(e.clientX || rect.left, innerWidth - 256)),
-      y: Math.max(5, Math.min(e.clientY || rect.bottom, innerHeight - 505)),
+      x: e.clientX || rect.left,
+      y: e.clientY || rect.bottom,
     })
   }
   const chooseTab = (t) => {
@@ -544,13 +550,20 @@ function Panel({ connection }) {
     setScreen(null)
     popup(null)
   }
+  async function previewBranch({ ref, oid, upstream }, action, stamp, name) {
+    let p
+    try {
+      p = await call('prepare', { ref, oid, stamp, action, name, upstream })
+    } finally {
+      if (action === 'updateBranch') await reload()
+    }
+    if (p.outcome === 'current') return notify(tr('已包含上游全部提交'))
+    modal({ ...p, kind: 'confirm', cancel: true })
+  }
   function plan(r, action, name) {
     task(
       '检查分支…',
-      async () => {
-        const p = await call('prepare', { ref: r.ref, oid: r.oid, stamp: repo.stamp, action, name })
-        modal({ ...p, kind: 'confirm', cancel: true })
-      },
+      () => previewBranch(r, action, repo.stamp, name),
       (reason) => {
         if (dialog?.row) modal({ ...dialog, error: reason })
         else modal({ kind: 'error', error: reason })
@@ -560,6 +573,7 @@ function Panel({ connection }) {
   function act(action, r) {
     if (!r || busy) return
     popup(null)
+    if (action === 'pull' && r.ref === repo.current) return quickPull()
     if (action === 'push' && r.ref === repo.current) return panel('push')
     if (action === 'working')
       return task('比较工作区…', async () =>
@@ -616,10 +630,16 @@ function Panel({ connection }) {
         } finally {
           modal(null)
         }
-        const after = await reload(true)
+        const after = await reload(dialog.action !== 'updateBranch')
         if (error?.mergeConflict && after.conflicts?.length && ['merge', 'rebase'].includes(dialog.action))
           return openConflict(smart)
         if (error) throw error
+        if (dialog.action === 'switchUpdate' || dialog.action === 'switchRebase') {
+          if (after.current !== 'refs/heads/' + dialog.name || after.oid !== dialog.targetOid ||
+              after.changes.length || after.operation) throw Error(tr('检出后工作区已变化，后续操作已停止。'))
+          if (dialog.action === 'switchUpdate') return pullUpstream(after.stamp, dialog.next)
+          return previewBranch(dialog.next, 'rebase', after.stamp)
+        }
         notify(dialog.summary ? tr('{0}已完成 · {1}', tr(names[dialog.action]), out.name) : tr('已切换至 ') + out.name)
       })
     if (dialog.kind === 'error') {
@@ -1036,7 +1056,7 @@ function Panel({ connection }) {
           fetchNow={() => fetchAll()}
         />
       )}
-      {menu && <BranchMenu repo={repo} menu={menu} stars={prefs.stars} act={act} close={() => popup(null)} />}
+      {menu && <BranchMenu repo={repo} menu={menu} syncing={syncing} stars={prefs.stars} act={act} close={() => popup(null)} />}
       {studio && repo && (
         <Studio initial={studio} close={() => launch(null)} {...{ repo, call, reload, notify }} />
       )}

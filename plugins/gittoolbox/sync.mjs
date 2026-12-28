@@ -5,10 +5,11 @@ const hash = (v) => createHash('sha256').update(v).digest('hex')
 function check(ok, msg) {
   if (!ok) throw Error(msg)
 }
-const remoteInfo = async (repo, s, d) => {
+const remoteURLs = async (repo, remote, push = false) =>
+  (await repo.run(['remote', 'get-url', ...(push ? ['--push'] : []), '--all', remote])).trim().split('\n')
+const remoteInfo = async (repo, s, d, expectedURL) => {
   const remote = d.remote,
     branch = String(d.branch || '').trim()
-  check(s.current && s.oid && !s.operation, tr('请先检出本地分支并完成进行中的操作。'))
   check(s.remotes.includes(remote) && !remote.startsWith('-'), tr('请选择已配置的远程仓库。'))
   check(
     branch && !branch.startsWith('-') && branch !== 'HEAD' && !branch.startsWith('refs/'),
@@ -18,18 +19,36 @@ const remoteInfo = async (repo, s, d) => {
   await repo.run(['check-ref-format', dest]).catch(() => {
     throw Error(tr('无效的远程分支名。'))
   })
-  const urls = async (push) =>
-    (await repo.run(['remote', 'get-url', ...(push ? ['--push'] : []), '--all', remote])).trim().split('\n')
-  const fetchURLs = await urls(false)
+  const fetchURLs = await remoteURLs(repo, remote)
+  const urlHash = hash(JSON.stringify(fetchURLs))
+  check(!expectedURL || expectedURL === urlHash, tr('远程地址已变化或不受支持。'))
   const push = d.action === 'push'
   if (push)
     check(
-      JSON.stringify(fetchURLs) === JSON.stringify(await urls(true)) && fetchURLs.length === 1,
+      JSON.stringify(fetchURLs) === JSON.stringify(await remoteURLs(repo, remote, true)) && fetchURLs.length === 1,
       tr('推送和抓取地址不同或有多个地址，请在终端核对目标。'),
     )
-  const remoteOid = (await repo.run(['ls-remote', '--heads', remote, dest])).trim().split(/\s+/)[0]
+  const refs = await repo.run(['ls-remote', '--heads', remote, dest])
+  const remoteOid = refs.split(/\r?\n/).find((line) => line.endsWith('\t' + dest))?.split('\t')[0] || ''
   check(remoteOid || push, tr('远程分支不存在，请刷新。'))
-  return { remote, dest, branch, push, remoteOid, urlHash: hash(JSON.stringify(fetchURLs)) }
+  return { remote, dest, branch, push, remoteOid, urlHash }
+}
+async function fetchBranch(repo, remote, dest, tracking) {
+  // A targeted update must not let additional configured fetch mappings move other refs.
+  const target = tracking ? ['--refmap=', remote, '+' + dest + ':' + tracking] : [remote, dest]
+  await repo.run(
+    ['fetch', '--no-tags', '--no-prune', '--no-recurse-submodules', '--no-write-fetch-head', ...target],
+    { write: true, timeout: 30000 },
+  )
+}
+export async function branchUpstream(repo, state, src, saved) {
+  const { remote, branch, dest, remoteOid, urlHash } = await remoteInfo(repo, state, src.upstream, saved?.urlHash)
+  if (!saved) {
+    check(!(await repo.run(['symbolic-ref', '-q', src.up], { allow: [1] })).trim(), tr('不能覆盖远程符号引用。'))
+    await fetchBranch(repo, remote, dest, src.up)
+  }
+  check(urlHash === hash(JSON.stringify(await remoteURLs(repo, remote))), tr('远程地址已变化或不受支持。'))
+  return { remote, branch, remoteOid, urlHash }
 }
 export function checkDirectPull(s, d) {
   const upstream = s.refs.find(r => r.ref === s.current)?.upstream
@@ -40,6 +59,7 @@ export function checkDirectPull(s, d) {
 }
 export async function syncPlan(repo, s, d, verify) {
   if (d.direct) checkDirectPull(s, d)
+  check(s.current && s.oid && !s.operation, tr('请先检出本地分支并完成进行中的操作。'))
   const { remote, dest, branch, push, remoteOid, urlHash } = await remoteInfo(repo, s, d)
   if (push) {
     await enforce(repo, branch)
@@ -47,12 +67,7 @@ export async function syncPlan(repo, s, d, verify) {
   } else await enforce(repo, s.label)
   const label = remote + '/' + branch,
     source = s.label
-  if (remoteOid && !verify) {
-    await repo.run(
-      ['fetch', '--no-tags', '--no-prune', '--no-recurse-submodules', '--no-write-fetch-head', remote, dest],
-      { write: true, timeout: 30000 },
-    )
-  }
+  if (remoteOid && !verify) await fetchBranch(repo, remote, dest)
   let ahead = 0,
     behind = 0
   if (remoteOid) {

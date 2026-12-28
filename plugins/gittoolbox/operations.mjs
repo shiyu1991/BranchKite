@@ -1,11 +1,42 @@
 import { tr } from './i18n.mjs'
 import { enforce } from './policy.mjs'
+import { branchUpstream } from './sync.mjs'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 
 function requireState(ok, msg) {
   if (!ok) throw Error(msg)
+}
+export async function updateBranchPlan(repo, state, src, upstream, saved) {
+  function validate(row) {
+    requireState(row && row.oid === src.oid, tr('目标分支已更新，请刷新后重新选择。'))
+    requireState(!row.remote && !row.name.startsWith('-'), tr('只允许操作本地分支。'))
+    requireState(row.ref !== state.current, tr('已在该分支上。'))
+    requireState(!row.occupied, tr('分支被其他工作树占用。'))
+    requireState(
+      row.up.startsWith('refs/remotes/') && row.up === src.up && (!saved || row.up === saved.up) &&
+        row.upstream && row.upstream.remote === upstream?.remote && row.upstream.branch === upstream?.branch,
+      tr('上游配置已变化或不可用，请刷新后重试。'),
+    )
+  }
+  validate(src)
+  await enforce(repo, src.name)
+  const info = await branchUpstream(repo, state, src, saved)
+  const now = await repo.state()
+  requireState(now.stamp === state.stamp, tr('网络检查期间工作区已改变。'))
+  const target = now.refs.find((r) => r.ref === src.ref)
+  validate(target)
+  const up = now.refs.find((r) => r.ref === target.up && r.remote)
+  requireState(up?.oid === info.remoteOid, tr('远程或本地状态已变化，请重新预览。'))
+  if (!target.behind) return { outcome: 'current' }
+  requireState(
+    !target.ahead,
+    tr('分支 {0} 与上游 {1} 已分叉，无法快进。请检出该分支后预览拉取。', target.name, info.remote + '/' + info.branch),
+  )
+  // Reuse the local fast-forward checks and compare-and-swap the selected ref, never HEAD.
+  const plan = await branchPlan(repo, now, target, { action: 'update' })
+  return { ...plan, action: 'updateBranch', ...info }
 }
 export async function branchPlan(repo, state, src, { action, name }) {
   if (['delete', 'rename', 'push', 'update'].includes(action)) await enforce(repo, src.name)
@@ -97,7 +128,8 @@ export async function branchPlan(repo, state, src, { action, name }) {
       requireState(up && src.behind && !src.ahead, tr('需要有可快进的远程上游，请先抓取。'))
       await ancestor(src.oid, up.oid)
       if (current) requireState(!state.changes.length, tr('请先清理工作区。'))
-      plan.summary = tr('按已抓取的 {0} 快进 {1}，前进 {2} 个提交。', up.name, src.name, src.behind)
+      plan.summary = tr('按已抓取的 {0} 快进 {1}，前进 {2} 个提交。',
+        src.upstream ? src.upstream.remote + '/' + src.upstream.branch : up.name, src.name, src.behind)
       plan.args = current
         ? ['merge', '--ff-only', '--no-overwrite-ignore', up.oid]
         : ['update-ref', '-m', 'gittoolbox fast-forward', src.ref, up.oid, src.oid]

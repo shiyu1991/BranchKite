@@ -5,7 +5,7 @@ import { redact, withWriter } from './safety.mjs'
 import { enforce } from './policy.mjs'
 import { backup } from './navigator.mjs'
 import { historyPlan, queryLog, listAuthors } from './log.mjs'
-import { branchPlan } from './operations.mjs'
+import { branchPlan, updateBranchPlan } from './operations.mjs'
 import { fetchRemote } from './fetch.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -319,7 +319,7 @@ export class Repository {
       this.#busy = false
     }
   }
-  async plan(input, state) {
+  async plan(input, state, saved) {
     const { ref, oid, action, stamp } = input
     ensure(state.stamp === stamp, tr('工作区状态已改变，请刷新后重试。'))
     ensure(!state.operation, tr('请先完成正在进行的 Git 操作。'))
@@ -330,10 +330,28 @@ export class Repository {
     }
     const src = state.refs.find((r) => r.ref === ref)
     ensure(src && src.oid === oid, tr('目标分支已更新，请刷新后重新选择。'))
-    if (!['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
+    if (action === 'updateBranch') return updateBranchPlan(this, state, src, input.upstream, saved)
+    const combined = action === 'switchUpdate' || action === 'switchRebase'
+    if (!combined && !['create', 'switch'].includes(action)) return branchPlan(this, state, src, input)
     const local = state.refs.filter((r) => !r.remote)
     const base = ['switch', '--no-overwrite-ignore', '--no-guess']
-    let name, args, track, existing
+    let name, args, track, existing, summary, next
+    if (combined) {
+      ensure(!src.remote, tr('只允许操作本地分支。'))
+      ensure(state.current && state.oid && !state.changes.length, tr('请先检出本地分支并清理工作区。'))
+      await enforce(this, src.name)
+      if (action === 'switchUpdate') {
+        const up = src.upstream
+        ensure(up && up.remote === input.upstream?.remote && up.branch === input.upstream?.branch,
+          tr('上游配置已变化或不可用，请刷新后重试。'))
+        next = up
+        summary = tr('检出 {0} 后从 {1} 更新。仅允许快进，分叉时打开拉取预览。', src.name, up.remote + '/' + up.branch)
+      } else {
+        ensure(!['main', 'master'].includes(src.name), tr('不对主分支执行变基。'))
+        next = { ref: state.current, oid: state.oid }
+        summary = tr('检出 {0} 后预览将它变基到 {1} 的操作。变基需再次确认。', src.name, state.label)
+      }
+    }
     if (action === 'create') {
       name = String(input.name ?? '').trim()
       ensure(
@@ -386,12 +404,19 @@ export class Repository {
       targetOid: existing?.oid || src.oid,
       track,
       action,
+      summary,
+      next,
       existing: !!existing,
       dirty: state.changes.length,
     }
   }
   async prepare(input) {
-    const plan = await this.plan(input, await this.state())
+    const preview = async () => this.plan(input, await this.state())
+    const plan = input.action === 'updateBranch' ? await this.exclusive(preview) : await preview()
+    if (plan.outcome) {
+      this.#ticket = null
+      return plan
+    }
     const ticket = randomUUID()
     this.#ticket = { ticket, input, plan, until: Date.now() + 90000 }
     const { args, ...summary } = plan
@@ -402,7 +427,7 @@ export class Repository {
       const saved = this.#ticket
       ensure(saved && saved.ticket === ticket && saved.until > Date.now(), tr('确认已失效，请重新选择分支。'))
       this.#ticket = null
-      const plan = await this.plan(saved.input, await this.state())
+      const plan = await this.plan(saved.input, await this.state(), saved.plan)
       ensure(JSON.stringify(plan) === JSON.stringify(saved.plan), tr('目标已变化，请重新确认。'))
       if (['merge', 'rebase', 'cherryPick', 'revert'].includes(saved.input.action)) {
         const now = await this.state()
