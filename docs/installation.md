@@ -16,7 +16,7 @@ codex --version
 
 ## 安装 / Install
 
-1. 解压完整目录，例如 `D:\Tools\BranchKite`。在 `Install.cmd` 旁应当能看到 `.agents` 和 `plugins`。不要直接在压缩包中运行。
+1. 解压完整目录，例如 `D:\Tools\BranchKiteForCodex`。在 `Install.cmd` 旁应当能看到 `.agents` 和 `plugins`。不要直接在压缩包中运行。
    Extract the entire folder to a permanent location. Keep `.agents` and `plugins` beside `Install.cmd`. Do not run the installer from inside the ZIP.
 2. 双击 `Install.cmd`。看到 `Ready` 后再关闭窗口。既有用户如要换目录，先阅读下方升级说明。
    Double-click `Install.cmd` and wait for `Ready`. If moving an existing installation, see the upgrade section first.
@@ -25,8 +25,8 @@ codex --version
 4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取，要求完全离线时请改用安装包中的 `BranchKite.html`。
    Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. For a fully offline tour, open `BranchKite.html` in the Windows bundle.
 
-也可在安装目录运行以下命令。技术标识沿用旧版。
-Alternatively, run these commands in the extracted directory. The legacy identifier is intentional.
+也可在安装目录运行以下命令。插件 ID 为 `branchkite-codex@branchkite-local`。
+Alternatively, run these commands in the extracted directory. The plugin ID is `branchkite-codex@branchkite-local`.
 
 ```powershell
 node plugins/gittoolbox/panel.mjs --source
@@ -51,15 +51,15 @@ codex plugin list --marketplace branchkite-local
 
 For the first upgrade from 1.4.0 or earlier, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. It checks the new plugin before removing the recognized legacy registration. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
 
-从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
+从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite for Codex 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
 
-升级后重新打开面板。若缓存的面板文件与清单不符，BranchKite 会从已注册的本地安装目录恢复匹配的文件。若提示版本不匹配，请完整解压同一版本的安装包并运行 `Install.cmd`，不要单独复制文件。已打开的会话仍使用旧服务时，待任务完成后重启 Codex。
+升级后重新打开面板。若缓存的面板文件与清单不符，BranchKite for Codex 会从已注册的本地安装目录恢复匹配的文件。若提示版本不匹配，请完整解压同一版本的安装包并运行 `Install.cmd`，不要单独复制文件。已打开的会话仍使用旧服务时，待任务完成后重启 Codex。
 
-Reopen the panel after an upgrade. If the cached panel fails validation, BranchKite checks the registered local installation for a matching copy. If a mismatch persists, extract the full package and run `Install.cmd`. Restart Codex after active tasks finish if an open session still uses the old service.
+Reopen the panel after an upgrade. If the cached panel fails validation, BranchKite for Codex checks the registered local installation for a matching copy. If a mismatch persists, extract the full package and run `Install.cmd`. Restart Codex after active tasks finish if an open session still uses the old service.
 
 同一路径升级时，先保留一份完整旧目录，更新文件后重新运行安装程序。切换目录时先记录原路径，在任务完成后用以下命令移除旧注册，再从新目录安装。回退时从保留的旧目录重新安装。
 
-Starting with 1.3.0, Settings → Plugin updates controls all projects using the same Codex home. The default is a toolbar notice for stable releases. You can schedule a single upgrade or explicitly enable automatic installation. Scheduled upgrades wait for all BranchKite services to exit normally. Closing a panel may leave its service running. If Codex was forcibly stopped, the upgrade may wait for the next normal exit.
+Starting with 1.3.0, Settings → Plugin updates controls all projects using the same Codex home. The default is a toolbar notice for stable releases. You can schedule a single upgrade or explicitly enable automatic installation. Scheduled upgrades wait for all BranchKite for Codex services to exit normally. Closing a panel may leave its service running. If Codex was forcibly stopped, the upgrade may wait for the next normal exit.
 
 For an in-place upgrade, keep a complete backup, update the files and run the installer again. When changing directories, note the original path and remove the old registration after active tasks finish. Install from the new directory. To roll back, reinstall from the saved folder.
 

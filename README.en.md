@@ -1,4 +1,4 @@
-![BranchKite for Codex · Git branches, history and worktrees](docs/media/cover.svg)
+![BranchKite for Codex · Git branches, history and worktrees](docs/media/branchkite-for-codex.svg)
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong>　 |　 <a href="docs/installation.md">Setup</a> · <a href="docs/guide.zh-CN.md">Chinese manual</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT</a></p>
 
@@ -33,7 +33,7 @@ If a new conversation has no directory yet, the Windows Store build can match th
 
 **Pull and merge** · Use ↓ for a fast-forward from the current upstream or the adjacent chevron to preview. If histories diverge, choose merge or rebase. Git handles non-conflicting changes. Smart merge is selected by default at confirmation. Only text conflicts send relative paths, conflicting blocks and nearby code to Codex. This can use quota. Review the draft before saving, or merge manually if the request fails.
 
-**Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. Scheduled installs wait for the last plugin service to exit normally and take effect on the next launch. BranchKite never forces a Codex restart.
+**Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. Scheduled installs wait for the last plugin service to exit normally and take effect on the next launch. BranchKite for Codex never forces a Codex restart.
 
 ## Three workflows
 
@@ -69,4 +69,4 @@ In **Commit**, select the changes to include and choose **Generate message** bes
 
 [Release notes](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [Reporting and privacy](SECURITY.md) · [Third-party licenses](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
-BranchKite is licensed under the [MIT License](LICENSE).
+BranchKite for Codex is licensed under the [MIT License](LICENSE).

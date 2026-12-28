@@ -8,7 +8,7 @@ about: 使用样例项目描述可以复现的问题 / Reproduce a problem in a 
 
 ## 环境 / Environment
 
-- BranchKite, Codex, Windows
+- BranchKite for Codex, Codex, Windows
 - Node.js, Git
 
 ## 复现步骤 / Steps to reproduce

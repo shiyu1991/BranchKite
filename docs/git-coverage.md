@@ -1,4 +1,4 @@
-# BranchKite 的 Git 能力范围
+# BranchKite for Codex 的 Git 能力范围
 
 [使用手册](guide.zh-CN.md) · [项目首页](../README.md)
 

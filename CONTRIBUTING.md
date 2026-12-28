@@ -1,4 +1,4 @@
-# 参与 BranchKite / Contributing
+# 参与 BranchKite for Codex / Contributing
 
 [中文首页](README.md) · [English](README.en.md) · [反馈与隐私 / Reporting](SECURITY.md)
 
@@ -40,13 +40,13 @@ Open `test-results/BranchKite.html` after building the demo. To refresh screensh
 ## 自动发版 / Automated releases
 
 1. 同步更新 `package.json`、`package-lock.json`、`plugins/gittoolbox/server.mjs`、`ui/bridge.js` 和 `Install.cmd` 的版本，更新 `docs/release-notes.md` 的标题和中英文说明。运行 `npm.cmd run build`，一起提交生成的 `panel.html` 和 `plugin.json`。清单的版本和面板摘要在构建最后写入，提前手改版本会让 Codex 缓存不完整的文件。推送前核对 Git 身份，使用 GitHub 提供的 noreply 邮箱。
-2. 可先在 **Actions → Release BranchKite → Run workflow** 手动试跑。试跑只测试和打包，不发布。正式发布时，在已核对的提交上创建并推送与项目版本一致的稳定版标签，例如以下命令。
+2. 可先在 [发版工作流](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) 中点击 **Run workflow** 手动试跑。试跑只测试和打包，不发布。正式发布时，在已核对的提交上创建并推送与项目版本一致的稳定版标签，例如以下命令。
 
-Update the version in the five files above and the bilingual notes in `docs/release-notes.md`. Run `npm.cmd run build` and commit both generated files. The build writes the manifest version and panel digest last so Codex can cache a complete build. Use your GitHub noreply identity. Run **Actions → Release BranchKite → Run workflow** for a test build without publishing. To publish, push a new stable tag matching the tested commit’s version.
+Update the version in the five files above and the bilingual notes in `docs/release-notes.md`. Run `npm.cmd run build` and commit both generated files. The build writes the manifest version and panel digest last so Codex can cache a complete build. Use your GitHub noreply identity. Select **Run workflow** on the [release workflow page](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) for a test build without publishing. To publish, push a new stable tag matching the tested commit’s version.
 
 ```powershell
 $tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
-git tag -a $tag -m "BranchKite $tag"
+git tag -a $tag -m "BranchKite for Codex $tag"
 if ($LASTEXITCODE -eq 0) { git push origin "refs/tags/$tag" }
 ```
 

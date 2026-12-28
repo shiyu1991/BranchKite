@@ -12,12 +12,21 @@ test('both READMEs and the cover use the renamed project and keep stable downloa
   const latest = 'https://github.com/shiyu1991/BranchKiteForCodex/releases/latest'
   for (const name of ['README.md', 'README.en.md']) {
     const text = readFileSync(name, 'utf8')
-    assert.ok(text.includes('](docs/media/cover.svg)'))
+    assert.ok(text.includes('](docs/media/branchkite-for-codex.svg)'))
     for (const path of ['', '/download/BranchKite-windows.zip', '/download/BranchKite-demo.html', '/download/SHA256SUMS.txt'])
       assert.ok(text.includes('](' + latest + path + ')'), name + ' ' + path)
   }
-  const cover = readFileSync('docs/media/cover.svg', 'utf8')
-  assert.match(cover.replace(/<[^>]*>/g, ''), /BranchKite for Codex/)
+  const cover = readFileSync('docs/media/branchkite-for-codex.svg', 'utf8')
+  const labels = [...cover.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)]
+  assert.ok(labels.some(([, label]) => label.replace(/<[^>]*>/g, '') === 'BranchKite for Codex'))
+})
+
+test('public guides use the full product name outside file names and repository URLs', () => {
+  for (const path of ['README.md', 'README.en.md', 'CONTRIBUTING.md', 'docs/installation.md',
+    'docs/guide.zh-CN.md', 'docs/git-coverage.md', 'docs/release-notes.md']) {
+    const text = readFileSync(path, 'utf8')
+    assert.doesNotMatch(text, /BranchKite\b(?! for Codex\b|\.html\b|-demo\.html\b|-windows\.zip\b)/, path)
+  }
 })
 
 test('only a matching stable tag and public release notes pass', () => {

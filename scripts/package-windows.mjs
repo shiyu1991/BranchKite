@@ -48,7 +48,7 @@ const files = [
   'scripts/migrate.mjs',
   '.agents/plugins/marketplace.json', 'Install.cmd', 'README.md', 'README.en.md',
   'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/guide.zh-CN.md', 'docs/installation.md',
-  'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/git-coverage.md', 'docs/media/cover.svg', 'docs/media/tour.gif',
+  'docs/release-notes.md', 'docs/review-1.1.0.md', 'docs/git-coverage.md', 'docs/media/branchkite-for-codex.svg', 'docs/media/tour.gif',
   'docs/media/history-en.png', 'docs/media/worktrees-en.png', 'docs/media/tour-en.gif',
   'docs/media/history.png', 'docs/media/worktrees.png', 'BranchKite.html',
   ...[

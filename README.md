@@ -1,4 +1,4 @@
-![BranchKite for Codex · 分支、历史与工作树](docs/media/cover.svg)
+![BranchKite for Codex · 分支、历史与工作树](docs/media/branchkite-for-codex.svg)
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a>　 |　 <a href="docs/installation.md">安装与排错</a> · <a href="docs/guide.zh-CN.md">使用手册</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="LICENSE">MIT</a></p>
 
@@ -65,4 +65,4 @@
 
 [完整使用手册](docs/guide.zh-CN.md) · [版本说明](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest) · [反馈与隐私](SECURITY.md) · [第三方许可](plugins/gittoolbox/THIRD-PARTY-NOTICES.txt)
 
-BranchKite 源码采用 [MIT 许可证](LICENSE)。
+BranchKite for Codex 源码采用 [MIT 许可证](LICENSE)。
