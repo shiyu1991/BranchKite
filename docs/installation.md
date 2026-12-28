@@ -22,8 +22,8 @@ codex --version
    Double-click `Install.cmd` and wait for `Ready`. If moving an existing installation, see the upgrade section first.
 3. 在 Codex 中打开可信 Git 项目，点右侧标签栏的 **＋**，在新标签页的「打开」区域选择 **BranchKite for Codex**。若未显示，查看「…」更多工具，将它固定为快捷方式。
    Open a trusted local Git project in Codex. Click **＋** on the right tab bar, then select **BranchKite for Codex** under **Open**. Check **…** for more tools and pin the shortcut if needed.
-4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取，要求完全离线时请改用安装包中的 `BranchKite.html`。
-   Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. For a fully offline tour, open `BranchKite.html` in the Windows bundle.
+4. 检查左上角仓库名，悬停查看路径，点设置核对版本。首次显示时默认执行抓取。如需离线试用 BranchKite for Codex，请用浏览器打开与 `Install.cmd` 同目录的 HTML 文件。
+   Check the repository name and hover over it to see its path. Confirm the version in settings. The first launch may fetch from remotes. To try BranchKite for Codex offline, open the HTML file next to `Install.cmd` in your browser.
 
 也可在安装目录运行以下命令。插件 ID 为 `branchkite-codex@branchkite-local`。
 Alternatively, run these commands in the extracted directory. The plugin ID is `branchkite-codex@branchkite-local`.

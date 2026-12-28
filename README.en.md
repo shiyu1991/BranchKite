@@ -18,7 +18,7 @@ To verify a download, run `Get-FileHash` in PowerShell and compare the SHA-256 v
 
 **Language.** Open **Settings → Display language** to choose **Follow Codex** (default), **简体中文** or **English**. A change takes effect immediately and is saved locally. If the host locale is unavailable or unsupported, the panel checks the browser locale, then falls back to English. Commit messages, paths and your drafts keep their original text.
 
-**Try the offline demo.** In a browser, open the standalone `BranchKite-demo.html` or `BranchKite.html` from the Windows package. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
+**Try the offline demo.** Download the [BranchKite for Codex offline demo](https://github.com/shiyu1991/BranchKiteForCodex/releases/latest/download/BranchKite-demo.html) and open it in your browser. If you already extracted the Windows package, open the HTML file next to `Install.cmd`. The demo uses sample data and simulates commits, collaboration and AI responses. It cannot modify your repository. To build the demo from source, see [Contributing](CONTRIBUTING.md).
 
 **Install the plugin.** You'll need Node.js 22.13+, Git 2.38+, the Codex CLI, and Codex Desktop with support for MCP Apps in the side panel.
 

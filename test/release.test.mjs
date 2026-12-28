@@ -26,6 +26,10 @@ test('public guides use the full product name outside file names and repository 
     'docs/guide.zh-CN.md', 'docs/git-coverage.md', 'docs/release-notes.md']) {
     const text = readFileSync(path, 'utf8')
     assert.doesNotMatch(text, /BranchKite\b(?! for Codex\b|\.html\b|-demo\.html\b|-windows\.zip\b)/, path)
+    if (path.startsWith('README') || path === 'docs/installation.md') {
+      const visible = text.replace(/\]\([^)]+\)/g, ']')
+      assert.doesNotMatch(visible, /BranchKite(?:-demo)?\.html\b/, path)
+    }
   }
 })
 
