@@ -31,6 +31,8 @@ If a new conversation has no directory yet, the Windows Store build can match th
 > [!IMPORTANT]
 > By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
 
+**1.4.4 · Branch updates** · Choose **… → Update** on a local branch. The current branch fast-forwards from its upstream or opens a pull preview if histories diverge. For another local branch, review and confirm the fast-forward without switching your working tree. To switch first, choose **Check out and update**.
+
 **Pull and merge** · Use ↓ for a fast-forward from the current upstream or the adjacent chevron to preview. If histories diverge, choose merge or rebase. Git handles non-conflicting changes. Smart merge is selected by default at confirmation. Only text conflicts send relative paths, conflicting blocks and nearby code to Codex. This can use quota. Review the draft before saving, or merge manually if the request fails.
 
 **Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. Scheduled installs wait for the last plugin service to exit normally and take effect on the next launch. BranchKite for Codex never forces a Codex restart.

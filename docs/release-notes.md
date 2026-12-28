@@ -1,16 +1,25 @@
-# BranchKite for Codex v1.4.3 · Windows
+# BranchKite for Codex v1.4.4 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- Windows 安装包、解压目录和两份离线演示统一使用 BranchKiteForCodex。插件会按新文件名检查更新。
-- 从 1.4.1 或更早版本升级时，旧版更新器无法识别新文件名。请等任务完成后退出 Codex，解压新版并运行一次 Install.cmd。更新偏好保持不变。
+- 点本地分支旁的「… → 更新」即可查询它的上游，即使列表暂时没有显示落后。菜单会显示实际跟踪的远程分支。
+- 当前分支沿用工具栏的直接拉取。工作区干净时只做快进，分叉时打开拉取预览，由你选择合并或变基。
+- 更新其他本地分支时，先抓取该分支的上游，再核对提交号并确认快进。当前分支、暂存区和工作区保持不变。目标已分叉或被其他工作树占用时停止。
+- 需要切换分支时可选「检出并更新」或「检出并变基到…」。检出后，变基需单独确认。
 
 ## Changes
 
-- The Windows archive, extracted folder and both offline demos now use BranchKiteForCodex. The updater checks for the new filenames.
-- Versions through 1.4.1 cannot recognize the new filenames. After active tasks finish, exit Codex, extract this release and run Install.cmd once to restore update checks. Your update preferences are preserved.
+- Choose **… → Update** on a local branch to check its upstream, even if the branch list shows no incoming commits. The menu shows the tracked remote branch.
+- Updating the current branch uses the same quick pull as the toolbar. It fast-forwards a clean working tree or opens a pull preview if histories diverge.
+- For another local branch, fetch its upstream and review the commit IDs before confirming a fast-forward. The current branch, index and working tree stay unchanged. The update stops if the branch has diverged or is checked out in another worktree.
+- Choose **Check out and update** or **Check out and rebase onto…** to switch branches first. Rebasing requires a separate confirmation after checkout.
+
+## 升级提示 / Upgrading
+
+- 从 1.4.1 或更早版本升级时，请等任务结束后退出 Codex，解压新版并运行一次 Install.cmd，以恢复更新检查。
+- If you use 1.4.1 or earlier, finish active tasks, exit Codex, extract this release and run Install.cmd once to restore update checks.
 
 ## 文件选择 / Downloads
 
