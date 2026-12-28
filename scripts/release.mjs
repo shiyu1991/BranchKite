@@ -85,6 +85,8 @@ async function github(path, method = 'GET', body, type = 'application/json') {
     body: Buffer.isBuffer(body) ? body : JSON.stringify(body),
   })
   if (response.status === 404 && path === '/releases/latest') return null
+  if (response.status === 403 && method === 'POST' && path === '/releases')
+    throw Error('GitHub denied draft creation (403). Check that the release commit is on the default branch and Actions can write releases.')
   if (!response.ok) throw Error(method + ' ' + path + ' failed with HTTP ' + response.status)
   return response.json()
 }

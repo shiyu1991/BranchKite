@@ -1,4 +1,4 @@
-# BranchKite for Codex v1.4.2 · Windows
+# BranchKite for Codex v1.4.3 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 

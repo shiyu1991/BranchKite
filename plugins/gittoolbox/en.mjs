@@ -1,6 +1,6 @@
 // Chinese source messages are the stable lookup keys. Values are English UI copy.
 export default {
-  "1.4.2 · 安装包和离线演示统一使用 BranchKiteForCodex，更新检查已同步。": "1.4.2 · The installer, offline demos and update checks now use BranchKiteForCodex file names.",
+  "1.4.3 · 安装包和离线演示统一使用 BranchKiteForCodex，更新检查已同步。": "1.4.3 · The installer, offline demos and update checks now use BranchKiteForCodex file names.",
   "1.4.1 · 仓库改名为 BranchKiteForCodex，更新检查与下载已切换到新地址。": "1.4.1 · Update checks and downloads now use the renamed BranchKiteForCodex repository.",
   "1.4.0 · 新增直接拉取、Codex 智能合并与手动处理。": "1.4.0 · Quick pull, Codex smart merge and manual conflict resolution.",
   "请先确认使用 Codex 智能合并。": "Confirm Codex smart merge first.",

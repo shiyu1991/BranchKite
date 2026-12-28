@@ -40,19 +40,20 @@ Open `test-results/BranchKiteForCodex.html` after building the demo. To refresh 
 ## 自动发版 / Automated releases
 
 1. 同步更新 `package.json`、`package-lock.json`、`plugins/gittoolbox/server.mjs`、`ui/bridge.js` 和 `Install.cmd` 的版本，更新 `docs/release-notes.md` 的标题和中英文说明。运行 `npm.cmd run build`，一起提交生成的 `panel.html` 和 `plugin.json`。清单的版本和面板摘要在构建最后写入，提前手改版本会让 Codex 缓存不完整的文件。推送前核对 Git 身份，使用 GitHub 提供的 noreply 邮箱。
-2. 可先在 [发版工作流](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) 中点击 **Run workflow** 手动试跑。试跑只测试和打包，不发布。正式发布时，在已核对的提交上创建并推送与项目版本一致的稳定版标签，例如以下命令。
+2. 可先在 [发版工作流](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) 中点击 **Run workflow** 手动试跑。试跑只测试和打包，不发布。正式发布时，确认当前位于 `main`，将测试过的提交和对应版本标签一起推送。
 
-Update the version in the five files above and the bilingual notes in `docs/release-notes.md`. Run `npm.cmd run build` and commit both generated files. The build writes the manifest version and panel digest last so Codex can cache a complete build. Use your GitHub noreply identity. Select **Run workflow** on the [release workflow page](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) for a test build without publishing. To publish, push a new stable tag matching the tested commit’s version.
+Update the version in the five files above and the bilingual notes in `docs/release-notes.md`. Run `npm.cmd run build` and commit both generated files. The build writes the manifest version and panel digest last so Codex can cache a complete build. Use your GitHub noreply identity. Select **Run workflow** on the [release workflow page](https://github.com/shiyu1991/BranchKiteForCodex/actions/workflows/release.yml) for a test build without publishing. To publish from `main`, push the tested commit and its matching stable tag together.
 
 ```powershell
+if ((git branch --show-current) -ne 'main' -or (git status --porcelain)) { throw 'Expected a clean main branch' }
 $tag = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
 git tag -a $tag -m "BranchKite for Codex $tag"
-if ($LASTEXITCODE -eq 0) { git push origin "refs/tags/$tag" }
+if ($LASTEXITCODE -eq 0) { git push --atomic origin refs/heads/main:refs/heads/main "refs/tags/$tag" }
 ```
 
 只有新推送的 `vX.Y.Z` 标签会发布。Windows 测试通过后，工作流用 GitHub 内置令牌上传 `BranchKiteForCodex-windows.zip`、`BranchKiteForCodex-demo.html` 和 `SHA256SUMS.txt`，核对草稿中的三个文件后公开。工作流随后会从版本页和最新版本链接下载文件，与构建产物逐字节核对。上传中断可重跑失败的发布任务，若文件摘要不符，请先检查草稿。不要移动已发布的标签。
 
-Only a new `vX.Y.Z` tag can publish. After the Windows tests pass, the workflow uses the built-in GitHub token to upload the three files and verify their digests before publication. Both README download links stay valid. Rerun a failed publish job after an interrupted upload. Inspect the draft first if any digest differs. Never move a published tag.
+Only a new `vX.Y.Z` tag can publish. After the Windows tests pass, the workflow uses the built-in GitHub token to upload the three files and verify their digests before publication. After publication it downloads the files again through the versioned links and the latest links in both READMEs, then compares them with the tested build. Rerun a failed publish job after an interrupted upload. Inspect the draft first if any digest differs. Never move a published tag.
 
 ## 提交改动 / Pull requests
 
