@@ -75,5 +75,11 @@ export function fixture(large = false) {
     }
     cmd(['fast-import','--quiet'], stream)
   }
-  return { dir, cwd, change, run, clean, first, seedHistory }
+  // Updating the bare repo from its side leaves the client tracking ref untouched,
+  // even when Git recognizes a push URL as the configured origin.
+  function advanceRemote(branch, revision) {
+    const oid = run('rev-parse', '--verify', revision + '^{commit}')
+    run('-C', remote, 'fetch', '--no-tags', '--no-write-fetch-head', cwd, oid + ':refs/heads/' + branch)
+  }
+  return { dir, cwd, change, run, clean, first, seedHistory, advanceRemote }
 }

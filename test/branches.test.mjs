@@ -10,23 +10,22 @@ function updateFixture(t) {
   t.after(f.clean)
   const repo = new Repository(f.cwd)
   const oid = (ref) => f.run('rev-parse', ref)
-  // Push by path so the local remote-tracking refs stay stale, as after a teammate's push.
-  const remote = f.run('remote', 'get-url', 'origin')
   async function prepare(ref, upstream) {
     const s = await repo.state()
     const r = s.refs.find((x) => x.ref === ref)
     return repo.prepare({ action: 'updateBranch', ref, oid: r.oid, stamp: s.stamp, upstream: upstream ?? r.upstream })
   }
-  return { ...f, repo, oid, remote, prepare }
+  return { ...f, repo, oid, prepare }
 }
 
 test('更新其他分支会抓取实际跟踪的异名上游，确认后只快进所选分支', async (t) => {
-  const { run, change, repo, oid, remote, prepare } = updateFixture(t)
+  const { run, change, repo, oid, advanceRemote, prepare } = updateFixture(t)
   const ref = 'refs/heads/local-copy'
   run('branch', '--track', 'local-copy', 'origin/main')
   const before = oid(ref), head = oid('HEAD'), develop = oid('origin/develop')
   const next = run('commit-tree', 'main^{tree}', '-p', before, '-m', 'upstream only')
-  run('push', remote, next + ':refs/heads/main', 'HEAD:refs/heads/develop')
+  advanceRemote('main', next)
+  advanceRemote('develop', 'HEAD')
   assert.equal(oid('origin/main'), before)
   change('theme.css', 'staged\n')
   run('add', 'theme.css')
@@ -53,7 +52,7 @@ test('更新其他分支会抓取实际跟踪的异名上游，确认后只快�
 })
 
 test('更新其他分支拒绝无效目标、分叉和已删除的上游', async (t) => {
-  const { run, repo, oid, remote, prepare } = updateFixture(t)
+  const { run, repo, oid, advanceRemote, prepare } = updateFixture(t)
   const main = 'refs/heads/main', before = oid(main)
   const target = { remote: 'origin', branch: 'main' }
   await assert.rejects(prepare('refs/heads/feature/search'))
@@ -63,7 +62,8 @@ test('更新其他分支拒绝无效目标、分叉和已删除的上游', async
   const divergent = run('commit-tree', 'main^{tree}', '-p', before, '-m', 'local only')
   run('branch', 'divergent', divergent)
   run('branch', '--set-upstream-to=origin/main', 'divergent')
-  run('push', remote, 'HEAD:refs/heads/main', ':refs/heads/develop')
+  advanceRemote('main', 'HEAD')
+  run('-C', run('remote', 'get-url', 'origin'), 'update-ref', '-d', 'refs/heads/develop')
   await assert.rejects(prepare('refs/heads/divergent'), /分叉/)
   assert.equal(oid('divergent'), divergent)
   await assert.rejects(prepare('refs/heads/develop'), /远程/)
@@ -73,12 +73,12 @@ test('更新其他分支拒绝无效目标、分叉和已删除的上游', async
 })
 
 test('确认更新时复核服务器、跟踪关系和其他工作树占用', async (t) => {
-  const { run, repo, oid, remote, prepare, dir } = updateFixture(t)
+  const { run, repo, oid, advanceRemote, prepare, dir } = updateFixture(t)
   const main = 'refs/heads/main', before = oid(main)
-  run('push', remote, 'HEAD^:refs/heads/main')
+  advanceRemote('main', 'HEAD^')
   const first = await prepare(main)
   assert.ok(first.ticket)
-  run('push', remote, 'HEAD:refs/heads/main')
+  advanceRemote('main', 'HEAD')
   await assert.rejects(repo.apply(first.ticket))
   const second = await prepare(main)
   assert.ok(second.ticket)
