@@ -740,7 +740,7 @@ function Panel({ connection }) {
               {updater.badge && (
                 <button class="updateBadge" disabled={!!busy}
                   title={updater.info.problem === 'install' ? tr('检查升级状态')
-                    : updater.info.queued ? tr('{0} 已就绪，将在插件服务退出后安装。', updater.info.latest)
+                    : updater.info.queued ? tr('{0} 已就绪。正在等待所有插件服务退出后安装。', updater.info.latest)
                       : tr('发现新版本 {0}', updater.info.latest)}
                   onClick={() => modal({ kind: 'settings', interval: prefs.interval, root: repo.root, cancel: true })}>
                   <CloudDownload size={14} />

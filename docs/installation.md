@@ -51,7 +51,9 @@ codex plugin list --marketplace branchkite-local
 
 Versions through 1.4.1 cannot recognize the new file names. To upgrade from those versions, finish running tasks, exit Codex, extract the new build and run `Install.cmd`. When the folder changes, keep your original folder until the installer has switched the marketplace to the new location and you have verified the upgrade. Recovery refs, repository rules and update preferences keep their storage paths. The CLI steps above are for fresh installs.
 
-从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。计划安装会等最后一个 BranchKite for Codex 服务正常退出。关闭面板不一定结束服务，强制退出可能使安装推迟到下次正常退出。
+从 1.3.0 起，「设置 → 插件更新」对同一 Codex 主目录下的所有项目生效。默认在工具栏提醒正式版更新。可单次预约升级，也可确认开启自动安装。从 1.4.5 起，临时安装助手在预约生效并完成校验后启动，等待最后一个 BranchKite for Codex 服务退出。请在任务完成后退出 Codex，稍等几秒让安装完成。关闭面板不一定会结束服务。
+
+如果旧版一直显示“已就绪”，在「任务 → 版本 → 本地版本 · 安装与回退」手动切换至 v1.4.5 并确认。若列表没有新版，请保留原目录，退出 Codex 后解压新安装包并运行一次 Install.cmd。
 
 升级后重新打开面板。若缓存的面板文件与清单不符，BranchKite for Codex 会从已注册的本地安装目录恢复匹配的文件。若提示版本不匹配，请完整解压同一版本的安装包并运行 `Install.cmd`，不要单独复制文件。已打开的会话仍使用旧服务时，待任务完成后重启 Codex。
 
@@ -59,7 +61,7 @@ Reopen the panel after an upgrade. If the cached panel fails validation, BranchK
 
 同一路径升级时，先保留一份完整旧目录，更新文件后重新运行安装程序。切换目录时先记录原路径，在任务完成后用以下命令移除旧注册，再从新目录安装。回退时从保留的旧目录重新安装。
 
-Starting with 1.3.0, Settings → Plugin updates controls all projects using the same Codex home. The default is a toolbar notice for stable releases. You can schedule a single upgrade or explicitly enable automatic installation. Scheduled upgrades wait for all BranchKite for Codex services to exit normally. Closing a panel may leave its service running. If Codex was forcibly stopped, the upgrade may wait for the next normal exit.
+Starting with 1.3.0, Settings → Plugin updates controls all projects using the same Codex home. The default is a toolbar notice for stable releases. You can schedule a single upgrade or explicitly enable automatic installation. Starting with 1.4.5, a temporary helper waits for all BranchKite for Codex services to exit. Closing a panel may leave its service running. Finish active work, exit Codex and allow a few seconds for installation. If an older version is stuck at “ready”, switch to v1.4.5 in **Tasks → Versions** or exit Codex, extract the Windows ZIP to a permanent folder and run Install.cmd once.
 
 For an in-place upgrade, keep a complete backup, update the files and run the installer again. When changing directories, note the original path and remove the old registration after active tasks finish. Install from the new directory. To roll back, reinstall from the saved folder.
 

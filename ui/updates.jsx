@@ -96,7 +96,7 @@ export function UpdatePreferences({ model }) {
   }
   const status = info?.problem === 'install'
     ? tr('上次升级未完成，已暂停自动安装。请到「任务 → 版本」检查。')
-    : info?.queued ? tr('{0} 已就绪，将在插件服务退出后安装。', info.latest)
+    : info?.queued ? tr('{0} 已就绪。正在等待所有插件服务退出后安装。', info.latest)
       : info?.problem === 'download' ? tr('下载或校验失败，请重新检查更新。')
         : info?.problem === 'check' ? tr('上次检查失败，请稍后重试。')
           : info?.update ? tr(info.downloaded ? '已下载 {0}' : '发现新版本 {0}', info.latest)

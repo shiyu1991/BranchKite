@@ -1,5 +1,6 @@
 // Chinese source messages are the stable lookup keys. Values are English UI copy.
 export default {
+  "1.4.5 · 修复退出 Codex 后更新仍停留在“已就绪”的问题。": "1.4.5 · Fixed updates getting stuck at “ready” after exiting Codex.",
   "1.4.4 · 分支菜单新增“更新”。可直接拉取当前分支，也可在不切换工作区的情况下快进其他本地分支。": "1.4.4 · Use Update in the branch menu to pull the current branch or fast-forward another local branch without checking it out.",
   "1.4.3 · 安装包和离线演示统一使用 BranchKiteForCodex，更新检查已同步。": "1.4.3 · The installer, offline demos and update checks now use BranchKiteForCodex file names.",
   "1.4.1 · 仓库改名为 BranchKiteForCodex，更新检查与下载已切换到新地址。": "1.4.1 · Update checks and downloads now use the renamed BranchKiteForCodex repository.",
@@ -52,7 +53,7 @@ export default {
   "更新设置无法读取，已暂停自动更新。": "Cannot read update settings. Automatic updates paused.",
   "请选择更新方式并确认自动安装。": "Choose an update mode and confirm automatic installation.",
   "上次升级未完成，已暂停自动安装。请到「任务 → 版本」检查。": "The last update did not finish. Auto-install is paused. Check Tasks → Versions.",
-  "{0} 已就绪，将在插件服务退出后安装。": "{0} is ready. It will install when the plugin service exits.",
+  "{0} 已就绪。正在等待所有插件服务退出后安装。": "{0} is ready. Waiting for all BranchKite for Codex services to exit before installation.",
   "下载或校验失败，请重新检查更新。": "Download or verification failed. Check for updates again.",
   "上次检查失败，请稍后重试。": "The last check failed. Try again later.",
   "已下载 {0}": "{0} downloaded",

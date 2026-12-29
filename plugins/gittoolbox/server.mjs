@@ -22,9 +22,9 @@ import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.4.4'
+const version = '1.4.5'
 const build = panelBuild(import.meta.dirname, version)
-watchUpdates(codexHome(), version)
+const armUpdate = watchUpdates(codexHome(), version)
 const uri = 'ui://branchkite-codex/branches-' + version + '-' + build.digest + '.html'
 const icon = {
   src: 'data:image/svg+xml;base64,' + readFileSync(new URL('mark.svg', import.meta.url)).toString('base64'),
@@ -174,8 +174,14 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     }
     if (a.op === 'project.check') return response({ ok: true })
   }
-  if (['updates.status', 'updates.mode', 'updates.later', 'updates.poll', 'updates.refresh', 'updates.stage'].includes(a.op))
-    return response(await manage(codexHome(), 'v' + version, a.op.slice(8), data))
+  if (['updates.status', 'updates.mode', 'updates.later', 'updates.poll', 'updates.refresh', 'updates.stage'].includes(a.op)) {
+    const info = await manage(codexHome(), 'v' + version, a.op.slice(8), data)
+    if (info.queued && armUpdate) {
+      await armUpdate()
+      return response(await manage(codexHome(), 'v' + version, 'status', data))
+    }
+    return response(info)
+  }
   if (a.op.startsWith('updates.')) {
     const home = codexHome()
     return response(await updates(r, home, a.op.slice(8), data, { ...updateTools(home), manualSwitch }))

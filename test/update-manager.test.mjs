@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { createHash } from 'node:crypto'
+import { nextPlugin } from './update-fixture.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { finishUpdate, latestRelease, manage, manualSwitch } from '../plugins/gittoolbox/update-manager.mjs'
 import { available, tools } from '../plugins/gittoolbox/updates.mjs'
@@ -97,6 +97,40 @@ test('manual rollback cancels a scheduled automatic upgrade and changes the poli
   assert.equal((await run('status')).queued, false)
 })
 
+test('an unavailable Windows launcher pauses a queued update instead of reporting ready', {
+  skip: process.platform !== 'win32' || !process.env.CODEX_EXE,
+}, async (t) => {
+  const home = temporary(t)
+  const { cli } = tools(home)
+  await cli('marketplace', 'add', process.cwd())
+  await cli('add', 'branchkite-codex@branchkite-local')
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const current = 'v' + pkg.version
+  const folder = join(home, 'gittoolbox-releases')
+  mkdirSync(folder, { recursive: true })
+  const staged = { ...candidate, current, root: process.cwd() }
+  writeFileSync(join(folder, 'updates.json'), JSON.stringify({
+    mode: 'auto', checked: Date.now(), latest: candidate, staged, pending: staged,
+  }))
+  const path = join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex', pkg.version, 'server.mjs')
+  // Only the test server sees a Windows directory without the launcher.
+  const systemRoot = Object.keys(process.env).find(name => name.toLowerCase() === 'systemroot')
+  const server = await launch({ dir: home, cwd: home }, { GTB_TEST_SERVER: path, [systemRoot]: home })
+  let info
+  try {
+    for (let i = 0; i < 25; i++) {
+      info = await manage(home, current, 'status')
+      if (!info.queued) break
+      await wait(100)
+    }
+  } finally { await server.close() }
+  assert.equal(info.queued, false)
+  assert.equal(info.problem, 'install')
+  assert.equal(info.mode, 'notify')
+  assert.equal(info.downloaded, true)
+  assert.equal((await available(home, cli)).current, current)
+})
+
 test('two cached Codex servers defer a verified update to the final exit', {
   skip: !process.env.CODEX_EXE, timeout: 90000,
 }, async (t) => {
@@ -110,26 +144,7 @@ test('two cached Codex servers defer a verified update to the final exit', {
   const home = f.dir
   const { cli, git } = tools(home)
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-  const next = pkg.version.replace(/\d+$/, (n) => String(Number(n) + 1))
-  const tag = 'v' + next
-  for (const name of ['.agents/plugins', 'plugins/gittoolbox']) {
-    mkdirSync(join(f.cwd, name), { recursive: true })
-    for (const entry of readdirSync(name, { recursive: true, withFileTypes: true })) {
-      const path = join(entry.parentPath, entry.name)
-      if (entry.isDirectory()) mkdirSync(join(f.cwd, path), { recursive: true })
-      else writeFileSync(join(f.cwd, path), readFileSync(path))
-    }
-  }
-  const dir = join(f.cwd, 'plugins', 'gittoolbox')
-  const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json')))
-  manifest.version = next
-  for (const file of ['panel.html', 'server.mjs']) {
-    const path = join(dir, file)
-    writeFileSync(path, readFileSync(path, 'utf8').replaceAll(pkg.version, next))
-  }
-  manifest.extensions['org.branchkite.build'].panelSha256 =
-    createHash('sha256').update(readFileSync(join(dir, 'panel.html'))).digest('hex')
-  writeFileSync(join(dir, 'plugin.json'), JSON.stringify(manifest))
+  const { dir, next, tag } = nextPlugin(process.cwd(), { checkout: f.cwd })
   f.run('add', '--', '.agents', 'plugins')
   f.run('commit', '-m', 'next isolated plugin')
   f.run('tag', '-a', tag, '-m', 'test')
@@ -170,10 +185,11 @@ test('two cached Codex servers defer a verified update to the final exit', {
     assert.equal((await run('status')).mode, 'notify')
     assert.equal((await run('status')).problem, 'install')
     writeFileSync(staged, original)
+    // A saved request must be picked up even if the previous host was stopped.
+    await run('mode', { mode: 'notify' })
+    assert.ok((await run('stage', { version: tag, confirm: true })).queued)
     a = await launch(f)
     b = await launch(f)
-    await run('mode', { mode: 'auto', confirm: true })
-    assert.ok((await run('poll')).queued)
     await a.close()
     await wait(500)
     assert.equal(await finishUpdate(home, service), false)
@@ -185,6 +201,7 @@ test('two cached Codex servers defer a verified update to the final exit', {
     assert.ok(!final.problem && !final.queued, JSON.stringify(final))
     assert.equal((await available(home, cli)).current, tag)
     assert.deepEqual(readFileSync(join(cache, next, 'panel.html')), readFileSync(join(dir, 'panel.html')))
+    assert.equal((await run('status')).mode, 'notify')
   } finally {
     if (previous === undefined) delete process.env.GTB_TEST_SERVER
     else process.env.GTB_TEST_SERVER = previous

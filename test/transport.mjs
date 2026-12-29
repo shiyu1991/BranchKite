@@ -4,16 +4,16 @@ import { resolve, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 
-export async function launch(f) {
+export async function launch(f, { GTB_TEST_SERVER = process.env.GTB_TEST_SERVER, ...environment } = {}) {
   const threadId = randomUUID()
   const mcp = spawn(
     process.execPath,
-    [process.env.GTB_TEST_SERVER || resolve('plugins/gittoolbox/server.mjs')],
+    [GTB_TEST_SERVER || resolve('plugins/gittoolbox/server.mjs')],
     {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'inherit'],
       cwd: f.dir,
-      env: { ...process.env, CODEX_HOME: f.dir, PLUGIN_DATA: join(f.dir, 'testdata') },
+      env: { ...process.env, ...environment, CODEX_HOME: f.dir, PLUGIN_DATA: join(f.dir, 'testdata') },
     },
   )
   let seq = 0

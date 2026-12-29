@@ -1,10 +1,12 @@
 import { assets } from './release-assets.mjs'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { rename, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { setTimeout as wait } from 'node:timers/promises'
 import { tr } from './i18n.mjs'
 import { check } from './policy.mjs'
 import { withWriter } from './safety.mjs'
@@ -18,6 +20,7 @@ const modes = ['manual', 'notify', 'download', 'auto']
 const directory = (home) => join(home, 'gittoolbox-releases')
 const filename = (home) => join(directory(home), 'updates.json')
 const same = (a, b) => !!a && a.version === b?.version && a.oid === b?.oid
+const authorized = s => !!s.pending && (s.mode === 'auto' || s.pending.once === true)
 
 // A tag can exist while CI is still running, or after a failed build. Only
 // the public stable release can authorize an unattended download.
@@ -186,17 +189,20 @@ export async function manage(home, running, op, data = {}, service = {}) {
 }
 
 // Shared read transactions last exactly as long as each cached MCP process.
-// A short-lived installer can take an exclusive lock only after the last one exits.
+// An installer can take an exclusive lock only after the last one exits.
 export function lease(home, exclusive) {
+  return databaseLease(home, 'active.sqlite', exclusive)
+}
+function databaseLease(home, name, exclusive, timeout = exclusive ? 0 : 8000) {
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
   mkdirSync(directory(home), { recursive: true })
   check(lstatSync(directory(home)).isDirectory(), tr('不是有效的更新目录。'))
-  const file = join(directory(home), 'active.sqlite')
+  const file = join(directory(home), name)
   const st = lstatSync(file, { throwIfNoEntry: false })
   check(!st || (st.isFile() && st.nlink === 1), tr('写入锁路径异常，已停止操作。'))
   const db = new DatabaseSync(file)
   try {
-    db.exec('PRAGMA busy_timeout=' + (exclusive ? 0 : 8000))
+    db.exec('PRAGMA busy_timeout=' + timeout)
     db.exec(exclusive ? 'BEGIN EXCLUSIVE' : 'BEGIN; SELECT count(*) FROM sqlite_schema')
     return db
   } catch (error) {
@@ -206,13 +212,20 @@ export function lease(home, exclusive) {
   }
 }
 
+function pauseInstall(state) {
+  state.problem = 'install'
+  if (state.mode === 'auto') state.mode = 'notify'
+  state.next = Date.now() + day
+  delete state.pending
+}
+
 export async function finishUpdate(home, service = tools(home)) {
   const active = lease(home, true)
   if (!active) return false
   try {
     return await withWriter(home, async () => {
       const s = read(home), p = s.pending
-      if (!p || (s.mode !== 'auto' && p.once !== true)) return false
+      if (!authorized(s)) return false
       try {
         const state = await available(home, service.cli)
         const plugins = JSON.parse(await service.cli('list', '--marketplace', 'branchkite-local', '--json'))
@@ -225,13 +238,11 @@ export async function finishUpdate(home, service = tools(home)) {
         const path = join(state.folder, p.version)
         check(await validate(path, p.version) === p.digest, tr('安装文件已经变化。'))
         await installVersion(state, { ...p, path }, home, service.cli)
+        delete s.pending
         delete s.problem
       } catch {
-        s.problem = 'install'
-        if (s.mode === 'auto') s.mode = 'notify'
-        s.next = Date.now() + day
+        pauseInstall(s)
       }
-      delete s.pending
       await save(home, s)
       return !s.problem
     })
@@ -240,27 +251,100 @@ export async function finishUpdate(home, service = tools(home)) {
   }
 }
 
+// A detached child still belongs to the Windows job that Codex closes. Ask
+// Windows to launch just the installed updater for this user, with no task or
+// service registration. Neither paths nor user input are PowerShell source.
+async function startWaiter(home) {
+  const env = { ...process.env, CODEX_HOME: home }
+  if (process.platform === 'win32') {
+    const ps = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    const launch = `
+      $ErrorActionPreference = 'Stop'
+      $names = 'SystemRoot','WINDIR','SystemDrive','TEMP','TMP','PATH','PATHEXT','USERPROFILE',
+        'APPDATA','LOCALAPPDATA','ProgramData','ComSpec','CODEX_HOME','CODEX_EXE','GTB_CODEX_EXE',
+        'GIT_ALLOW_PROTOCOL','GIT_CONFIG_GLOBAL','GIT_CONFIG_SYSTEM','CODEX_DISABLE_TELEMETRY'
+      $vars = foreach ($name in $names) {
+        $value = [Environment]::GetEnvironmentVariable($name)
+        if ($value) { $name + '=' + $value }
+      }
+      $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{
+        ShowWindow = [uint16]0
+        EnvironmentVariables = [string[]]$vars
+      }
+      $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine = '"' + $env:BK_NODE + '" "' + $env:BK_UPDATER + '" --finish-update'
+        CurrentDirectory = $env:CODEX_HOME
+        ProcessStartupInformation = $startup
+      }
+      if ($result.ReturnValue -ne 0) { exit 1 }
+    `
+    await promisify(execFile)(ps, ['-NoProfile', '-NonInteractive', '-Command', launch], {
+      cwd: home, env: { ...env, BK_NODE: process.execPath, BK_UPDATER: import.meta.filename },
+      windowsHide: true, timeout: 15000,
+    })
+  } else {
+    const child = spawn(process.execPath, [import.meta.filename, '--finish-update'], {
+      cwd: home, env, detached: true, stdio: 'ignore',
+    })
+    child.unref()
+    await new Promise((resolve, reject) => child.once('spawn', resolve).once('error', reject))
+  }
+}
+
+function waiterRunning(home) {
+  const probe = databaseLease(home, 'installer.sqlite', true)
+  if (!probe) return true
+  probe.close()
+  return false
+}
+
 export function watchUpdates(home, version) {
   const installed = join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex', version)
   if (resolve(installed) !== import.meta.dirname) return
-  let active
-  try { active = lease(home, false) } catch { return }
-  process.once('exit', (code) => {
-    active.close()
-    if (code !== 0) return
+  let active, starting
+  try { active = lease(home, false) } catch { /* handled below when scheduled */ }
+  process.once('exit', () => active?.close())
+  // Codex can terminate the stdio server without running its exit callbacks.
+  // Start the independent waiter while the service is still alive.
+  async function arm() {
+    const before = read(home)
+    if (!authorized(before) || before.pending.current !== 'v' + version) return
     try {
+      if (active) {
+        if (waiterRunning(home)) return
+        await startWaiter(home)
+        // A process ID alone doesn't mean the helper could load and take its lock.
+        for (let i = 0; i < 50; i++) {
+          if (waiterRunning(home) || !authorized(read(home))) return
+          await wait(100)
+        }
+      }
+    } catch { /* keep the verified download available for manual installation */ }
+    await withWriter(home, async () => {
       const s = read(home)
-      if (!s.pending || (s.mode !== 'auto' && s.pending.once !== true)) return
-      const child = spawn(process.execPath, [import.meta.filename, '--finish-update'], {
-        cwd: home, env: { ...process.env, CODEX_HOME: home }, detached: true,
-        windowsHide: true, stdio: 'ignore',
-      })
-      child.unref()
-    } catch {}
-  })
+      if (s.revision !== before.revision || !same(s.pending, before.pending)) return
+      pauseInstall(s)
+      await save(home, s)
+    })
+  }
+  const ensure = () => starting ??= arm().finally(() => { starting = undefined })
+  ensure().catch(() => {}) // retry on the next status request if preferences were busy
+  return ensure
+}
+
+async function waitForExit(home) {
+  // A health check may be briefly probing this file as the worker starts.
+  const owner = databaseLease(home, 'installer.sqlite', true, 500)
+  if (!owner) return
+  try {
+    while (authorized(read(home))) {
+      if (await finishUpdate(home)) return
+      await wait(400)
+    }
+  } finally { owner.close() }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url &&
     process.argv[2] === '--finish-update') {
-  await finishUpdate(process.env.CODEX_HOME)
+  await waitForExit(process.env.CODEX_HOME)
 }

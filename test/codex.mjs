@@ -2,6 +2,9 @@ import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { dirname, join, resolve } from 'node:path'
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { nextPlugin } from './update-fixture.mjs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { validate } from '../plugins/gittoolbox/updates.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { fixture } from './fixture.mjs'
@@ -236,6 +239,37 @@ try {
   const detail = await query('details', { oid: history.list[0].oid })
   assert.ok(detail.files.some((f) => f.path === '界面.ts'))
   console.log('PASS · Codex log and details lookup')
+
+  // A real app-server shutdown can terminate its MCP children without delivering
+  // stdin EOF. Only closing the plugin directly would miss that case.
+  const folder = join(home, 'gittoolbox-releases')
+  const { dir, next, tag: version, destination } = nextPlugin(root, { releases: folder })
+  const nextPanel = readFileSync(join(dir, 'panel.html'))
+  const latest = { version, oid: fixtureRepo.run('rev-parse', 'HEAD') }
+  const staged = { ...latest, current: versions.current, root, digest: await validate(destination, version) }
+  const stateFile = join(folder, 'updates.json')
+  const queue = () => writeFileSync(stateFile, JSON.stringify({
+    mode: 'auto', latest, checked: Date.now(), staged, pending: { ...staged, once: false },
+  }))
+  queue()
+  assert.ok((await query('updates.status')).queued)
+  assert.equal((await query('updates.mode', { mode: 'notify' })).queued, false)
+  await wait(1000)
+  assert.equal(JSON.parse(readFileSync(stateFile)).pending, undefined)
+  queue()
+  assert.ok((await query('updates.status')).queued)
+  const closed = once(server, 'exit', { signal: AbortSignal.timeout(15000) })
+  server.stdin.end()
+  const [code] = await closed
+  assert.equal(code, 0)
+  for (let i = 0; i < 100 && JSON.parse(readFileSync(stateFile)).pending; i++) await wait(200)
+  const selected = JSON.parse(cli('plugin', 'list', '--marketplace', 'branchkite-local', '--json'))
+    .installed.find(p => p.pluginId === 'branchkite-codex@branchkite-local')
+  assert.equal(selected?.version, next, 'Codex exited but the queued update was not installed')
+  assert.ok(selected.enabled)
+  assert.deepEqual(readFileSync(join(dirname(installed), next, 'panel.html')), nextPanel)
+  assert.equal(JSON.parse(readFileSync(stateFile)).pending, undefined)
+  console.log('PASS · actual Codex shutdown installed the queued version', next)
 } finally {
   if (server && server.exitCode == null) {
     const done = once(server, 'exit')

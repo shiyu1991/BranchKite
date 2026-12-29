@@ -1,25 +1,24 @@
-# BranchKite for Codex v1.4.4 · Windows
+# BranchKite for Codex v1.4.5 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 点本地分支旁的「… → 更新」即可查询它的上游，即使列表暂时没有显示落后。菜单会显示实际跟踪的远程分支。
-- 当前分支沿用工具栏的直接拉取。工作区干净时只做快进，分叉时打开拉取预览，由你选择合并或变基。
-- 更新其他本地分支时，先抓取该分支的上游，再核对提交号并确认快进。当前分支、暂存区和工作区保持不变。目标已分叉或被其他工作树占用时停止。
-- 需要切换分支时可选「检出并更新」或「检出并变基到…」。检出后，变基需单独确认。
+- 修复了退出 Codex 后升级仍停留在“已就绪”的问题。确认单次升级或启用自动安装后，下载和校验完成时会启动临时安装助手。最后一个插件服务退出后，助手会复核版本、安装来源和文件，再执行安装。
+- 多个窗口共用一个安装助手。取消升级会停止等待。如果助手无法启动，面板会提示自动安装已暂停，保留已下载的版本供手动安装。
+
+## 从旧版升级到 1.4.5
+
+修复由 1.4.5 起的插件提供。旧版如果卡在“已就绪”，请等当前任务结束后，在「任务 → 版本 → 本地版本 · 安装与回退」选 v1.4.5，点击「切换到此版本」并确认安装。列表中没有 v1.4.5 时，请退出 Codex，将下方 Windows 安装包解压到固定目录，运行一次 `Install.cmd`。重新打开 Codex，在面板设置中核对 MCP 服务和插件清单均为 1.4.5。
 
 ## Changes
 
-- Choose **… → Update** on a local branch to check its upstream, even if the branch list shows no incoming commits. The menu shows the tracked remote branch.
-- Updating the current branch uses the same quick pull as the toolbar. It fast-forwards a clean working tree or opens a pull preview if histories diverge.
-- For another local branch, fetch its upstream and review the commit IDs before confirming a fast-forward. The current branch, index and working tree stay unchanged. The update stops if the branch has diverged or is checked out in another worktree.
-- Choose **Check out and update** or **Check out and rebase onto…** to switch branches first. Rebasing requires a separate confirmation after checkout.
+- Fixed scheduled updates that stayed at “ready” after Codex closed. When a verified update is scheduled, a temporary helper starts before shutdown. It waits for the last plugin service to exit, rechecks the version, source and files, then installs the update.
+- All windows using the same Codex home share a single helper. Canceling the update stops the wait. If the helper cannot start, the panel reports that automatic installation is paused and keeps the download available for manual installation.
 
-## 升级提示 / Upgrading
+## Upgrading to 1.4.5
 
-- 从 1.4.1 或更早版本升级时，请等任务结束后退出 Codex，解压新版并运行一次 Install.cmd，以恢复更新检查。
-- If you use 1.4.1 or earlier, finish active tasks, exit Codex, extract this release and run Install.cmd once to restore update checks.
+This fix takes effect once 1.4.5 is installed. If an older version stays at “ready”, finish active tasks and select v1.4.5 under **Tasks → Versions**. Choose **Switch to this version** and confirm. If v1.4.5 is missing, exit Codex, extract the Windows ZIP to a permanent folder and run `Install.cmd` once. Reopen Codex and verify that the MCP server and plugin manifest both show 1.4.5 in panel settings.
 
 ## 文件选择 / Downloads
 
