@@ -1,6 +1,6 @@
 import { activityLabel, quantity, tr, locale, preference, chooseLanguage, useLanguage } from './i18n.js'
 import { Tasks } from './tasks.jsx'
-import { UpdatePreferences, usePluginUpdates } from './updates.jsx'
+import { UpdateBadge, UpdateDownload, UpdatePreferences, usePluginUpdates } from './updates.jsx'
 import { ColumnSettings, Divider } from './columns.jsx'
 import { useBackground } from './background.js'
 import { Team } from './team.jsx'
@@ -47,6 +47,7 @@ const titles = {
   ...names,
   project: '打开本地仓库',
   settings: '面板设置',
+  update: '插件更新',
   create: '新建并检出分支',
   confirm: '确认切换',
   error: '操作没有完成',
@@ -216,7 +217,7 @@ function Modal({ state: x, close, submit, busy, call, updater, preferSmart }) {
             {x.error}
           </div>
         )}
-        <div class="buttons right">
+        {x.kind === 'update' ? <UpdateDownload model={updater} close={close} /> : <div class="buttons right">
           {x.cancel && (
             <button type="button" onClick={close} disabled={busy}>
               {tr('取消')}
@@ -238,7 +239,7 @@ function Modal({ state: x, close, submit, busy, call, updater, preferSmart }) {
                     settings: tr('保存'),
                   }[x.kind]}
           </button>
-        </div>
+        </div>}
       </form>
     </div>
   )
@@ -690,16 +691,19 @@ function Panel({ connection }) {
         <>
           <header>
             <div class="toolbar">
-              <button
-                class={watchWindow ? 'project gtb-probe-' + probe : 'project'}
-                title={repo.root + tr('\n选择其他仓库')}
-                disabled={!!busy}
-                onClick={() => project()}
-              >
-                <img src={__MARK__} />
-                <strong class="clip">{repo.project}</strong>
-                <ChevronDown size={14} />
-              </button>
+              <div class="projectGroup">
+                <button
+                  class={watchWindow ? 'project gtb-probe-' + probe : 'project'}
+                  title={repo.root + tr('\n选择其他仓库')}
+                  disabled={!!busy}
+                  onClick={() => project()}
+                >
+                  <img src={__MARK__} />
+                  <strong class="clip">{repo.project}</strong>
+                  <ChevronDown size={14} />
+                </button>
+                <UpdateBadge model={updater} disabled={!!busy} onClick={() => modal({ kind: 'update', cancel: true })} />
+              </div>
               <span class="spacer" />
               <button
                 class="fetch"
@@ -737,16 +741,6 @@ function Panel({ connection }) {
               <Icon title={tr("储藏管理")} icon={Archive} onClick={() => panel('stash')} />
               <Icon title={tr("操作记录")} icon={Terminal} onClick={() => panel('activity')} />
               <Icon title={tr("刷新本地状态")} icon={RefreshCw} disabled={!!busy} onClick={refresh} />
-              {updater.badge && (
-                <button class="updateBadge" disabled={!!busy}
-                  title={updater.info.problem === 'install' ? tr('检查升级状态')
-                    : updater.info.queued ? tr('{0} 已就绪。正在等待所有插件服务退出后安装。', updater.info.latest)
-                      : tr('发现新版本 {0}', updater.info.latest)}
-                  onClick={() => modal({ kind: 'settings', interval: prefs.interval, root: repo.root, cancel: true })}>
-                  <CloudDownload size={14} />
-                  <span>{updater.info.problem === 'install' ? tr('检查升级状态') : updater.info.latest}</span>
-                </button>
-              )}
               <Icon
                 title={tr("设置")}
                 icon={Settings2}

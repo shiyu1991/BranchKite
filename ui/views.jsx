@@ -1,4 +1,5 @@
 import { tr, locale } from './i18n.js'
+import { fileLabels, fileStatus } from './file-status.js'
 import { AuthorFilter, hasAuthor } from './authors.jsx'
 import { Association } from './team.jsx'
 import { RichDiff } from './diff.jsx'
@@ -525,6 +526,22 @@ export function HistoryList({ repo, call, history, setLog, select }) {
     </section>
   )
 }
+export function fileAttrs(file, stagedOnly = false) {
+  const status = fileStatus(file, stagedOnly)
+  const label = tr(fileLabels[status])
+  return { 'data-file-status': status, title: file.path + ' · ' + label, 'aria-description': label }
+}
+
+export function FileName({ path, inline = false }) {
+  const split = path.lastIndexOf('/')
+  const name = <span class="fileName clip">{path.slice(split + 1)}</span>
+  if (split < 0) return name
+  return inline ? (
+    <span class="clip"><span class="muted">{path.slice(0, split + 1)}</span>{name}</span>
+  ) : (
+    <>{name}<small class="clip muted">{path.slice(0, split)}</small></>
+  )
+}
 export function Files({ model, show, back }) {
   const work = model.type === 'changes'
   return (
@@ -548,9 +565,8 @@ export function Files({ model, show, back }) {
             both = staged && f.xy[1] !== ' '
           return (
             <div class="file" key={f.path}>
-              <button disabled={newFile} title={f.path} onClick={() => show(f, staged && !both)}>
-                <span class={'mono flag ' + (f.xy.includes('D') ? 'del' : '')}>{f.xy}</span>
-                <span class="clip">{f.path}</span>
+              <button disabled={newFile} {...fileAttrs(f)} onClick={() => show(f, staged && !both)}>
+                <FileName path={f.path} inline />
               </button>
               {newFile ? (
                 <small>{tr('未跟踪')}</small>

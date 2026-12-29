@@ -31,13 +31,13 @@ If a new conversation has no directory yet, the Windows Store build can match th
 > [!IMPORTANT]
 > By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
 
-**Upgrading to 1.4.6** · This release fixes updates that stayed at “ready” after Codex closed. If you are affected, switch to v1.4.6 under **Tasks → Versions** or exit Codex, extract the new release and run Install.cmd once. [Upgrade guide](docs/installation.md)
+**New in 1.4.7** · Untracked filenames are red, modified files are blue and additions are green. Hover to see the full path and status. Click the version beside the project name to review and download an update. [Upgrade guide](docs/installation.md)
 
 **Branch updates** · Choose **… → Update** on a local branch. The current branch fast-forwards from its upstream or opens a pull preview if histories diverge. For another local branch, review and confirm the fast-forward without switching your working tree. To switch first, choose **Check out and update**.
 
 **Pull and merge** · Use ↓ for a fast-forward from the current upstream or the adjacent chevron to preview. If histories diverge, choose merge or rebase. Git handles non-conflicting changes. Smart merge is selected by default at confirmation. Only text conflicts send relative paths, conflicting blocks and nearby code to Codex. This can use quota. Review the draft before saving, or merge manually if the request fails.
 
-**Plugin updates** · In Settings or Tasks → Versions, choose a mode for all projects. By default the visible, idle panel checks GitHub for a stable release once a day and shows a toolbar notice. Switch to manual checks, automatic downloads, or automatic installation on exit. You can also schedule one update and cancel before installation. After a scheduled download is verified, a temporary helper waits for the last plugin service to exit and checks the files again before installing. Allow a few seconds after closing Codex before reopening it.
+**Plugin updates** · By default the visible, idle panel checks GitHub for a stable release once a day. Click the new version beside the project name to compare versions and download the update. After verification, choose **Confirm install on exit** to schedule it. You can cancel before installation. Settings or Tasks → Versions lets you choose manual checks, notifications, automatic downloads or automatic installation on exit for all projects. A temporary helper waits for the last plugin service to exit and checks the files again before installing. Allow a few seconds after closing Codex before reopening it.
 
 ## Three workflows
 

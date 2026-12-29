@@ -47,9 +47,14 @@ try {
       if (++suggestions === 1) return { isError: true, content: [{ type: 'text', text: 'quota' }] }
       return { content: [], _meta: { branchkite: { text: 'body { color: #123; }\n', version: data.version } } }
     }
-    if (['updates.status','updates.mode','updates.poll','updates.refresh','updates.stage','updates.later'].includes(op)) {
+    if (['updates.status','updates.mode','updates.poll','updates.refresh','updates.stage','updates.downloadLatest','updates.later'].includes(op)) {
       if (op === 'updates.mode') Object.assign(release, { mode: data.mode, queued: false })
       if (op === 'updates.refresh') Object.assign(release, { update: true, checked: Date.now(), latest: 'v9.1.0' })
+      if (op === 'updates.downloadLatest') {
+        assert.equal(data.version, release.latest)
+        assert.equal(data.confirm, true)
+        release.downloaded = true
+      }
       if (op === 'updates.stage') release.queued = data.confirm === true && data.version === release.latest
       if (op === 'updates.later') release.snooze = Date.now() + 60000
       return { content: [], _meta: { branchkite: release } }
@@ -118,6 +123,8 @@ try {
   const shot = (name) => page.screenshot({ path: join(out, name + '.png') })
   const search = ui.getByPlaceholder('搜索分支')
   await search.waitFor()
+  const updateBadge = ui.locator('.toolbar .updateBadge')
+  assert.equal(await updateBadge.count(), 0)
   await find('refs/heads/main').click()
   const context = (data) => page.evaluate((c) => window.changeContext(c), data)
   // The host initially overrides the English browser. A locale-only patch
@@ -241,7 +248,53 @@ try {
   await ui.locator('nav button').first().click()
   await page.setViewportSize({ width: 415, height: 796 })
   await find('refs/heads/main').click()
+  const added = 'docs/分支更新说明.md'
+  mkdirSync(join(f.cwd, 'docs'), { recursive: true })
+  f.change(added, '# 分支更新\n')
+  f.run('add', '--', added)
+  await page.setViewportSize({ width: 520, height: 1060 })
   await ui.locator('nav button', { hasText: '提交' }).last().click()
+  const change = (status) => ui.locator(`.crow [data-file-status="${status}"]`)
+  await change('added').waitFor()
+  for (const [status, name, label] of [
+    ['untracked', 'draft.ts', '未跟踪'], ['modified', 'theme.css', '已修改'], ['added', added, '已添加'],
+  ]) {
+    const button = change(status)
+    assert.equal(await button.getAttribute('aria-description'), label)
+    assert.equal(await button.getAttribute('title'), name + ' · ' + label)
+    assert.equal(await button.locator('.fileName').innerText(), name.split('/').at(-1))
+    assert.ok((await button.innerText()).startsWith(name.split('/').at(-1)))
+  }
+  await change('untracked').click()
+  await ui.locator('.crow.active [data-file-status=untracked]').waitFor()
+  await ui.locator('.cdiff').getByText('// draft', { exact: false }).first().waitFor()
+  await ui.locator('.cdiff .cline.meta').first().waitFor()
+  assert.equal(await ui.locator('.cdiff .cline.meta .lineno').count(), 0)
+  for (const [theme, red, blue, green] of [
+    ['light', 'rgb(179, 43, 53)', 'rgb(33, 93, 177)', 'rgb(22, 112, 56)'],
+    ['dark', 'rgb(255, 145, 138)', 'rgb(142, 190, 255)', 'rgb(129, 210, 141)'],
+  ]) {
+    await context({ theme })
+    await style('.crow [data-file-status=untracked] .fileName', red, 'color')
+    await style('.crow [data-file-status=modified] .fileName', blue, 'color')
+    await style('.crow [data-file-status=added] .fileName', green, 'color')
+    const directory = change('added').locator('.muted')
+    assert.equal(await directory.innerText(), 'docs')
+    assert.notEqual(await directory.evaluate(el => getComputedStyle(el).color), green)
+    await shot('file-colors-' + theme)
+  }
+  await context({ theme: 'light', locale: 'en-US' })
+  await ui.locator('.crow [aria-description="Untracked"]').waitFor()
+  await ui.getByLabel('Staged only').check()
+  assert.equal(await ui.locator('.crow').count(), 1)
+  await ui.locator('.crow [aria-description="Added"]').waitFor()
+  await ui.getByLabel('Staged only').uncheck()
+  await context({ locale: 'zh-CN' })
+  f.run('restore', '--staged', '--worktree', '--', added)
+  await click('刷新更改')
+  await change('added').waitFor({ state: 'detached' })
+  await page.setViewportSize({ width: 415, height: 796 })
+  console.log('PASS · filename colors, selection, localized status and staged-only filter')
   await ui.locator('input[aria-label="选择 theme.css"]').check()
   await click('AI 审查所选差异')
   await ui.locator('.reviewText').waitFor()
@@ -433,12 +486,36 @@ try {
   const updateMode = updatePanel.getByLabel('插件更新')
   assert.equal(await updateMode.inputValue(), 'notify')
   await updatePanel.getByText('检查更新', { exact: true }).click()
-  await ui.locator('.updateBadge').waitFor()
+  await updateBadge.waitFor()
   await click('取消')
-  await ui.locator('.updateBadge').click()
+  assert.equal(await updateBadge.innerText(), '新版 v9.1.0')
+  await updateBadge.click()
+  const download = ui.getByRole('dialog', { name: '插件更新' })
+  await download.getByText('v' + pkg.version, { exact: true }).waitFor()
+  await download.getByText('v9.1.0', { exact: true }).waitFor()
+  assert.ok(!release.downloaded && !release.queued)
+  await download.screenshot({ path: join(out, 'update-dialog.png') })
+  await download.getByRole('button', { name: '下载更新' }).click()
+  await download.getByRole('button', { name: '确认退出后安装' }).waitFor()
+  assert.ok(release.downloaded && !release.queued)
+  assert.equal(release.mode, 'notify')
+  await page.keyboard.press('Escape')
+  await download.waitFor({ state: 'hidden' })
+  assert.equal(await updateBadge.innerText(), '已下载 v9.1.0')
+  await updateBadge.click()
+  await download.getByRole('button', { name: '确认退出后安装' }).click()
+  await download.getByText('取消待安装更新').waitFor()
+  assert.equal(await updateBadge.innerText(), '待安装 v9.1.0')
+  await download.getByText('取消待安装更新').click()
+  await download.getByText('确认退出后安装').waitFor()
+  assert.ok(!release.queued)
+  await page.keyboard.press('Escape')
+  await click('设置')
   await updatePanel.getByText('退出后升级至 v9.1.0').click()
   await updatePanel.getByText('确认升级到 v9.1.0').click()
   await updatePanel.getByText('取消待安装更新').click()
+  await updateMode.selectOption('manual')
+  await updateBadge.waitFor({ state: 'hidden' })
   await updateMode.selectOption('auto')
   await updatePanel.getByText('开启自动升级').click()
   await updatePanel.getByText('检查更新', { exact: true }).waitFor()
@@ -446,7 +523,7 @@ try {
   await updateMode.selectOption('notify')
   await updatePanel.getByText('明天提醒').click()
   await updatePanel.getByText('明天提醒').waitFor({state: 'hidden'})
-  await ui.locator('.updateBadge').waitFor({state: 'hidden'})
+  await updateBadge.waitFor({state: 'hidden'})
   await ui.getByLabel('自动抓取远程分支').selectOption('15')
   await click('保存')
   await ui.getByText('15 分钟', { exact: false }).first().waitFor()
@@ -723,6 +800,8 @@ try {
     'global', 'electron-owner-value:selected-project:test', JSON.stringify({ type: 'local', projectId: 'project' }),
   )
   settings.close()
+  // A cached update should appear on open without waiting for the next poll.
+  Object.assign(release, { mode: 'notify', snooze: 0, update: true, downloaded: false, latest: 'v9.1.0' })
   const blank = await m.call('open_branchkite', {}, {})
   blankSession = blank._meta.branchkite.session
   await page.evaluate((next) => window.reopen(next), blank)
@@ -743,6 +822,27 @@ try {
   await context({ cwd: f.cwd })
   await search.waitFor()
   assert.equal(await ui.locator('.project strong').innerText(), 'atlas-web')
+  const checkBadge = async (width, label) => {
+    await page.setViewportSize({ width, height: 680 })
+    await ui.locator('.toolbar .project + .updateBadge').waitFor()
+    assert.equal(await updateBadge.innerText(), label)
+    const layout = await updateBadge.evaluate(el => {
+      const project = el.previousElementSibling.getBoundingClientRect()
+      const badge = el.getBoundingClientRect()
+      const toolbar = el.closest('.toolbar')
+      return {
+        gap: badge.left - project.right, aligned: Math.abs(badge.y + badge.height / 2 - project.y - project.height / 2) < 1,
+        fits: el.scrollWidth <= el.clientWidth && toolbar.scrollWidth <= toolbar.clientWidth &&
+          toolbar.querySelector('.project strong').clientWidth >= 35,
+      }
+    })
+    assert.ok(layout.aligned && layout.fits && layout.gap >= 0 && layout.gap < 12, JSON.stringify({ width, layout }))
+  }
+  for (const width of [320, 415, 520, 1155]) {
+    await checkBadge(width, '新版 v9.1.0')
+    await ui.locator('.toolbar').screenshot({ path: join(out, 'update-' + width + '.png') })
+  }
+  await page.setViewportSize({ width: 320, height: 600 })
   await click('从当前分支新建')
   await ui.getByPlaceholder('feature/branch-name').waitFor()
   await context({ theme: 'dark' })
@@ -752,6 +852,13 @@ try {
   await context({ cwd: other })
   await ui.locator('.project strong', { hasText: 'atlas-web-task-palette' }).waitFor()
   assert.equal(await ui.getByRole('dialog').count(), 0)
+  await context({ locale: 'en-US' })
+  await ui.locator('html[lang="en-US"]').waitFor({ state: 'attached' })
+  await checkBadge(320, 'New v9.1.0')
+  await checkBadge(415, 'New v9.1.0')
+  await ui.locator('.toolbar').screenshot({ path: join(out, 'update-dark.png') })
+  await context({ locale: 'zh-CN' })
+  console.log('PASS · cached update beside project, visible version at 320–1155px, long project name and download dialog')
   await context({ projectId: null })
   await ui.getByText('未获取到当前项目目录').waitFor()
   assert.equal(await ui.locator('.project').count(), 0)

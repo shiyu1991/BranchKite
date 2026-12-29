@@ -1,28 +1,26 @@
-# BranchKite for Codex v1.4.6 · Windows
+# BranchKite for Codex v1.4.7 · Windows
 
 [简体中文](../README.md) · [English](../README.en.md) · [安装与排错 / Setup](installation.md)
 
 ## 本版变化
 
-- 修复了退出 Codex 后升级仍停留在“已就绪”的问题。确认单次升级或启用自动安装后，下载和校验完成时会启动临时安装助手。最后一个插件服务退出后，助手会复核版本、安装来源和文件，再执行安装。
-- 多个窗口共用一个安装助手。取消升级会停止等待。如果助手无法启动，面板会提示自动安装已暂停，保留已下载的版本供手动安装。
-- 切换版本后会核对已启用的插件、安装来源和缓存文件。校验失败时尝试恢复原版本。旧版的单次预约不会在新版本中误显示为待安装。
-- 单分支更新只刷新目标分支的跟踪记录，避免自定义抓取规则意外移动其他本地分支。
+- 提交、日志、文件比较和工作树列表用文件名颜色显示 Git 状态。未跟踪为红色，已修改为蓝色，新增为绿色。悬停可查看完整路径和状态。浅色和深色主题都保留了选中高亮。
+- 发现新版本时，左上角项目名旁会显示版本号。点击可对比当前版本和新版本。选择「下载更新」只下载并校验文件，保留原来的更新设置。需要预约本次升级时，再点「确认退出后安装」。也可以选择明天提醒或取消预约。
+- 修复了文件末尾没有换行时差异预览显示错误行号的问题。
 
-## 从旧版升级到 1.4.6
+## 升级到 1.4.7
 
-修复由 1.4.6 起的插件提供。旧版如果卡在“已就绪”，请等当前任务结束后，在「任务 → 版本 → 本地版本 · 安装与回退」选 v1.4.6，点击「切换到此版本」并确认安装。列表中没有 v1.4.6 时，请退出 Codex，将下方 Windows 安装包解压到固定目录，运行一次 `Install.cmd`。重新打开 Codex，在面板设置中核对 MCP 服务和插件清单均为 1.4.6。
+使用 1.4.6 时，在「设置 → 插件更新」点击「检查更新」，按提示预约退出后升级。新入口会在 1.4.7 安装后出现。若旧版始终显示“已就绪”，请在「任务 → 版本」手动切换到已下载的 v1.4.7，或等任务结束后退出 Codex，将 Windows 安装包解压到固定目录并运行 Install.cmd。
 
 ## Changes
 
-- Fixed scheduled updates that stayed at “ready” after Codex closed. When a verified update is scheduled, a temporary helper starts before shutdown. It waits for the last plugin service to exit, rechecks the version, source and files, then installs the update.
-- All windows using the same Codex home share a single helper. Canceling the update stops the wait. If the helper cannot start, the panel reports that automatic installation is paused and keeps the download available for manual installation.
-- After switching versions, the installer checks the enabled plugin, its source and its cached files. If verification fails, it tries to restore the previous version. An old one-time request no longer appears as pending on a newer version.
-- Updating a single branch now limits the fetch to its tracking ref so custom fetch mappings cannot move unrelated local branches.
+- Filenames now show Git status in the commit, log, comparison and worktree views. Red means untracked, blue means modified and green means added. Hover to see the full path and status. Selected rows stay highlighted in light and dark themes.
+- When an update is available, click the version beside the project name to compare versions. **Download update** downloads and verifies the files without changing your update preferences. Choose **Confirm install on exit** to schedule installation. You can also snooze the notice or cancel a pending installation.
+- Fixed invalid line numbers beside the missing final newline message in diff previews.
 
-## Upgrading to 1.4.6
+## Upgrading to 1.4.7
 
-This fix takes effect once 1.4.6 is installed. If an older version stays at “ready”, finish active tasks and select v1.4.6 under **Tasks → Versions**. Choose **Switch to this version** and confirm. If v1.4.6 is missing, exit Codex, extract the Windows ZIP to a permanent folder and run `Install.cmd` once. Reopen Codex and verify that the MCP server and plugin manifest both show 1.4.6 in panel settings.
+In 1.4.6, choose **Settings → Plugin updates → Check for updates** and schedule installation on exit. The new shortcut appears after 1.4.7 is installed. If an older version stays at “ready”, switch to the downloaded v1.4.7 under **Tasks → Versions**. You can also finish active tasks, exit Codex, extract the Windows ZIP to a permanent folder and run Install.cmd.
 
 ## 文件选择 / Downloads
 

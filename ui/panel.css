@@ -205,18 +205,96 @@ header {
   color: var(--blue);
   opacity: 1;
 }
+.projectGroup {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
 .updateBadge {
-  color: var(--blue);
+  color: var(--green);
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+  border-radius: 6px;
   font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   flex: none;
-  gap: 4px;
-  padding: 5px;
+  padding: 3px 7px;
+  margin-inline: 3px;
+}
+.updateBadge.warning {
+  color: var(--amber);
+}
+.updateBadge:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 17%, var(--surface));
 }
 @media (max-width: 520px) {
-  .updateBadge span {
+  .toolbar:has(.updateBadge) {
+    gap: 1px;
+    padding-inline: 5px;
+  }
+  .toolbar:has(.updateBadge) .project {
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .toolbar:has(.updateBadge) .icon {
+    width: 24px;
+  }
+  .toolbar:has(.updateBadge) .toolRule {
+    margin-inline: 1px;
+  }
+  .toolbar:has(.updateBadge) .fetch {
+    flex: none;
+    padding-inline: 4px;
+  }
+  .updateBadge {
+    margin-inline: 1px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 460px) {
+  .toolbar:has(.updateBadge) .fetch {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 380px) {
+  .toolbar:has(.updateBadge) {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .projectGroup:has(.updateBadge) {
+    flex-basis: 100%;
+  }
+  .toolbar:has(.updateBadge) .spacer {
     display: none;
   }
 }
+.updateVersions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--soft);
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.updateVersions span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.updateVersions b {
+  display: block;
+  font-size: 15px;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.updateVersions b:not(.good) { color: var(--ink); }
+.updateDownload .buttons { flex-wrap: wrap; }
+.updateDownload p { line-height: 1.6; }
 .updatePrefs {
   border-top: 1px solid var(--border);
   padding: 8px 0 4px;
@@ -785,15 +863,31 @@ footer {
   padding: 0 4px;
   gap: 12px;
 }
-.flag {
-  width: 2ch;
-  white-space: pre;
-  flex: none;
-  color: var(--green);
+/* Keep Git states distinct even when the host uses green as its accent. */
+:root {
+  --file-untracked: #b32b35;
+  --file-modified: #215db1;
+  --file-added: #167038;
+  --file-deleted: #60646e;
+  --file-renamed: #006d71;
+  --file-conflict: #963694;
 }
-.flag.del {
-  color: var(--red);
+:root[data-theme='dark'] {
+  --file-untracked: #ff918a;
+  --file-modified: #8ebeff;
+  --file-added: #81d28d;
+  --file-deleted: #b7bac3;
+  --file-renamed: #66d2d1;
+  --file-conflict: #f1a1eb;
 }
+[data-file-status='untracked'] .fileName { color: var(--file-untracked); }
+[data-file-status='modified'] .fileName,
+[data-file-status='recreated'] .fileName { color: var(--file-modified); }
+[data-file-status='added'] .fileName,
+[data-file-status='copied'] .fileName { color: var(--file-added); }
+[data-file-status='deleted'] .fileName { color: var(--file-deleted); }
+[data-file-status='renamed'] .fileName { color: var(--file-renamed); }
+[data-file-status='conflict'] .fileName { color: var(--file-conflict); }
 .link {
   padding: 4px;
   font-size: 12px;

@@ -376,16 +376,6 @@
 .lfile small {
   max-width: 38%;
 }
-.filetype {
-  font: 12px var(--mono);
-  color: var(--blue);
-}
-.filetype.A {
-  color: var(--green);
-}
-.filetype.D {
-  color: var(--red);
-}
 .logbar.ops {
   border-block: 1px solid var(--border);
   font-size: 12px;

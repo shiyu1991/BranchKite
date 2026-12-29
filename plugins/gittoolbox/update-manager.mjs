@@ -116,10 +116,13 @@ export async function manage(home, running, op, data = {}, service = {}) {
       return view()
     })
   }
-  check(['poll', 'refresh', 'stage'].includes(op), tr('未知操作。'))
-  const initial = view()
+  const downloadOnly = op === 'downloadLatest'
+  const explicit = downloadOnly || op === 'stage'
+  check(explicit || op === 'poll' || op === 'refresh', tr('未知操作。'))
+  const snapshot = read(home)
+  const initial = status(snapshot, running, legacy)
   const auto = op === 'poll'
-  if (op === 'stage') check(data.confirm === true && data.version === initial.latest && initial.update, tr('确认已过期。'))
+  if (explicit) check(data.confirm === true && data.version === initial.latest && initial.update, tr('确认已过期。'))
   if (auto && (initial.mode === 'manual' || initial.next > Date.now())) return initial
   const folder = directory(home)
   mkdirSync(folder, { recursive: true })
@@ -131,14 +134,19 @@ export async function manage(home, running, op, data = {}, service = {}) {
     const before = read(home)
     const selected = mode(before, legacy)
     if (auto && (selected === 'manual' || before.next > Date.now())) return view()
+    // A second window may have scheduled installation since the badge was shown.
+    // Reject before entering the error handler that invalidates changed releases.
+    if (downloadOnly) check(before.revision === snapshot.revision && same(before.latest, snapshot.latest) &&
+      !status(before, running, legacy).queued, tr('确认已过期。'))
+    const changed = s => selected !== mode(s, legacy) || s.revision !== before.revision
     let latest
     try {
       latest = await (service.latest || latestRelease)()
-      if (op === 'stage') check(data.version === latest.version && same(before.latest, latest), tr('版本已下载或标签发生变化，请重新检查。'))
+      if (explicit) check(data.version === latest.version && same(before.latest, latest), tr('版本已下载或标签发生变化，请重新检查。'))
       const shouldDownload = newer(latest.version, running) &&
-        (op === 'stage' || ['download', 'auto'].includes(selected))
+        (explicit || ['download', 'auto'].includes(selected))
       let staged
-      if (shouldDownload && mode(read(home), legacy) === selected) {
+      if (shouldDownload && !changed(read(home))) {
         const { cli, git } = service.cli ? service : tools(home)
         const { current, root } = await available(home, cli)
         check(current === running, tr('已安装版本已变化，请重启 Codex 后重试。'))
@@ -150,7 +158,7 @@ export async function manage(home, running, op, data = {}, service = {}) {
       }
       return await withWriter(home, async () => {
         const s = read(home)
-        if (selected !== mode(s, legacy) || s.revision !== before.revision) return view()
+        if (changed(s)) return view()
         if (!same(s.latest, latest)) {
           delete s.staged
           delete s.pending
@@ -162,14 +170,15 @@ export async function manage(home, running, op, data = {}, service = {}) {
         if (op === 'refresh') s.snooze = 0
         delete s.problem
         if (staged) s.staged = staged
-        if (staged && (s.mode === 'auto' || op === 'stage')) s.pending = { ...staged, once: op === 'stage' }
+        if (staged && !downloadOnly && (s.mode === 'auto' || op === 'stage'))
+          s.pending = { ...staged, once: op === 'stage' }
         await save(home, s)
         return view()
       })
     } catch (error) {
       await withWriter(home, async () => {
         const s = read(home)
-        if (selected !== mode(s, legacy) || s.revision !== before.revision) return
+        if (changed(s) || (downloadOnly && s.pending)) return
         s.next = Date.now() + hour
         if (latest) {
           // A changed release or failed verification invalidates any previous

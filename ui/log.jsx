@@ -22,7 +22,7 @@ import {
   ArrowUp,
   FolderClock,
 } from 'lucide-preact'
-import { BranchTree, Icon, layout, Graph, Patch, when } from './views.jsx'
+import { BranchTree, FileName, fileAttrs, Icon, layout, Graph, Patch, when } from './views.jsx'
 const browsing = new Map()
 const empty = { ...noAuthor, path: '', from: '', to: '', follow: false, query: '' }
 const short = (s) => s.replace(/^refs\/(heads|remotes)\//, '')
@@ -111,10 +111,8 @@ function Inspect({ call, row, back, filter, command, copy, openDiff, repo }) {
             </div>
             {info.files.map((f) => (
               <div class="lfile" key={f.path}>
-                <button title={f.path} onClick={() => openDiff({ file: f, info })}>
-                  <span class={'filetype ' + f.xy}>{f.xy}</span>
-                  <span class="clip">{f.path.split('/').pop()}</span>
-                  <small class="clip muted">{f.path.split('/').slice(0, -1).join('/')}</small>
+                <button {...fileAttrs(f)} onClick={() => openDiff({ file: f, info })}>
+                  <FileName path={f.path} />
                 </button>
                 <Icon icon={History} title={tr('查看文件历史 ') + f.path} onClick={() => filter(f.path)} />
               </div>

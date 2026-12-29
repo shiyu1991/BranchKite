@@ -5,6 +5,24 @@ import { Repository } from '../plugins/gittoolbox/git.mjs'
 import { commitTool } from '../plugins/gittoolbox/commit.mjs'
 import { chmodSync, writeFileSync, mkdirSync, unlinkSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileStatus } from '../ui/file-status.js'
+
+test('文件名状态区分完整改动、仅暂存、提交记录和冲突', () => {
+  for (const [xy, expected] of [
+    ['??', 'untracked'], ['A ', 'added'], ['AM', 'added'], [' M', 'modified'], ['MM', 'modified'],
+    [' T', 'modified'], ['MD', 'deleted'], ['AD', 'deleted'], ['RM', 'renamed'], ['RD', 'deleted'],
+    ['A', 'added'], ['M', 'modified'], ['D', 'deleted'], ['R100', 'renamed'], ['C', 'copied'],
+  ]) assert.equal(fileStatus({ xy }), expected, xy)
+  for (const xy of ['AA', 'DD', 'AU', 'UA', 'UD', 'DU', 'UU']) {
+    assert.equal(fileStatus({ xy }), 'conflict', xy)
+    assert.equal(fileStatus({ xy }, true), 'conflict', xy)
+  }
+  assert.equal(fileStatus({ xy: 'AD' }, true), 'added')
+  assert.equal(fileStatus({ xy: 'MD' }, true), 'modified')
+  const rebuilt = { xy: 'D ', recreated: true }
+  assert.equal(fileStatus(rebuilt), 'recreated')
+  assert.equal(fileStatus(rebuilt, true), 'deleted')
+})
 
 test('改名后重建原路径，单选改名不得带入重建的文件', async (t) => {
   const f = fixture(), repo = new Repository(f.cwd)

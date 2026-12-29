@@ -21,7 +21,7 @@ import {
   ExternalLink,
   FolderTree,
 } from 'lucide-preact'
-import { Icon, when } from './views.jsx'
+import { FileName, fileAttrs, Icon, when } from './views.jsx'
 import { openChatLink } from './bridge.js'
 
 const labels = { create: '新建工作树', lock: '锁定工作树', unlock: '解除锁定', remove: '移除工作树' }
@@ -446,8 +446,8 @@ export function Trees({ repo, call, task, reload, open, busy, notify, initial, c
                   <small>{active.dirty}</small>
                 </div>
                 {active.files.map((f) => (
-                  <div key={f.path} class="wtFile clip" title={f.path}>
-                    <code>{f.xy}</code> {f.path}
+                  <div key={f.path} class="wtFile clip" {...fileAttrs(f)}>
+                    <FileName path={f.path} inline />
                   </div>
                 ))}
                 {active.dirty > 20 && <div class="wtInfo muted">{tr('仅列前 20 项')}</div>}

@@ -18,7 +18,7 @@ import {
   X,
   RefreshCw,
 } from 'lucide-preact'
-import { Icon } from './views.jsx'
+import { FileName, fileAttrs, Icon } from './views.jsx'
 import { useLists, ListDialog } from './lists.jsx'
 
 const titles = {
@@ -108,7 +108,7 @@ function Diff({ preview, item, choose }) {
           : fields.has(r.hunk) && ['del', 'add'].includes(r.kind)
             ? box([r.i], tr('选择差异行 ') + r.i)
             : null}
-        {r.kind !== 'hunk' && (
+        {r.kind !== 'hunk' && r.kind !== 'meta' && (
           <span class="lineno">{split ? r.left || r.right : r.left + ' ' + r.right}</span>
         )}
         <code>{r.line}</code>
@@ -311,22 +311,15 @@ export function CommitPane({ launch, repo, call, task, busy, reload, notify, pus
                   toggle(f.path, chosen.has(f.path) ? null : {})
                 }}
               />
-              <button title={f.path} onClick={() => pick(f.path)}>
-                <span
-                  class={
-                    'statusXY ' +
-                    (f.xy.includes('D') ? 'minus' : isNew(f) || f.xy.includes('A') ? 'good' : '')
-                  }
-                >
-                  {f.recreated && !stage ? tr('重建') : f.xy.trim()}
-                </span>
-                <span class="clip">{f.path.split('/').at(-1)}</span>
-                <small class="clip muted">{f.path.split('/').slice(0, -1).join('/')}</small>
+              <button {...fileAttrs(f, stage)} onClick={() => pick(f.path)}>
+                <FileName path={f.path} />
                 <i />
                 {chosen.get(f.path)?.lines ? (
                   <small>{tr('部分')}</small>
                 ) : (
-                  stagedFile(f) && <small>{f.xy[1] === ' ' ? tr('已暂存') : tr('部分暂存')}</small>
+                  stagedFile(f) && !repo.conflicts?.includes(f.path) && (
+                    <small>{f.xy[1] === ' ' && !f.recreated ? tr('已暂存') : tr('部分暂存')}</small>
+                  )
                 )}
               </button>
             </div>

@@ -84,6 +84,34 @@ test('changing mode cancels in-flight work and competing checks do not duplicate
   assert.equal(await finishUpdate(home), false)
 })
 
+test('a download requires a matching release and cannot cancel another window’s installation', async t => {
+  const home = temporary(t)
+  const current = 'v1.4.3'
+  const request = { version, confirm: true }
+  const run = (op, data = {}, latest = async () => candidate) =>
+    manage(home, current, op, data, { latest, cli: () => assert.fail('unexpected download') })
+  await run('poll')
+  await assert.rejects(run('downloadLatest', { version }), /确认已过期/)
+  await assert.rejects(run('downloadLatest', { ...request, version: 'v8.0.0' }), /确认已过期/)
+  const changed = async () => ({ ...candidate, oid: 'b'.repeat(40) })
+  await assert.rejects(run('downloadLatest', request, changed), /标签发生变化/)
+  assert.equal((await run('status')).downloaded, false)
+  const file = join(home, 'gittoolbox-releases', 'updates.json')
+  const pending = { ...candidate, current, once: true }
+  const queued = JSON.stringify({ mode: 'notify', latest: candidate, staged: pending, pending })
+  writeFileSync(file, queued)
+  await assert.rejects(run('downloadLatest', request, changed), /确认已过期/)
+  assert.equal(readFileSync(file, 'utf8'), queued)
+  await run('mode', { mode: 'notify' })
+  const started = Promise.withResolvers(), resume = Promise.withResolvers()
+  const inflight = run('downloadLatest', request, () => { started.resolve(); return resume.promise })
+  await started.promise
+  await run('mode', { mode: 'manual' })
+  resume.resolve(candidate)
+  assert.equal((await inflight).mode, 'manual')
+  assert.equal((await run('status')).queued, false)
+})
+
 test('a manual upgrade cannot leave an old one-time request showing as queued on a new version', async (t) => {
   const home = temporary(t)
   const prior = { ...candidate, current: 'v1.4.3', once: true }
@@ -211,6 +239,14 @@ test('two cached Codex servers defer a verified update to the final exit', {
   const previous = process.env.GTB_TEST_SERVER
   process.env.GTB_TEST_SERVER = join(cache, pkg.version, 'server.mjs')
   try {
+    assert.equal((await run('poll')).downloaded, false)
+    const download = () => run('downloadLatest', { version: tag, confirm: true })
+    const only = await download()
+    assert.ok(only.downloaded && !only.queued && only.mode === 'notify')
+    assert.equal(await finishUpdate(home, service), false)
+    await run('mode', { mode: 'auto', confirm: true })
+    const again = await download()
+    assert.ok(again.downloaded && !again.queued && again.mode === 'auto')
     await run('mode', { mode: 'download' })
     const fetched = await run('poll')
     assert.equal(fetched.problem, undefined)

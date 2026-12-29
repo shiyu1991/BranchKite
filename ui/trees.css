@@ -119,10 +119,6 @@
 .wtFile {
   padding: 4px 14px;
 }
-.wtFile code {
-  white-space: pre;
-  color: var(--blue);
-}
 .wtFoot {
   border-top: 1px solid var(--border);
 }

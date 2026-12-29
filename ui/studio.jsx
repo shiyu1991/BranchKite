@@ -1,7 +1,7 @@
 import { quantity, tr, locale } from './i18n.js'
 import { useState, useEffect, useRef } from 'preact/hooks'
 import { X, ArrowLeft, ArrowUp, ArrowDown, RefreshCw, ArrowLeftRight, Sparkles } from 'lucide-preact'
-import { Icon, Patch } from './views.jsx'
+import { FileName, fileAttrs, Icon, Patch } from './views.jsx'
 import { askRepair, version } from './bridge.js'
 
 function useQuery(fn, deps) {
@@ -230,9 +230,8 @@ function Comparison({ repo, call, initial, review }) {
               <input placeholder={tr("筛选文件路径")} value={search} onInput={(e) => filter(e.target.value)} />
             ) : null}
             {files.map((x) => (
-              <button class="pathRow" onClick={() => open(x)}>
-                <b class={x.xy === 'D' ? 'minus' : 'good'}>{x.xy}</b>
-                {x.path}
+              <button class="pathRow" {...fileAttrs(x)} onClick={() => open(x)}>
+                <FileName path={x.path} inline />
               </button>
             ))}
             {!result.files.length && <p class="empty">{tr('没有文件差异')}</p>}

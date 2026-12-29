@@ -22,7 +22,7 @@ import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.4.6'
+const version = '1.4.7'
 const build = panelBuild(import.meta.dirname, version)
 const armUpdate = watchUpdates(codexHome(), version)
 const uri = 'ui://branchkite-codex/branches-' + version + '-' + build.digest + '.html'
@@ -106,7 +106,8 @@ const response = (value) => ({ content: [], _meta: { branchkite: value } })
 const verifyProject = new Set([
   'project.check', 'fetch', 'apply', 'trees.apply', 'commit.apply', 'flow.prepare', 'flow.execute', 'flow.suggestMerge',
   'tasks.execute', 'tasks.tick', 'team.execute', 'organize.execute', 'projects.pin', 'projects.unpin',
-  'updates.mode', 'updates.later', 'updates.stage', 'updates.install', 'updates.download', 'commit.draftGenerate', 'studio.review',
+  'updates.mode', 'updates.later', 'updates.stage', 'updates.install', 'updates.download', 'updates.downloadLatest',
+  'commit.draftGenerate', 'studio.review',
 ])
 
 async function openRepository(slot, meta, data, epoch) {
@@ -174,7 +175,8 @@ async function invoke({ name, arguments: a = {}, _meta: meta = {} }) {
     }
     if (a.op === 'project.check') return response({ ok: true })
   }
-  if (['updates.status', 'updates.mode', 'updates.later', 'updates.poll', 'updates.refresh', 'updates.stage'].includes(a.op)) {
+  if (['updates.status', 'updates.mode', 'updates.later', 'updates.poll', 'updates.refresh',
+    'updates.stage', 'updates.downloadLatest'].includes(a.op)) {
     const info = await manage(codexHome(), 'v' + version, a.op.slice(8), data)
     if (info.queued && armUpdate) {
       await armUpdate()

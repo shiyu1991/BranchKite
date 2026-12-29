@@ -2,7 +2,7 @@ import { tr, locale, followLocale } from './i18n.js'
 import { App } from '@modelcontextprotocol/ext-apps'
 import { followHostTheme } from './theme.js'
 
-export const version = '1.4.6'
+export const version = '1.4.7'
 const app = new App({ name: 'branchkite-codex', version }, {}, { autoResize: false })
 const projectKeys = ['cwd', 'workspaceRoot', 'projectId']
 function projectContext(host = {}) {
