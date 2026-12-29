@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { nextPlugin } from './update-fixture.mjs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { finishUpdate, latestRelease, manage, manualSwitch } from '../plugins/gittoolbox/update-manager.mjs'
-import { available, tools } from '../plugins/gittoolbox/updates.mjs'
+import { available, installVersion, tools } from '../plugins/gittoolbox/updates.mjs'
 import { fixture } from './fixture.mjs'
 import { launch } from './transport.mjs'
 
@@ -84,17 +84,62 @@ test('changing mode cancels in-flight work and competing checks do not duplicate
   assert.equal(await finishUpdate(home), false)
 })
 
+test('a manual upgrade cannot leave an old one-time request showing as queued on a new version', async (t) => {
+  const home = temporary(t)
+  const prior = { ...candidate, current: 'v1.4.3', once: true }
+  const folder = join(home, 'gittoolbox-releases')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'updates.json'), JSON.stringify({
+    mode: 'notify', latest: candidate, staged: prior, pending: prior, checked: Date.now(), next: Date.now() + 60000,
+  }))
+  assert.equal((await manage(home, 'v1.4.3', 'status')).queued, true)
+  const live = await manage(home, 'v1.4.5', 'status')
+  assert.equal(live.queued, false)
+  assert.equal(live.downloaded, true)
+  assert.equal(live.update, true)
+})
+
 test('manual rollback cancels a scheduled automatic upgrade and changes the policy to notify', async (t) => {
   const home = temporary(t)
   const run = (op, data = {}) => manage(home, 'v1.3.0', op, data)
   await run('mode', { mode: 'auto', confirm: true })
   const path = join(home, 'gittoolbox-releases', 'updates.json')
-  const state = { ...JSON.parse(readFileSync(path)), pending: candidate, latest: candidate }
+  const state = { ...JSON.parse(readFileSync(path)), pending: { ...candidate, current: 'v1.3.0' }, latest: candidate }
   writeFileSync(path, JSON.stringify(state))
   assert.ok((await run('status')).queued)
   await manualSwitch(home, 'v1.3.0', 'v1.2.2')
   assert.equal((await run('status')).mode, 'notify')
   assert.equal((await run('status')).queued, false)
+})
+
+test('installation rolls back if only the panel matches but the selected source or service does not', async t => {
+  const home = temporary(t)
+  const folder = join(home, 'gittoolbox-releases')
+  const root = process.cwd()
+  const { dir, destination, tag, next } = nextPlugin(root, { releases: folder })
+  const cache = join(home, 'plugins/cache/branchkite-local/branchkite-codex', next)
+  cpSync(dir, cache, { recursive: true })
+  let registered = root
+  const current = 'v' + JSON.parse(readFileSync('package.json')).version
+  const selected = {
+    pluginId: 'branchkite-codex@branchkite-local', enabled: true, installed: true,
+    version: next, source: { source: 'local', path: join(root, 'plugins/gittoolbox') },
+  }
+  const cli = async (cmd, op, path) => {
+    if (cmd === 'marketplace' && op === 'add') registered = path
+    if (cmd === 'list') return JSON.stringify({ installed: [selected] })
+  }
+  const install = () => installVersion({ root, current, previous: [], folder },
+    { version: tag, path: destination }, home, cli)
+  await assert.rejects(install(), /回退/)
+  assert.equal(registered, root)
+  selected.source.path = dir
+  writeFileSync(join(cache, 'server.mjs'), 'previous service')
+  await assert.rejects(install(), /回退/)
+  assert.equal(registered, root)
+  writeFileSync(join(cache, 'server.mjs'), readFileSync(join(dir, 'server.mjs')))
+  await install()
+  assert.equal(registered, destination)
 })
 
 test('an unavailable Windows launcher pauses a queued update instead of reporting ready', {
@@ -126,6 +171,7 @@ test('an unavailable Windows launcher pauses a queued update instead of reportin
   } finally { await server.close() }
   assert.equal(info.queued, false)
   assert.equal(info.problem, 'install')
+  assert.equal(JSON.parse(readFileSync(join(folder, 'updates.json'))).installStep, 'launch')
   assert.equal(info.mode, 'notify')
   assert.equal(info.downloaded, true)
   assert.equal((await available(home, cli)).current, current)

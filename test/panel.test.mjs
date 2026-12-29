@@ -70,6 +70,14 @@ test('Windows installer migrates the old plugin only after the new one is ready'
   assert.equal(JSON.parse(cli('marketplace', 'list', '--json')).marketplaces.some(m => m.name === 'gittoolbox-local'), false)
   install()
   assert.ok(installed().includes('branchkite-codex@branchkite-local'))
+  const cached = join(home, 'plugins/cache/branchkite-local/branchkite-codex', pkg.version, 'server.mjs')
+  writeFileSync(cached, 'stale service')
+  const verify = () => execFileSync(process.execPath, ['plugins/gittoolbox/panel.mjs', '--installed'],
+    { ...opts, stdio: 'pipe' })
+  assert.throws(verify, /verification failed/)
+  install()
+  verify()
+  assert.deepEqual(readFileSync(cached), readFileSync('plugins/gittoolbox/server.mjs'))
 })
 
 test('a renamed ZIP folder can replace a known marketplace only after the last service exits', {

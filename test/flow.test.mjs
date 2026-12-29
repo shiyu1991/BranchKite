@@ -41,6 +41,23 @@ test('直接拉取只快进当前分支的实际上游，保留恢复点且不�
   assert.equal(unchanged.outcome, 'current')
   assert.ok(!unchanged.ticket)
 })
+test('单分支更新只刷新自己的跟踪记录，不移动额外抓取映射中的本地分支', async (t) => {
+  const { run, advanceRemote, prepare, execute } = setup(t)
+  const branch = run('branch', '--show-current')
+  const local = run('rev-parse', 'HEAD')
+  const next = run('commit-tree', 'HEAD^{tree}', '-p', local, '-m', 'incoming')
+  run('branch', 'local-copy', local)
+  run('config', '--add', 'remote.origin.fetch', '+refs/heads/' + branch + ':refs/heads/local-copy')
+  advanceRemote(branch, next)
+  const preview = await prepare('pull', { direct: true, remote: 'origin', branch })
+  assert.equal(run('rev-parse', 'HEAD'), local)
+  assert.equal(run('rev-parse', 'local-copy'), local)
+  assert.equal(run('rev-parse', 'origin/' + branch), next)
+  await execute(preview)
+  assert.equal(run('rev-parse', 'HEAD'), next)
+  assert.equal(run('rev-parse', 'local-copy'), local)
+})
+
 test('直接拉取遇到上游变更、本地修改或分叉均不改写工作区', async (t) => {
   const { run, change, prepare, execute } = setup(t)
   const current = run('branch', '--show-current')

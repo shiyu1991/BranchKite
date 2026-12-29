@@ -88,8 +88,17 @@ async function alreadyInstalled(source, home, build) {
     env: { ...process.env, CODEX_HOME: home }, windowsHide: true, timeout: 8000,
   })
   const current = JSON.parse(stdout).installed?.find((p) => p.pluginId === 'branchkite-codex@' + market)
-  if (!current?.enabled || current.version !== build.version || resolve(current.source.path) !== source)
+  return installedBuildMatches(source, home, build, current)
+}
+
+export function installedBuildMatches(source, home, build, current) {
+  if (!current?.enabled || !current.installed || current.version !== build.version ||
+      current.source?.source !== 'local' || !current.source.path || resolve(current.source.path) !== resolve(source))
     return false
+  return cacheMatches(source, home, build)
+}
+
+function cacheMatches(source, home, build) {
   const dest = cacheDir(home, build.version)
   for (const name of readdirSync(source, { recursive: true })) {
     const file = join(source, name)
@@ -107,7 +116,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     readPanel(import.meta.dirname, build)
     if (process.argv[2] === '--current' && !await alreadyInstalled(import.meta.dirname, home, build))
       process.exit(1)
-    if (process.argv[2] === '--installed') verifyInstalledPanel(import.meta.dirname, home, build)
+    if (process.argv[2] === '--installed' && !cacheMatches(import.meta.dirname, home, build))
+      throw mismatch()
     console.log('BranchKite for Codex UI verified', build.version, build.digest.slice(0, 12))
   } catch {
     if (process.argv[2] === '--current') process.exit(1)

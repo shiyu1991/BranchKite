@@ -1,6 +1,6 @@
 // Chinese source messages are the stable lookup keys. Values are English UI copy.
 export default {
-  "1.4.5 · 修复退出 Codex 后更新仍停留在“已就绪”的问题。": "1.4.5 · Fixed updates getting stuck at “ready” after exiting Codex.",
+  "1.4.6 · 修复退出后安装和升级状态显示，限制单分支更新的抓取范围。": "1.4.6 · Fixed installation on exit and update status. Single-branch updates now fetch only the selected branch.",
   "1.4.4 · 分支菜单新增“更新”。可直接拉取当前分支，也可在不切换工作区的情况下快进其他本地分支。": "1.4.4 · Use Update in the branch menu to pull the current branch or fast-forward another local branch without checking it out.",
   "1.4.3 · 安装包和离线演示统一使用 BranchKiteForCodex，更新检查已同步。": "1.4.3 · The installer, offline demos and update checks now use BranchKiteForCodex file names.",
   "1.4.1 · 仓库改名为 BranchKiteForCodex，更新检查与下载已切换到新地址。": "1.4.1 · Update checks and downloads now use the renamed BranchKiteForCodex repository.",

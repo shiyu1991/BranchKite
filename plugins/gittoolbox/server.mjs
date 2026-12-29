@@ -22,7 +22,7 @@ import { Repository, rootOf } from './git.mjs'
 import { draftRoot } from './draft-project.mjs'
 import { panelBuild, servePanel } from './panel.mjs'
 
-const version = '1.4.5'
+const version = '1.4.6'
 const build = panelBuild(import.meta.dirname, version)
 const armUpdate = watchUpdates(codexHome(), version)
 const uri = 'ui://branchkite-codex/branches-' + version + '-' + build.digest + '.html'

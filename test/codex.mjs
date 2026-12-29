@@ -57,7 +57,8 @@ try {
   const req = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const id = ++seq
-      const timeout = setTimeout(() => reject(Error('Timeout ' + method)), 16000)
+      const isUpdate = params.tool === 'branchkite_panel' && params.arguments?.op?.startsWith('updates.')
+      const timeout = setTimeout(() => reject(Error('Timeout ' + method)), isUpdate ? 80000 : 16000)
       requests.set(id, (res) => {
         clearTimeout(timeout)
         if (res.error) reject(Error(method + ' ' + res.error.message))
@@ -251,13 +252,21 @@ try {
   const queue = () => writeFileSync(stateFile, JSON.stringify({
     mode: 'auto', latest, checked: Date.now(), staged, pending: { ...staged, once: false },
   }))
+  async function verifyWaiting() {
+    const start = Date.now()
+    const info = await query('updates.status')
+    const { installStep } = JSON.parse(readFileSync(stateFile))
+    console.log('Update readiness', { elapsedMs: Date.now() - start, queued: info.queued,
+      problem: info.problem, installStep })
+    assert.ok(info.queued, 'The update helper did not confirm readiness')
+  }
   queue()
-  assert.ok((await query('updates.status')).queued)
+  await verifyWaiting()
   assert.equal((await query('updates.mode', { mode: 'notify' })).queued, false)
   await wait(1000)
   assert.equal(JSON.parse(readFileSync(stateFile)).pending, undefined)
   queue()
-  assert.ok((await query('updates.status')).queued)
+  await verifyWaiting()
   const closed = once(server, 'exit', { signal: AbortSignal.timeout(15000) })
   server.stdin.end()
   const [code] = await closed

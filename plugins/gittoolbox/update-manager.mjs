@@ -56,6 +56,7 @@ function read(home) {
 }
 
 async function save(home, state) {
+  if (state.problem !== 'install') delete state.installStep
   const dir = directory(home)
   mkdirSync(dir, { recursive: true })
   check(lstatSync(dir).isDirectory(), tr('不是有效的更新目录。'))
@@ -78,7 +79,7 @@ function status(s, running, legacy) {
     mode: mode(s, legacy), latest, checked: s.checked, next: s.next || 0,
     update, problem: s.problem, snooze: s.snooze || 0,
     downloaded: update && same(s.staged, s.latest),
-    queued: update && (s.mode === 'auto' || s.pending?.once === true) && same(s.pending, s.latest),
+    queued: update && authorized(s) && s.pending.current === running && same(s.pending, s.latest),
   }
 }
 
@@ -212,8 +213,9 @@ function databaseLease(home, name, exclusive, timeout = exclusive ? 0 : 8000) {
   }
 }
 
-function pauseInstall(state) {
+function pauseInstall(state, step) {
   state.problem = 'install'
+  state.installStep = step
   if (state.mode === 'auto') state.mode = 'notify'
   state.next = Date.now() + day
   delete state.pending
@@ -241,7 +243,7 @@ export async function finishUpdate(home, service = tools(home)) {
         delete s.pending
         delete s.problem
       } catch {
-        pauseInstall(s)
+        pauseInstall(s, 'install')
       }
       await save(home, s)
       return !s.problem
@@ -267,21 +269,19 @@ async function startWaiter(home) {
         $value = [Environment]::GetEnvironmentVariable($name)
         if ($value) { $name + '=' + $value }
       }
-      $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{
-        ShowWindow = [uint16]0
-        EnvironmentVariables = [string[]]$vars
-      }
-      $result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine = '"' + $env:BK_NODE + '" "' + $env:BK_UPDATER + '" --finish-update'
-        CurrentDirectory = $env:CODEX_HOME
-        ProcessStartupInformation = $startup
-      }
+      $startup = ([wmiclass]'Win32_ProcessStartup').CreateInstance()
+      $startup.ShowWindow = [uint16]0
+      $startup.EnvironmentVariables = [string[]]$vars
+      $command = '"' + $env:BK_NODE + '" "' + $env:BK_UPDATER + '" --finish-update'
+      $result = ([wmiclass]'Win32_Process').Create($command, $env:CODEX_HOME, $startup)
       if ($result.ReturnValue -ne 0) { exit 1 }
     `
-    await promisify(execFile)(ps, ['-NoProfile', '-NonInteractive', '-Command', launch], {
+    const launched = promisify(execFile)(ps, ['-NoProfile', '-NonInteractive', '-Command', launch], {
       cwd: home, env: { ...env, BK_NODE: process.execPath, BK_UPDATER: import.meta.filename },
-      windowsHide: true, timeout: 15000,
+      windowsHide: true, timeout: 45000,
     })
+    launched.child.stdin.end()
+    await launched
   } else {
     const child = spawn(process.execPath, [import.meta.filename, '--finish-update'], {
       cwd: home, env, detached: true, stdio: 'ignore',
@@ -309,21 +309,30 @@ export function watchUpdates(home, version) {
   async function arm() {
     const before = read(home)
     if (!authorized(before) || before.pending.current !== 'v' + version) return
+    let step = 'lock'
     try {
       if (active) {
         if (waiterRunning(home)) return
-        await startWaiter(home)
-        // A process ID alone doesn't mean the helper could load and take its lock.
-        for (let i = 0; i < 50; i++) {
+        // Check the helper independently of the launcher. Its lock can be ready
+        // before PowerShell has closed its pipes or the launcher has returned.
+        let failed = false
+        step = 'timeout'
+        startWaiter(home).then(() => { step = 'handshake' }, error => {
+          if (!error.killed) step = 'launch'
+          failed = true
+        })
+        const deadline = Date.now() + 50000
+        while (Date.now() < deadline) {
           if (waiterRunning(home) || !authorized(read(home))) return
-          await wait(100)
+          if (failed) break
+          await wait(150)
         }
       }
     } catch { /* keep the verified download available for manual installation */ }
     await withWriter(home, async () => {
       const s = read(home)
       if (s.revision !== before.revision || !same(s.pending, before.pending)) return
-      pauseInstall(s)
+      pauseInstall(s, step)
       await save(home, s)
     })
   }

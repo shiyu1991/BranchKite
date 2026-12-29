@@ -31,7 +31,7 @@ If a new conversation has no directory yet, the Windows Store build can match th
 > [!IMPORTANT]
 > By default the panel fetches from configured remotes when first shown and every five minutes while visible and idle. Disable automatic fetch in settings. Fetch updates remote-tracking refs without merging. Use the standalone demo for an offline walkthrough.
 
-**Upgrading to 1.4.5** · This release fixes updates that stayed at “ready” after Codex closed. If you are affected, switch to v1.4.5 under **Tasks → Versions** or exit Codex, extract the new release and run Install.cmd once. [Upgrade guide](docs/installation.md)
+**Upgrading to 1.4.6** · This release fixes updates that stayed at “ready” after Codex closed. If you are affected, switch to v1.4.6 under **Tasks → Versions** or exit Codex, extract the new release and run Install.cmd once. [Upgrade guide](docs/installation.md)
 
 **Branch updates** · Choose **… → Update** on a local branch. The current branch fast-forwards from its upstream or opens a pull preview if histories diverge. For another local branch, review and confirm the fast-forward without switching your working tree. To switch first, choose **Check out and update**.
 

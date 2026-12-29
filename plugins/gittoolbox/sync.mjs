@@ -35,18 +35,19 @@ const remoteInfo = async (repo, s, d, expectedURL) => {
 }
 async function fetchBranch(repo, remote, dest, tracking) {
   // A targeted update must not let additional configured fetch mappings move other refs.
-  const target = tracking ? ['--refmap=', remote, '+' + dest + ':' + tracking] : [remote, dest]
+  if (tracking) {
+    check(tracking.startsWith('refs/remotes/'), tr('上游配置已变化或不可用，请刷新后重试。'))
+    check(!(await repo.run(['symbolic-ref', '-q', tracking], { allow: [1] })).trim(), tr('不能覆盖远程符号引用。'))
+  }
+  const target = tracking ? '+' + dest + ':' + tracking : dest
   await repo.run(
-    ['fetch', '--no-tags', '--no-prune', '--no-recurse-submodules', '--no-write-fetch-head', ...target],
+    ['fetch', '--no-tags', '--no-prune', '--no-recurse-submodules', '--no-write-fetch-head', '--refmap=', remote, target],
     { write: true, timeout: 30000 },
   )
 }
 export async function branchUpstream(repo, state, src, saved) {
   const { remote, branch, dest, remoteOid, urlHash } = await remoteInfo(repo, state, src.upstream, saved?.urlHash)
-  if (!saved) {
-    check(!(await repo.run(['symbolic-ref', '-q', src.up], { allow: [1] })).trim(), tr('不能覆盖远程符号引用。'))
-    await fetchBranch(repo, remote, dest, src.up)
-  }
+  if (!saved) await fetchBranch(repo, remote, dest, src.up)
   check(urlHash === hash(JSON.stringify(await remoteURLs(repo, remote))), tr('远程地址已变化或不受支持。'))
   return { remote, branch, remoteOid, urlHash }
 }
@@ -67,7 +68,11 @@ export async function syncPlan(repo, s, d, verify) {
   } else await enforce(repo, s.label)
   const label = remote + '/' + branch,
     source = s.label
-  if (remoteOid && !verify) await fetchBranch(repo, remote, dest)
+  if (remoteOid && !verify) {
+    const head = s.refs.find(r => r.ref === s.current)
+    const tracked = head?.upstream?.remote === remote && head.upstream.branch === branch
+    await fetchBranch(repo, remote, dest, tracked ? head.up : undefined)
+  }
   let ahead = 0,
     behind = 0
   if (remoteOid) {

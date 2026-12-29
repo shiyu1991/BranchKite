@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { lease } from '../plugins/gittoolbox/update-manager.mjs'
 import { switchMarket, tools, validate } from '../plugins/gittoolbox/updates.mjs'
 import { withWriter } from '../plugins/gittoolbox/safety.mjs'
-import { panelBuild, readPanel, verifyInstalledPanel } from '../plugins/gittoolbox/panel.mjs'
+import { panelBuild, installedBuildMatches } from '../plugins/gittoolbox/panel.mjs'
 
 const home = process.env.CODEX_HOME || join(homedir(), '.codex')
 const legacy = 'gittoolbox-local'
@@ -44,9 +44,8 @@ async function relocate() {
   await validate(root, 'v' + build.version)
   await switchMarket(cli, old.root, root, async () => {
     const current = await installed()
-    if (!current?.enabled || current.version !== build.version || resolve(current.source.path) !== source)
+    if (!installedBuildMatches(source, home, build, current))
       throw Error('New installation not verified. 尚未验证新安装。')
-    verifyInstalledPanel(source, home, build)
   })
 }
 
@@ -65,9 +64,8 @@ async function migrate() {
     const build = panelBuild(source)
     const current = JSON.parse(await cli('list', '--marketplace', 'branchkite-local', '--json')).installed
       .find(item => item.pluginId === 'branchkite-codex@branchkite-local')
-    if (!current?.enabled || current.version !== build.version || resolve(current.source.path) !== source)
+    if (!installedBuildMatches(source, home, build, current))
       throw Error('New installation not verified. 尚未验证新安装。')
-    readPanel(join(home, 'plugins', 'cache', 'branchkite-local', 'branchkite-codex', build.version), build)
     const markets = JSON.parse(await cli('marketplace', 'list', '--json')).marketplaces
     const old = markets.find(m => m.name === legacy)
     // An in-place upgrade already advertises the new name at the old path.

@@ -7,7 +7,7 @@ import { readFile, readdir, mkdir, mkdtemp, rename, lstat, writeFile, rm } from 
 import { randomUUID, createHash } from 'node:crypto'
 import { cliPath } from './draft.mjs'
 import { check } from './policy.mjs'
-import { needsPanelBuild, panelBuild, readPanel, verifyInstalledPanel } from './panel.mjs'
+import { needsPanelBuild, panelBuild, readPanel, installedBuildMatches } from './panel.mjs'
 const origin = 'https://github.com/shiyu1991/BranchKiteForCodex.git'
 const exec = promisify(execFile)
 const valid = (v) => /^v\d+\.\d+\.\d+$/.test(v)
@@ -187,8 +187,11 @@ export async function installVersion({ root, current, previous, folder }, p, hom
   const dir = join(p.path, 'plugins', 'gittoolbox')
   const build = needsPanelBuild(p.version.slice(1))
     ? panelBuild(dir, p.version.slice(1)) : null
-  await switchMarket(cli, root, p.path, () => {
-    if (build) verifyInstalledPanel(dir, home, build)
+  await switchMarket(cli, root, p.path, async () => {
+    if (!build) return
+    const plugins = JSON.parse(await cli('list', '--marketplace', market, '--json'))
+    const selected = plugins.installed?.find(item => item.pluginId === id)
+    check(installedBuildMatches(dir, home, build, selected), tr('目录与插件版本不匹配。'))
   })
 }
 
