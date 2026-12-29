@@ -44,13 +44,14 @@ jobs:
           # The MCP subprocess may receive PATH without the parent CLI's CODEX_EXE.
           Split-Path -Parent $exe | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
           $homeDir = New-Item -ItemType Directory -Force -Path 'test-results/codex-home'
+          # Checkout writes safe.directory during cleanup. Give it a writable, isolated config.
           @(
             "CODEX_EXE=$exe"
             "CODEX_HOME=$($homeDir.FullName)"
             'CODEX_DISABLE_TELEMETRY=1'
             'GIT_ALLOW_PROTOCOL=file'
             'GIT_TERMINAL_PROMPT=0'
-            'GIT_CONFIG_GLOBAL=NUL'
+            "GIT_CONFIG_GLOBAL=$($homeDir.FullName)/.gitconfig"
             'GIT_CONFIG_SYSTEM=NUL'
           ) | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
       - name: Build panel
